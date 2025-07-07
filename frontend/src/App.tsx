@@ -96,7 +96,7 @@ export default function App() {
     </AuthProvider>
   );
 }
-
+/*
 function AppRoutes() {
   const { token } = useContext(AuthContext);
   return (
@@ -122,4 +122,5 @@ function AppRoutes() {
     </Routes>
   );
 }
+*/
 */
