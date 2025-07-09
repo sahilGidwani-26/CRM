@@ -7,32 +7,91 @@
 //   SidebarMenu,
 //   SidebarMenuButton,
 //   SidebarMenuItem,
+//   SidebarHeader,
+//   SidebarFooter,
+//   SidebarRail,
 // } from '@/components/ui/sidebar';
-// import { Calendar, Home, Inbox, Search, Settings } from 'lucide-react';
+// import {
+//   LayoutDashboard as DashboardIcon,
+//   Briefcase as JobsIcon,
+//   Wrench as AmcIcon,
+//   Users as CustomersIcon,
+//   ShoppingCart as SalesIcon,
+//   FileText as QuotationsIcon,
+//   Package as InventoryIcon,
+//   User as EmployeesIcon,
+//   List as TasksIcon,
+//   Users2 as LeadsIcon,
+//   DollarSign as ExpensesIcon,
+//   HelpCircle as HelpIcon,
+//   Hourglass as EarlyAccessIcon,
+//   LogOut as LogoutIcon,
+//   Download as AppIcon,
+// } from 'lucide-react';
+// import { useLocation } from 'react-router-dom';
 
-// // Menu items.
-// const items = [
-//   { title: 'Home', url: '/', icon: Home },
-//   { title: 'Inbox', url: '/inbox', icon: Inbox },
-//   { title: 'Calendar', url: '/calendar', icon: Calendar },
-//   { title: 'Search', url: '/search', icon: Search },
-//   { title: 'Settings', url: '/settings', icon: Settings },
+// const menuItems = [
+//   { title: 'Dashboard', url: '/dashboard', icon: DashboardIcon },
+//   { title: 'Jobs', url: '/jobs', icon: JobsIcon },
+//   { title: 'AMC', url: '/amc', icon: AmcIcon },
+//   { title: 'Customers', url: '/customers', icon: CustomersIcon },
+//   { title: 'Sales', url: '/sales', icon: SalesIcon },
+//   { title: 'Quotations', url: '/quotations', icon: QuotationsIcon },
+//   { title: 'Inventory', url: '/inventory', icon: InventoryIcon },
+//   { title: 'Employees', url: '/employees', icon: EmployeesIcon },
+//   { title: 'Tasks', url: '/tasks', icon: TasksIcon },
+//   { title: 'Leads', url: '/leads', icon: LeadsIcon },
+//   { title: 'Expenses', url: '/expenses', icon: ExpensesIcon },
+// ];
+
+// const horizontalItems = [
+//   { title: 'Help', url: '/help', icon: HelpIcon },
+//   { title: 'Early Access', url: '/early-access', icon: EarlyAccessIcon },
+// ];
+
+// const footerItems = [
+//   { title: 'Logout', url: '/logout', icon: LogoutIcon },
+//   { title: 'App', url: '/download-app', icon: AppIcon },
 // ];
 
 // export function AppSidebar() {
+//   const location = useLocation();
 //   return (
-//     <Sidebar collapsible="icon">
+//     <Sidebar collapsible="icon" variant="sidebar">
+//       <SidebarHeader>
+//         <SidebarMenu>
+//           <SidebarMenuItem>
+//             <SidebarMenuButton>
+//               <span className="text-lg font-bold group-data-[collapsible=icon]:hidden">
+//                 InduxCRM
+//               </span>
+//             </SidebarMenuButton>
+//           </SidebarMenuItem>
+//           {horizontalItems.map((item) => (
+//             <SidebarMenuItem key={item.title}>
+//               <SidebarMenuButton asChild isActive={location.pathname === item.url}>
+//                 <a href={item.url}>
+//                   <item.icon />
+//                   <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+//                 </a>
+//               </SidebarMenuButton>
+//             </SidebarMenuItem>
+//           ))}
+//         </SidebarMenu>
+//       </SidebarHeader>
 //       <SidebarContent>
 //         <SidebarGroup>
-//           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+//           <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">
+//             Navigation
+//           </SidebarGroupLabel>
 //           <SidebarGroupContent>
 //             <SidebarMenu>
-//               {items.map((item) => (
+//               {menuItems.map((item) => (
 //                 <SidebarMenuItem key={item.title}>
-//                   <SidebarMenuButton asChild>
+//                   <SidebarMenuButton asChild isActive={location.pathname === item.url}>
 //                     <a href={item.url}>
 //                       <item.icon />
-//                       <span>{item.title}</span>
+//                       <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
 //                     </a>
 //                   </SidebarMenuButton>
 //                 </SidebarMenuItem>
@@ -41,9 +100,25 @@
 //           </SidebarGroupContent>
 //         </SidebarGroup>
 //       </SidebarContent>
+//       <SidebarFooter>
+//         <SidebarMenu>
+//           {footerItems.map((item) => (
+//             <SidebarMenuItem key={item.title}>
+//               <SidebarMenuButton asChild isActive={location.pathname === item.url}>
+//                 <a href={item.url}>
+//                   <item.icon />
+//                   <span className="group-data-[collapsible=icon]:hidden">{item.title}</span>
+//                 </a>
+//               </SidebarMenuButton>
+//             </SidebarMenuItem>
+//           ))}
+//         </SidebarMenu>
+//       </SidebarFooter>
+//       <SidebarRail />
 //     </Sidebar>
 //   );
 // }
+
 
 
 import {
@@ -102,7 +177,7 @@ const footerItems = [
 
 export function AppSidebar() {
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" variant="sidebar">
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel className="text-lg font-bold">InduxCRM</SidebarGroupLabel>

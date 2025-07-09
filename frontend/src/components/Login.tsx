@@ -25,14 +25,14 @@ export default function Login({ className, ...props }: { className?: string }) {
     e.preventDefault();
     setError('');
     try {
-      const response = await API.post('/login', { email, password });
+      const response = await API.post('/auth/login', { email, password });
       if (response.data.token) {
         login(response.data.token);
       } else {
-        setError('Login failed: No token received');
+        setError('❌ Login failed: No token received');
       }
-    } catch (err) {
-      setError('Invalid credentials or server error');
+    } catch {
+      setError('❌ Invalid credentials or server error');
     }
   };
 
@@ -41,9 +41,7 @@ export default function Login({ className, ...props }: { className?: string }) {
       <Card>
         <CardHeader>
           <CardTitle>Login to your account</CardTitle>
-          <CardDescription>
-            Enter your email below to login to your account
-          </CardDescription>
+          <CardDescription>Enter your email below to login to your account</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit}>
@@ -53,20 +51,20 @@ export default function Login({ className, ...props }: { className?: string }) {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="m@example.com"
+                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
                 />
               </div>
               <div className="grid gap-3">
-                <div className="flex items-center">
+                <div className="flex items-center justify-between">
                   <Label htmlFor="password">Password</Label>
                   <Link
                     to="/forgot-password"
-                    className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
+                    className="text-sm underline hover:no-underline"
                   >
-                    Forgot your password?
+                    Forgot password?
                   </Link>
                 </div>
                 <Input
@@ -79,19 +77,21 @@ export default function Login({ className, ...props }: { className?: string }) {
               </div>
               {error && <Alert variant="destructive" message={error} />}
               <div className="flex flex-col gap-3">
-                <Button type="submit" className="w-full">
-                  Login
-                </Button>
-                <Button variant="outline" className="w-full" onClick={() => alert('Google login not implemented')}>
+                <Button type="submit" className="w-full">Login</Button>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => alert('Google login coming soon')}
+                >
                   Login with Google
                 </Button>
               </div>
-            </div>
-            <div className="mt-4 text-center text-sm">
-              Don't have an account?{' '}
-              <Link to="/register" className="underline underline-offset-4">
-                Sign up
-              </Link>
+              <div className="text-sm text-center mt-4">
+                Don't have an account?{' '}
+                <Link to="/register" className="underline underline-offset-4">
+                  Register
+                </Link>
+              </div>
             </div>
           </form>
         </CardContent>

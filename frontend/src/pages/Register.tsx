@@ -6,27 +6,31 @@ import Alert from '../components/Alert';
 import { useNavigate } from 'react-router-dom';
 
 export default function Register() {
-  const [u, setU] = useState(''), [p, setP] = useState(''), [ok, setOk] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const nav = useNavigate();
 
   const submit = async () => {
+    setMsg('');
+    setErr('');
     try {
-      await API.post('/register', { username: u, password: p });
-      setOk('Registered. Redirecting...');
+      await API.post('/register', { email, password });
+      setMsg('✅ Registered successfully. Redirecting...');
       setTimeout(() => nav('/'), 1500);
     } catch {
-      setErr('Registration failed');
+      setErr('❌ Registration failed');
     }
   };
 
   return (
     <div className="p-6 flex flex-col items-center">
       <h1 className="text-2xl font-bold mb-4">Register</h1>
-      {ok && <Alert message={ok} variant="success" />}
+      {msg && <Alert message={msg} variant="success" />}
       {err && <Alert message={err} variant="destructive" />}
-      <Input placeholder="Username" onChange={e => setU(e.target.value)} />
-      <Input placeholder="Password" type="password" onChange={e => setP(e.target.value)} />
+      <Input value={email} placeholder="Email" onChange={e => setEmail(e.target.value)} />
+      <Input value={password} type="password" placeholder="Password" onChange={e => setPassword(e.target.value)} />
       <Button className="mt-4" onClick={submit}>Register</Button>
     </div>
   );

@@ -1,27 +1,63 @@
 import { Request, Response } from 'express';
-import { Pool } from 'pg';
-import { pool } from '../app';
+import { PrismaClient } from '../../generated/prisma';
 
-export const getTasks = async (req: Request, res: Response) => {
-  const result = await (pool as Pool).query('SELECT * FROM tasks');
-  res.json(result.rows);
+const prisma = new PrismaClient();
+
+export const getTasks = async (_req: Request, res: Response) => {
+  try {
+    const tasks = await prisma.task.findMany({ include: { customer: true } });
+    res.json(tasks);
+  } catch (err) {
+    res.status(500).send('Error fetching tasks');
+  }
 };
 
 export const addTask = async (req: Request, res: Response) => {
-  const { title, customer_id, status } = req.body;
-  await (pool as Pool).query('INSERT INTO tasks (title, customer_id, status) VALUES ($1, $2, $3)', [title, customer_id, status]);
-  res.status(201).send('Task added');
+  const { title, description, dueDate, status, customerId, assignee } = req.body;
+  try {
+    await prisma.task.create({
+      data: {
+        title,
+        description,
+        dueDate: dueDate ? new Date(dueDate) : undefined,
+        status: status || 'Pending',
+        customerId,
+        assignee,
+      },
+    });
+    res.status(201).send('Task added');
+  } catch (err) {
+    res.status(500).send('Error adding task');
+  }
 };
 
 export const updateTask = async (req: Request, res: Response) => {
   const { id } = req.params;
-  const { title, customer_id, status } = req.body;
-  await (pool as Pool).query('UPDATE tasks SET title = $1, customer_id = $2, status = $3 WHERE id = $4', [title, customer_id, status, id]);
-  res.send('Task updated');
+  const { title, description, dueDate, status, customerId, assignee } = req.body;
+  try {
+    await prisma.task.update({
+      where: { id },
+      data: {
+        title,
+        description,
+        dueDate: dueDate ? new Date(dueDate) : undefined,
+        status,
+        customerId,
+        assignee,
+      },
+    });
+    res.send('Task updated');
+  } catch (err) {
+    res.status(500).send('Error updating task');
+  }
 };
 
 export const deleteTask = async (req: Request, res: Response) => {
   const { id } = req.params;
-  await (pool as Pool).query('DELETE FROM tasks WHERE id = $1', [id]);
-  res.send('Task deleted');
+  try {
+    await prisma.task.delete({ where: { id } });
+    res.send('Task deleted');
+  } catch (err) {
+    res.status(500).send('Error deleting task');
+  }
 };
