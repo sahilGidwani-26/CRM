@@ -1,54 +1,338 @@
-import * as React from "react"
-import { Slot } from "@radix-ui/react-slot"
+// import * as React from "react"
+// import { Slot } from "@radix-ui/react-slot"
+// import { cva } from 'class-variance-authority';
+// import type { VariantProps } from 'class-variance-authority';
+// import { PanelLeftIcon } from "lucide-react"
+// import { useIsMobile } from "@/hooks/use-mobile"
+// import { cn } from "@/lib/utils"
+// import { Button } from "@/components/ui/button"
+// import { Input } from "@/components/ui/input"
+// import { Separator } from "@/components/ui/separator"
+// import {
+//   Sheet,
+//   SheetContent,
+//   SheetDescription,
+//   SheetHeader,
+//   SheetTitle,
+// } from "@/components/ui/sheet"
+// import { Skeleton } from "@/components/ui/skeleton"
+// import {
+//   Tooltip,
+//   TooltipContent,
+//   TooltipProvider,
+//   TooltipTrigger,
+// } from "@/components/ui/tooltip"
+
+// const SIDEBAR_COOKIE_NAME = "sidebar_state"
+// const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
+// const SIDEBAR_WIDTH = "16rem"
+// const SIDEBAR_WIDTH_MOBILE = "18rem"
+// const SIDEBAR_WIDTH_ICON = "3rem"
+// const SIDEBAR_KEYBOARD_SHORTCUT = "b"
+
+// type SidebarContextProps = {
+//   state: "expanded" | "collapsed"
+//   open: boolean
+//   setOpen: (open: boolean) => void
+//   openMobile: boolean
+//   setOpenMobile: (open: boolean) => void
+//   isMobile: boolean
+//   toggleSidebar: () => void
+// }
+
+// const SidebarContext = React.createContext<SidebarContextProps | null>(null)
+
+// function useSidebar() {
+//   const context = React.useContext(SidebarContext)
+//   if (!context) {
+//     throw new Error("useSidebar must be used within a SidebarProvider.")
+//   }
+
+//   return context
+// }
+
+// function SidebarProvider({
+//   defaultOpen = true,
+//   open: openProp,
+//   onOpenChange: setOpenProp,
+//   className,
+//   style,
+//   children,
+//   ...props
+// }: React.ComponentProps<"div"> & {
+//   defaultOpen?: boolean
+//   open?: boolean
+//   onOpenChange?: (open: boolean) => void
+// }) {
+//   const isMobile = useIsMobile()
+//   const [openMobile, setOpenMobile] = React.useState(false)
+
+//   // This is the internal state of the sidebar.
+//   // We use openProp and setOpenProp for control from outside the component.
+//   const [_open, _setOpen] = React.useState(defaultOpen)
+//   const open = openProp ?? _open
+//   const setOpen = React.useCallback(
+//     (value: boolean | ((value: boolean) => boolean)) => {
+//       const openState = typeof value === "function" ? value(open) : value
+//       if (setOpenProp) {
+//         setOpenProp(openState)
+//       } else {
+//         _setOpen(openState)
+//       }
+
+//       // This sets the cookie to keep the sidebar state.
+//       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+//     },
+//     [setOpenProp, open]
+//   )
+
+//   // Helper to toggle the sidebar.
+//   const toggleSidebar = React.useCallback(() => {
+//     return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
+//   }, [isMobile, setOpen, setOpenMobile])
+
+//   // Adds a keyboard shortcut to toggle the sidebar.
+//   React.useEffect(() => {
+//     const handleKeyDown = (event: KeyboardEvent) => {
+//       if (
+//         event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
+//         (event.metaKey || event.ctrlKey)
+//       ) {
+//         event.preventDefault()
+//         toggleSidebar()
+//       }
+//     }
+
+//     window.addEventListener("keydown", handleKeyDown)
+//     return () => window.removeEventListener("keydown", handleKeyDown)
+//   }, [toggleSidebar])
+
+//   // We add a state so that we can do data-state="expanded" or "collapsed".
+//   // This makes it easier to style the sidebar with Tailwind classes.
+//   const state = open ? "expanded" : "collapsed"
+
+//   const contextValue = React.useMemo<SidebarContextProps>(
+//     () => ({
+//       state,
+//       open,
+//       setOpen,
+//       isMobile,
+//       openMobile,
+//       setOpenMobile,
+//       toggleSidebar,
+//     }),
+//     [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+//   )
+
+//   return (
+//     <SidebarContext.Provider value={contextValue}>
+//       <TooltipProvider delayDuration={0}>
+//         <div
+//           data-slot="sidebar-wrapper"
+//           style={
+//             {
+//               "--sidebar-width": SIDEBAR_WIDTH,
+//               "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
+//               ...style,
+//             } as React.CSSProperties
+//           }
+//           className={cn(
+//             "group/sidebar-wrapper has-data-[variant=inset]:bg-sidebar flex min-h-svh w-full",
+//             className
+//           )}
+//           {...props}
+//         >
+//           {children}
+//         </div>
+//       </TooltipProvider>
+//     </SidebarContext.Provider>
+//   )
+// }
+
+// function Sidebar({
+//   side = "left",
+//   variant = "sidebar",
+//   collapsible = "offcanvas",
+//   className,
+//   children,
+//   ...props
+// }: React.ComponentProps<"div"> & {
+//   side?: "left" | "right"
+//   variant?: "sidebar" | "floating" | "inset"
+//   collapsible?: "offcanvas" | "icon" | "none"
+// }) {
+//   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+
+//   if (collapsible === "none") {
+//     return (
+//       <div
+//         data-slot="sidebar"
+//         className={cn(
+//           "bg-sidebar text-sidebar-foreground flex h-full w-[var(--sidebar-width)] flex-col",
+//           className
+//         )}
+//         {...props}
+//       >
+//         {children}
+//       </div>
+//     )
+//   }
+
+//   if (isMobile) {
+//     return (
+//       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
+//         <SheetContent
+//           data-sidebar="sidebar"
+//           data-slot="sidebar"
+//           data-mobile="true"
+//           className="bg-sidebar text-sidebar-foreground w-[var(--sidebar-width)] p-0 [&>button]:hidden"
+//           style={
+//             {
+//               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
+//             } as React.CSSProperties
+//           }
+//           side={side}
+//         >
+//           <SheetHeader className="sr-only">
+//             <SheetTitle>Sidebar</SheetTitle>
+//             <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+//           </SheetHeader>
+//           <div className="flex h-full w-full flex-col">{children}</div>
+//         </SheetContent>
+//       </Sheet>
+//     )
+//   }
+
+//   return (
+//     <div
+//       className="group peer text-sidebar-foreground hidden md:block"
+//       data-state={state}
+//       data-collapsible={state === "collapsed" ? collapsible : ""}
+//       data-variant={variant}
+//       data-side={side}
+//       data-slot="sidebar"
+//     >
+//       {/* This is what handles the sidebar gap on desktop */}
+//       <div
+//         data-slot="sidebar-gap"
+//         className={cn(
+//           "relative w-[var(--sidebar-width)] bg-transparent transition-[width] duration-200 ease-linear",
+//           "group-data-[collapsible=offcanvas]:w-0",
+//           "group-data-[side=right]:rotate-180",
+//           variant === "floating" || variant === "inset"
+//             ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
+//             : "group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)]"
+//         )}
+//       />
+//       <div
+//         data-slot="sidebar-container"
+//         className={cn(
+//           "fixed inset-y-0 z-10 hidden h-svh w-[var(--sidebar-width)] transition-[left,right,width] duration-200 ease-linear md:flex",
+//           side === "left"
+//             ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
+//             : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
+//           // Adjust the padding for floating and inset variants.
+//           variant === "floating" || variant === "inset"
+//             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
+//             : "group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)] group-data-[side=left]:border-r group-data-[side=right]:border-l",
+//           className
+//         )}
+//         {...props}
+//       >
+//         <div
+//           data-sidebar="sidebar"
+//           data-slot="sidebar-inner"
+//           className="bg-sidebar group-data-[variant=floating]:border-sidebar-border flex h-full w-full flex-col group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:shadow-sm"
+//         >
+//           {children}
+//         </div>
+//       </div>
+//     </div>
+//   )
+// }
+
+// function SidebarTrigger({
+//   className,
+//   onClick,
+//   ...props
+// }: React.ComponentProps<typeof Button>) {
+//   const { toggleSidebar } = useSidebar()
+
+//   return (
+//     <Button
+//       data-sidebar="trigger"
+//       data-slot="sidebar-trigger"
+//       variant="ghost"
+//       size="icon"
+//       className={cn("size-7", className)}
+//       onClick={(event) => {
+//         onClick?.(event)
+//         toggleSidebar()
+//       }}
+//       {...props}
+//     >
+//       <PanelLeftIcon />
+//       <span className="sr-only">Toggle Sidebar</span>
+//     </Button>
+//   )
+// }
+
+
+
+import * as React from "react";
+import { Slot } from "@radix-ui/react-slot";
 import { cva } from 'class-variance-authority';
 import type { VariantProps } from 'class-variance-authority';
-import { PanelLeftIcon } from "lucide-react"
-import { useIsMobile } from "@/hooks/use-mobile"
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Separator } from "@/components/ui/separator"
+import { PanelLeftIcon, Maximize2 as FullScreenIcon } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet"
-import { Skeleton } from "@/components/ui/skeleton"
+} from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip"
+} from "@/components/ui/tooltip";
 
-const SIDEBAR_COOKIE_NAME = "sidebar_state"
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = "16rem"
-const SIDEBAR_WIDTH_MOBILE = "18rem"
-const SIDEBAR_WIDTH_ICON = "3rem"
-const SIDEBAR_KEYBOARD_SHORTCUT = "b"
+const SIDEBAR_COOKIE_NAME = "sidebar_state";
+const FULLSCREEN_COOKIE_NAME = "fullscreen_state";
+const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
+const SIDEBAR_WIDTH = "16rem";
+const SIDEBAR_WIDTH_MOBILE = "18rem";
+const SIDEBAR_WIDTH_ICON = "3rem";
+const SIDEBAR_KEYBOARD_SHORTCUT = "b";
+const FULLSCREEN_KEYBOARD_SHORTCUT = "f";
 
 type SidebarContextProps = {
-  state: "expanded" | "collapsed"
-  open: boolean
-  setOpen: (open: boolean) => void
-  openMobile: boolean
-  setOpenMobile: (open: boolean) => void
-  isMobile: boolean
-  toggleSidebar: () => void
-}
+  state: "expanded" | "collapsed";
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  openMobile: boolean;
+  setOpenMobile: (open: boolean) => void;
+  isMobile: boolean;
+  toggleSidebar: () => void;
+  isFullScreen: boolean;
+  toggleFullScreen: () => void;
+};
 
-const SidebarContext = React.createContext<SidebarContextProps | null>(null)
+const SidebarContext = React.createContext<SidebarContextProps | null>(null);
 
 function useSidebar() {
-  const context = React.useContext(SidebarContext)
+  const context = React.useContext(SidebarContext);
   if (!context) {
-    throw new Error("useSidebar must be used within a SidebarProvider.")
+    throw new Error("useSidebar must be used within a SidebarProvider.");
   }
-
-  return context
+  return context;
 }
 
 function SidebarProvider({
@@ -60,56 +344,58 @@ function SidebarProvider({
   children,
   ...props
 }: React.ComponentProps<"div"> & {
-  defaultOpen?: boolean
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
+  defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const isMobile = useIsMobile()
-  const [openMobile, setOpenMobile] = React.useState(false)
+  const isMobile = useIsMobile();
+  const [openMobile, setOpenMobile] = React.useState(false);
+  const [isFullScreen, setIsFullScreen] = React.useState(false);
 
-  // This is the internal state of the sidebar.
-  // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
-  const open = openProp ?? _open
+  const [_open, _setOpen] = React.useState(defaultOpen);
+  const open = openProp ?? _open;
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
-      const openState = typeof value === "function" ? value(open) : value
+      const openState = typeof value === "function" ? value(open) : value;
       if (setOpenProp) {
-        setOpenProp(openState)
+        setOpenProp(openState);
       } else {
-        _setOpen(openState)
+        _setOpen(openState);
       }
-
-      // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
     },
     [setOpenProp, open]
-  )
+  );
 
-  // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
-  }, [isMobile, setOpen, setOpenMobile])
+    if (isMobile) {
+      setOpenMobile((prev) => !prev);
+    } else {
+      setOpen((prev) => !prev);
+    }
+  }, [isMobile, setOpen, setOpenMobile]);
 
-  // Adds a keyboard shortcut to toggle the sidebar.
+  const toggleFullScreen = React.useCallback(() => {
+    setIsFullScreen((prev) => !prev);
+    document.cookie = `${FULLSCREEN_COOKIE_NAME}=${!isFullScreen}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
+  }, [isFullScreen]);
+
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
-        (event.metaKey || event.ctrlKey)
-      ) {
-        event.preventDefault()
-        toggleSidebar()
+      if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        toggleSidebar();
       }
-    }
+      if (event.key === FULLSCREEN_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        toggleFullScreen();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [toggleSidebar, toggleFullScreen]);
 
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [toggleSidebar])
-
-  // We add a state so that we can do data-state="expanded" or "collapsed".
-  // This makes it easier to style the sidebar with Tailwind classes.
-  const state = open ? "expanded" : "collapsed"
+  const state = open ? "expanded" : "collapsed";
 
   const contextValue = React.useMemo<SidebarContextProps>(
     () => ({
@@ -120,9 +406,11 @@ function SidebarProvider({
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      isFullScreen,
+      toggleFullScreen,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
-  )
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, isFullScreen, toggleFullScreen]
+  );
 
   return (
     <SidebarContext.Provider value={contextValue}>
@@ -131,14 +419,15 @@ function SidebarProvider({
           data-slot="sidebar-wrapper"
           style={
             {
-              "--sidebar-width": SIDEBAR_WIDTH,
+              "--sidebar-width": isFullScreen ? "100%" : SIDEBAR_WIDTH,
               "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
               ...style,
             } as React.CSSProperties
           }
           className={cn(
             "group/sidebar-wrapper has-data-[variant=inset]:bg-sidebar flex min-h-svh w-full",
-            className
+            className,
+            isFullScreen && "fixed inset-0 z-50 bg-background"
           )}
           {...props}
         >
@@ -146,7 +435,7 @@ function SidebarProvider({
         </div>
       </TooltipProvider>
     </SidebarContext.Provider>
-  )
+  );
 }
 
 function Sidebar({
@@ -157,85 +446,97 @@ function Sidebar({
   children,
   ...props
 }: React.ComponentProps<"div"> & {
-  side?: "left" | "right"
-  variant?: "sidebar" | "floating" | "inset"
-  collapsible?: "offcanvas" | "icon" | "none"
+  side?: "left" | "right";
+  variant?: "sidebar" | "floating" | "inset";
+  collapsible?: "offcanvas" | "icon" | "none";
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const { isMobile, state, openMobile, setOpenMobile, isFullScreen, toggleFullScreen, open } = useSidebar();
 
   if (collapsible === "none") {
     return (
       <div
         data-slot="sidebar"
         className={cn(
-          "bg-sidebar text-sidebar-foreground flex h-full w-(--sidebar-width) flex-col",
+          "bg-sidebar text-sidebar-foreground flex h-full w-[var(--sidebar-width)] flex-col",
           className
         )}
         {...props}
       >
         {children}
       </div>
-    )
+    );
   }
 
-  if (isMobile) {
+  if (isMobile || isFullScreen) {
     return (
-      <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
+      <Sheet open={openMobile || isFullScreen} onOpenChange={(open) => {
+        if (isMobile) setOpenMobile(open);
+        if (!isMobile) toggleFullScreen();
+      }} {...props}>
         <SheetContent
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
+          className={cn(
+            "bg-sidebar text-sidebar-foreground w-[var(--sidebar-width)] p-0 [&>button]:hidden",
+            isFullScreen && "fixed inset-0 m-0 h-screen w-screen"
+          )}
           style={
             {
-              "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
+              "--sidebar-width": isFullScreen ? "100%" : SIDEBAR_WIDTH_MOBILE,
             } as React.CSSProperties
           }
           side={side}
         >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+          <SheetHeader>
+            <SheetTitle>InduxCRM Sidebar</SheetTitle>
+            <SheetDescription>Navigation menu</SheetDescription>
+            <Button variant="ghost" size="icon" onClick={toggleFullScreen} className="absolute top-4 right-4">
+              <FullScreenIcon />
+              <span className="sr-only">Toggle Full Screen</span>
+            </Button>
           </SheetHeader>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
       </Sheet>
-    )
+    );
   }
 
   return (
     <div
-      className="group peer text-sidebar-foreground hidden md:block"
+      className={cn(
+        "peer text-sidebar-foreground hidden md:block",
+        className
+      )}
       data-state={state}
       data-collapsible={state === "collapsed" ? collapsible : ""}
       data-variant={variant}
       data-side={side}
       data-slot="sidebar"
     >
-      {/* This is what handles the sidebar gap on desktop */}
       <div
         data-slot="sidebar-gap"
         className={cn(
-          "relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear",
+          "relative w-0 bg-transparent transition-[width] duration-200 ease-linear",
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
           variant === "floating" || variant === "inset"
             ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
+            : "group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)]",
+          state === "collapsed" && "hidden"
         )}
       />
       <div
         data-slot="sidebar-container"
         className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear md:flex",
+          "fixed inset-y-0 z-10 hidden h-svh w-[var(--sidebar-width)] transition-[left,right,width] duration-200 ease-linear md:flex",
           side === "left"
             ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
             : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
-          // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
-          className
+            : "group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)] group-data-[side=left]:border-r group-data-[side=right]:border-l",
+          state === "collapsed" && "w-[var(--sidebar-width-icon)]"
         )}
         {...props}
       >
@@ -248,7 +549,7 @@ function Sidebar({
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 function SidebarTrigger({
@@ -256,7 +557,7 @@ function SidebarTrigger({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar()
+  const { toggleSidebar, isFullScreen, toggleFullScreen } = useSidebar();
 
   return (
     <Button
@@ -266,16 +567,18 @@ function SidebarTrigger({
       size="icon"
       className={cn("size-7", className)}
       onClick={(event) => {
-        onClick?.(event)
-        toggleSidebar()
+        onClick?.(event);
+        if (isFullScreen) toggleFullScreen();
+        toggleSidebar();
       }}
       {...props}
     >
       <PanelLeftIcon />
       <span className="sr-only">Toggle Sidebar</span>
     </Button>
-  )
+  );
 }
+
 
 function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   const { toggleSidebar } = useSidebar()

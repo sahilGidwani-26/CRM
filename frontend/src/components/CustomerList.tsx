@@ -6,7 +6,7 @@ interface Customer { id: number; name: string; email: string; status: string; }
 
 export default function CustomerList() {
   const [custs, setCusts] = useState<Customer[]>([]);
-  useEffect(() => { API.get('/customers').then(r => setCusts(r.data)); }, []);
+  useEffect(() => { API.get('/customers/getcustomer').then(r => setCusts(r.data)); }, []);
   const remove = async (id: number) => {
     await API.delete(`/customers/${id}`);
     setCusts(c => c.filter(x => x.id !== id));

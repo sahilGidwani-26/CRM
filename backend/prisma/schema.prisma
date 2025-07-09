@@ -11,29 +11,29 @@ datasource db {
 model Customer {
   id        String   @id @default(uuid())
   name      String
-  email     String   @unique
   phone     String
-  company   String?
+  email     String   @unique
   createdAt DateTime @default(now())
+  company   String?
   tasks     Task[]
 }
 
 model Task {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   title       String
   description String?
   dueDate     DateTime?
-  status      String   @default("Pending")
+  status      String    @default("Pending")
+  createdAt   DateTime  @default(now())
   customerId  String?
-  customer    Customer? @relation(fields: [customerId], references: [id])
-  createdAt   DateTime @default(now())
   assignee    String?
+  customer    Customer? @relation(fields: [customerId], references: [id])
 }
 
 model User {
-  id       String   @id @default(uuid())
-  email    String   @unique
+  id       String @id @default(uuid())
+  email    String @unique
   password String
   name     String
-  role     String   @default("User")
+  role     String @default("User")
 }
