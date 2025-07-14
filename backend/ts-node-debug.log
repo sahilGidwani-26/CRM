@@ -1,0 +1,21 @@
+[ts-node 2025-07-12T17:44:49.393Z] module._compile /media/hdd/thepro/induxCRM/backend/src/server.ts
+[ts-node 2025-07-12T17:44:49.729Z] module._compile /media/hdd/thepro/induxCRM/backend/src/config/db.ts
+[ts-node 2025-07-12T17:44:50.243Z] module._compile /media/hdd/thepro/induxCRM/backend/src/routes/auth.route.ts
+[ts-node 2025-07-12T17:44:50.254Z] module._compile /media/hdd/thepro/induxCRM/backend/src/controllers/auth.controller.ts
+[ts-node 2025-07-12T17:44:50.438Z] module._compile /media/hdd/thepro/induxCRM/backend/src/models/User.model.ts
+[ts-node 2025-07-12T17:44:50.479Z] module._compile /media/hdd/thepro/induxCRM/backend/src/utils/logger.ts
+[ts-node 2025-07-12T17:44:51.556Z] module._compile /media/hdd/thepro/induxCRM/backend/src/types/custom-express.d.ts
+/media/hdd/thepro/induxCRM/backend/node_modules/ts-node/src/ts-transpile-module.ts:173
+    if (outputText === undefined) return Debug.fail('Output generation failed');
+                                               ^
+Error: Debug Failure. Output generation failed
+    at transpileModule (/media/hdd/thepro/induxCRM/backend/node_modules/ts-node/src/ts-transpile-module.ts:173:48)
+    at /media/hdd/thepro/induxCRM/backend/node_modules/ts-node/src/index.ts:1359:18
+    at Object.compile (/media/hdd/thepro/induxCRM/backend/node_modules/ts-node/src/index.ts:1458:13)
+    at Module.m._compile (/media/hdd/thepro/induxCRM/backend/node_modules/ts-node/src/index.ts:1617:30)
+    at node:internal/modules/cjs/loader:1706:10
+    at Object.require.extensions.<computed> [as .ts] (/media/hdd/thepro/induxCRM/backend/node_modules/ts-node/src/index.ts:1621:12)
+    at Module.load (node:internal/modules/cjs/loader:1289:32)
+    at Function._load (node:internal/modules/cjs/loader:1108:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:220:24)
