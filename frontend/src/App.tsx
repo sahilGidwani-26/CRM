@@ -96,6 +96,7 @@ import { AuthContext, AuthProvider } from './contexts/AuthContext';
 import Login from './pages/login/page';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
+import Leads from "./pages/leads";
 import { SidebarProvider, useSidebar } from './components/ui/sidebar';
 import { AppSidebar } from './components/AppSidebar';
 import NavBar from './components/NavBar';
@@ -116,7 +117,7 @@ export default function App() {
 function Layout() {
   const { token } = useContext(AuthContext);
   const { state } = useSidebar();
-  if (!token) return <AppRoutes />;
+  // if (!token) return <AppRoutes />;
   return (
     <div className="flex min-h-screen w-full overflow-hidden relative">
       <div className="w-full">
@@ -156,7 +157,7 @@ function AppRoutes() {
       <Route path="/inventory" element={token ? <div>Inventory Page</div> : <Navigate to="/" />} />
       <Route path="/employees" element={token ? <div>Employees Page</div> : <Navigate to="/" />} />
       <Route path="/tasks" element={token ? <div>Tasks Page</div> : <Navigate to="/" />} />
-      <Route path="/leads" element={token ? <div>Leads Page</div> : <Navigate to="/" />} />
+      <Route path="/leads" element={!token ? <Leads /> : <Navigate to="/" />} />
       <Route path="/expenses" element={token ? <div>Expenses Page</div> : <Navigate to="/" />} />
       <Route path="/help" element={token ? <div>Help Page</div> : <Navigate to="/" />} />
       <Route path="/early-access" element={token ? <div>Early Access Page</div> : <Navigate to="/" />} />
