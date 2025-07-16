@@ -1,3 +1,4 @@
+import { Tenant } from '../models/Tenant.model';
 export interface Tenant {
   _id: string;
   companyName: string;
@@ -17,7 +18,7 @@ export interface Tenant {
 
 declare module 'express-serve-static-core' {
   interface Request {
-    user?: { id: string; tenantId?: string; role: string,  email: string; };
+    user?: { id: string; tenantId?: string; role: string; email: string };
     tenant?: Tenant;
   }
 }
