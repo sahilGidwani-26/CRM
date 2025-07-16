@@ -8,6 +8,7 @@ import { SubscriptionPlan } from '../models/SubscriptionPlan.model';
 
 import { logger } from '../utils/logger';
 import { createUserSchema } from '../validators/schemas';
+import { errorResponse, successResponse } from 'src/utils/response';
 
 // Schemas
 const tenantRegistrationSchema = z.object({
@@ -75,15 +76,17 @@ export const createTenant = async (req: Request, res: Response) => {
 
     await admin.save();
 
-    res.status(201).json({
-      message: 'Tenant created',
-      tenantId: tenant._id,
-      subdomain: tenant.subdomain,
-      modules: tenant.modules,
-    });
+    // res.status(201).json({
+    //   message: 'Tenant created',
+    //   tenantId: tenant._id,
+    //   subdomain: tenant.subdomain,
+    //   modules: tenant.modules,
+    // });
+    return successResponse(res, "", 'tenant created', 200);
   } catch (error) {
     logger.error(`Create tenant error: ${error}`);
-    res.status(500).json({ message: 'Error creating tenant', error });
+    // res.status(500).json({ message: 'Error creating tenant', error });
+    return errorResponse(res, "", 'error creating  tenant', 500);
   }
 };
 
@@ -94,7 +97,8 @@ export const getTenants = async (_: Request, res: Response) => {
     res.json(tenants);
   } catch (error) {
     logger.error(`Get tenants error: ${error}`);
-    res.status(500).json({ message: 'Error fetching tenants', error });
+    // res.status(500).json({ message: 'Error fetching tenants', error });
+    return errorResponse(res, "", 'error fetching tenants', 500);
   }
 };
 
@@ -109,7 +113,8 @@ export const getTenantById = async (req: Request, res: Response) => {
     res.json(tenant);
   } catch (error) {
     logger.error(`Get tenant by ID error: ${error}`);
-    res.status(500).json({ message: 'Error fetching tenant', error });
+    // res.status(500).json({ message: 'Error fetching tenant', error });
+    return errorResponse(res, "", 'error fetching tenant', 500);
   }
 };
 
@@ -127,7 +132,8 @@ export const updateTenant = async (req: Request, res: Response) => {
     res.json({ message: 'Tenant updated', tenant: updatedTenant });
   } catch (error) {
     logger.error(`Update tenant error: ${error}`);
-    res.status(500).json({ message: 'Error updating tenant', error });
+    // res.status(500).json({ message: 'Error updating tenant', error });
+    return errorResponse(res, "", 'update tenants error', 500);
   }
 };
 
@@ -143,7 +149,8 @@ export const deleteTenant = async (req: Request, res: Response) => {
     res.json({ message: 'Tenant deleted' });
   } catch (error) {
     logger.error(`Delete tenant error: ${error}`);
-    res.status(500).json({ message: 'Error deleting tenant', error });
+    // res.status(500).json({ message: 'Error deleting tenant', error });
+    return errorResponse(res, "", 'error delete tenant', 500);
   }
 };
 
@@ -154,7 +161,8 @@ export const createTenantUser = async (req: Request, res: Response) => {
     // Ensure the requester is an admin
     if (req.user?.role !== 'admin') {
       logger.error(`Unauthorized access by: ${req.user?.email}`);
-      return res.status(403).json({ message: 'Only admins can create users' });
+      // return res.status(403).json({ message: 'Only admins can create users' });
+      return errorResponse(res, "", 'unauthorized access ', 500);
     }
 
     const data = createUserSchema.parse(req.body);
@@ -162,7 +170,8 @@ export const createTenantUser = async (req: Request, res: Response) => {
 
     const tenant = await Tenant.findById(tenantId);
     if (!tenant) {
-      return res.status(404).json({ message: 'Tenant not found' });
+      // return res.status(404).json({ message: 'Tenant not found' });
+      return errorResponse(res, "", 'tenant not found', 500);
     }
 
     const plan = await SubscriptionPlan.findById(tenant.subscriptionPlan);
@@ -175,7 +184,8 @@ export const createTenantUser = async (req: Request, res: Response) => {
 
     const existingUser = await User.findOne({ email: data.email });
     if (existingUser) {
-      return res.status(409).json({ message: 'Email already exists' });
+      // return res.status(409).json({ message: 'Email already exists' });
+      return errorResponse(res, "", ' email alredy exists', 500);
     }
 
     const hashedPassword = await bcrypt.hash(data.password, 10);
@@ -190,12 +200,16 @@ export const createTenantUser = async (req: Request, res: Response) => {
     await user.save();
 
     logger.info(`User created under tenant ${tenantId}: ${data.email}`);
-    res.status(201).json({
-      message: 'User created',
-      user: { name: data.name, email: data.email, role: data.role },
-    });
+    // res.status(201).json({
+    //   message: 'User created',
+    //   user: { name: data.name, email: data.email, role: data.role },
+    // });
+    return successResponse(res, "", 'AMC created successfully', 200);
+
   } catch (error) {
     logger.error(`Create tenant user error: ${error}`);
-    res.status(500).json({ message: 'Error creating user', error });
+    // res.status(500).json({ message: 'Error creating user', error });
+    return errorResponse(res, "", 'error creating user  ', 500);
+
   }
 };
