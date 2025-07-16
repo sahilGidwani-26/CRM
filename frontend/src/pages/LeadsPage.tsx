@@ -584,26 +584,24 @@ export default function LeadsPage() {
             filteredAndSearchedLeads.map((lead) => (
               <div
                 key={lead.id}
-                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${
-                  editingLead?.id === lead.id ? "ring-2 ring-gray-900" : ""
-                }`}
+                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${editingLead?.id === lead.id ? "ring-2 ring-gray-900" : ""
+                  }`}
               >
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="text-md font-bold text-gray-900 pr-2">
                     {lead.contactName}
                   </h3>
                   <span
-                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-                      lead.status === "New"
-                        ? "bg-purple-100 text-purple-800"
-                        : lead.status === "Contacted"
+                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${lead.status === "New"
+                      ? "bg-purple-100 text-purple-800"
+                      : lead.status === "Contacted"
                         ? "bg-blue-100 text-blue-800"
                         : lead.status === "Qualified"
-                        ? "bg-green-100 text-green-800"
-                        : lead.status === "Converted"
-                        ? "bg-teal-100 text-teal-800"
-                        : "bg-red-100 text-red-800"
-                    }`}
+                          ? "bg-green-100 text-green-800"
+                          : lead.status === "Converted"
+                            ? "bg-teal-100 text-teal-800"
+                            : "bg-red-100 text-red-800"
+                      }`}
                   >
                     {lead.status}
                   </span>

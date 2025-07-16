@@ -523,27 +523,25 @@ export default function ExpensesPage() {
             filteredAndSearchedExpenses.map((expense) => (
               <div
                 key={expense.id}
-                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${
-                  editingExpense?.id === expense.id
+                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${editingExpense?.id === expense.id
                     ? "ring-2 ring-gray-900"
                     : ""
-                }`}
+                  }`}
               >
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="text-md font-bold text-gray-900 pr-2">
                     {expense.description}
                   </h3>
                   <span
-                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-                      expense.status === "Pending"
+                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${expense.status === "Pending"
                         ? "bg-yellow-100 text-yellow-800"
                         : expense.status === "Approved"
-                        ? "bg-blue-100 text-blue-800"
-                        : expense.status === "Reimbursed" ||
-                          expense.status === "Paid"
-                        ? "bg-green-100 text-green-800"
-                        : "bg-red-100 text-red-800"
-                    }`}
+                          ? "bg-blue-100 text-blue-800"
+                          : expense.status === "Reimbursed" ||
+                            expense.status === "Paid"
+                            ? "bg-green-100 text-green-800"
+                            : "bg-red-100 text-red-800"
+                      }`}
                   >
                     {expense.status}
                   </span>
