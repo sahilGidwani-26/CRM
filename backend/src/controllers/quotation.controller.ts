@@ -2,6 +2,7 @@ import { Request, Response } from 'express-serve-static-core';
 import z from 'zod';
 import Quotation from '../models/Quotation.model';
 import { logger } from '../utils/logger';
+import { errorResponse, successResponse } from 'src/utils/response';
 
 const quotationSchema = z.object({
   customerId: z.string().min(1),
@@ -27,10 +28,14 @@ export const createQuotation = async (req: Request, res: Response) => {
     });
     await quotation.save();
     logger.info(`Quotation created: ${data.quotationNumber} for tenant ${req.tenant?._id}`);
-    res.status(201).json(quotation);
+    // res.status(201).json(quotation);
+    return successResponse(res, "", ' quotation created successfully', 201);
+
   } catch (error) {
     logger.error(`Create quotation error: ${error}`);
-    res.status(500).json({ message: 'Error creating quotation', error });
+    // res.status(500).json({ message: 'Error creating quotation', error });
+    return errorResponse(res, "", 'Fetch creating quotation ', 500);
+
   }
 };
 
@@ -40,6 +45,8 @@ export const getQuotations = async (req: Request, res: Response) => {
     res.json(quotations);
   } catch (error) {
     logger.error(`Get quotations error: ${error}`);
-    res.status(500).json({ message: 'Error fetching quotations', error });
+    // res.status(500).json({ message: 'Error fetching quotations', error });
+    return errorResponse(res, "", 'Fetch  quotation error ', 500);
+
   }
 };
