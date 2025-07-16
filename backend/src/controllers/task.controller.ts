@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import z from 'zod';
 import Task from '../models/Task.model';
 import { logger } from '../utils/logger';
+import { errorResponse } from 'src/utils/response';
 
 const taskSchema = z.object({
   assignedTo: z.string().min(1),
@@ -24,7 +25,8 @@ export const createTask = async (req: Request, res: Response) => {
     res.status(201).json(task);
   } catch (error) {
     logger.error(`Create task error: ${error}`);
-    res.status(500).json({ message: 'Error creating task', error });
+    // res.status(500).json({ message: 'Error creating task', error });
+    return errorResponse(res, "", ' create task error  ', 500);
   }
 };
 
@@ -34,6 +36,7 @@ export const getTasks = async (req: Request, res: Response) => {
     res.json(tasks);
   } catch (error) {
     logger.error(`Get tasks error: ${error}`);
-    res.status(500).json({ message: 'Error fetching tasks', error });
+    // res.status(500).json({ message: 'Error fetching tasks', error });
+    return errorResponse(res, "", 'error fetching tasks', 500);
   }
 };

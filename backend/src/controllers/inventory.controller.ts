@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import z from 'zod';
 import Inventory from '../models/Inventory.model';
 import { logger } from '../utils/logger';
+import { errorResponse, successResponse } from 'src/utils/response';
 
 const inventorySchema = z.object({
   productName: z.string().min(1),
@@ -19,10 +20,12 @@ export const createInventory = async (req: Request, res: Response) => {
     });
     await inventory.save();
     logger.info(`Inventory created: ${data.productName} for tenant ${req.tenant?._id}`);
-    res.status(201).json(inventory);
+    // res.status(201).json(inventory);
+    return successResponse(res, "", ' Inventory created successfully', 201);
   } catch (error) {
     logger.error(`Create inventory error: ${error}`);
-    res.status(500).json({ message: 'Error creating inventory', error });
+    // res.status(500).json({ message: 'Error creating inventory', error });
+    return errorResponse(res, "", 'error creating inventory ', 500);
   }
 };
 
@@ -30,8 +33,11 @@ export const getInventory = async (req: Request, res: Response) => {
   try {
     const inventory = await Inventory.find({ tenantId: req.tenant?._id });
     res.json(inventory);
+
+
   } catch (error) {
     logger.error(`Get inventory error: ${error}`);
-    res.status(500).json({ message: 'Error fetching inventory', error });
+    // res.status(500).json({ message: 'Error fetching inventory', error });
+    return errorResponse(res, "", 'Fetch inventory ', 500);
   }
 };
