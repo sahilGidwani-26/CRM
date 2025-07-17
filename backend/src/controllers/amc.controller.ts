@@ -3,6 +3,7 @@ import z from 'zod';
 import AMC from '../models/AMC.model';
 import { logger } from '../utils/logger';
 import { sendEmail } from '../services/email.service';
+import { errorResponse, successResponse } from 'src/utils/response';
 
 const amcSchema = z.object({
   customerId: z.string().min(1),
@@ -29,19 +30,23 @@ export const createAMC = async (req: Request, res: Response) => {
       `New AMC Created: ${data.contractNumber}`,
       `AMC ${data.contractNumber} has been created for tenant ${req.tenant?.subdomain || 'unknown'}.`
     );
-    res.status(201).json(amc);
+    // res.status(201).json(amc);
+    return successResponse(res, amc, 'AMC created successfully', 200);
   } catch (error) {
     logger.error(`Create AMC error: ${error}`);
-    res.status(500).json({ message: 'Error creating AMC', error });
+    // res.status(500).json({ message: 'Error creating AMC', error });
+    return errorResponse(res, error, 'Failed to fetch AMCs');
   }
 };
 
 export const getAMCs = async (req: Request, res: Response) => {
   try {
     const amcs = await AMC.find({ tenantId: req.tenant?._id }).populate('customerId');
-    res.json(amcs);
+    // res.json(amcs);
+    return successResponse(res, AMC, 'AMC fetch successfully', 200);
   } catch (error) {
     logger.error(`Get AMCs error: ${error}`);
-    res.status(500).json({ message: 'Error fetching AMCs', error });
+    // res.status(500).json({ message: 'Error fetching AMCs', error });
+    return errorResponse(res, error, 'Failed to fetch AMC');
   }
 };

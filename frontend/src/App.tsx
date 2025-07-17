@@ -103,35 +103,35 @@ import { cn } from '@/lib/utils';
 import Cookies from 'js-cookie';
 import Inventory from './pages/Inventory';
 export default function App() {
-  const defaultOpen = Cookies.get('sidebar_state') === 'true';
+  const defaultOpen = Cookies.get("sidebar_state") === "true";
   return (
-    <AuthProvider>
-      <SidebarProvider defaultOpen={defaultOpen}>
-        <BrowserRouter>
-          <Layout />
-        </BrowserRouter>
-      </SidebarProvider>
-    </AuthProvider>
+    <SidebarProvider defaultOpen={defaultOpen}>
+      <BrowserRouter>
+        <Layout />
+      </BrowserRouter>
+    </SidebarProvider>
   );
 }
+
 function Layout() {
-  const { token } = useContext(AuthContext);
   const { state } = useSidebar();
-  if (!token) return <AppRoutes />;
+  // if (!token) return <AppRoutes />;
   return (
     <div className="flex min-h-screen w-full overflow-hidden relative">
       <div className="w-full">
         <AppSidebar />
         <div
           className={cn(
-            'flex-1 flex flex-col transition-all duration-300',
-            state === 'expanded' ? 'ml-[var(--sidebar-width)]' : 'ml-[var(--sidebar-width-mobile)]'
+            "flex-1 flex flex-col transition-all duration-300",
+            state === "expanded"
+              ? "ml-[var(--sidebar-width)]"
+              : "ml-[var(--sidebar-width-mobile)]"
           )}
         >
           <NavBar
             onLogout={() => {
-              localStorage.removeItem('token');
-              window.location.href = '/';
+              localStorage.removeItem("token");
+              window.location.href = "/";
             }}
           />
           <main className="flex-1 p-4 overflow-y-auto w-full">
@@ -142,8 +142,8 @@ function Layout() {
     </div>
   );
 }
+
 function AppRoutes() {
-  const { token } = useContext(AuthContext);
   return (
     <Routes>
       <Route path="/" element={token ? <Navigate to="/dashboard" /> : <Login />} />
@@ -164,16 +164,10 @@ function AppRoutes() {
       <Route path="/early-access" element={token ? <div>Early Access Page</div> : <Navigate to="/" />} />
       <Route
         path="/logout"
-        element={
-          <Navigate
-            to="/"
-            replace
-            state={{ logout: true }}
-          />
-        }
+        element={<Navigate to="/" replace state={{ logout: true }} />}
       />
-      <Route path="/account" element={token ? <div>Account Page</div> : <Navigate to="/" />} />
-      <Route path="/download-app" element={token ? <div>Download App Page</div> : <Navigate to="/" />} />
+      <Route path="/account" element={<div>Account Page</div>} />
+      <Route path="/download-app" element={<div>Download App Page</div>} />
     </Routes>
   );
 }
