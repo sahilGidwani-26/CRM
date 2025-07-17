@@ -7,15 +7,11 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-    { name: '', path: '/' },
-    { name: '', path: '/inventory' },
-    { name: '', path: '/about' },
-    { name: '', path: '/contact' }
-
-
+    { name: 'Home', path: '/' },
+    { name: 'Inventory', path: '/inventory' },
+    { name: 'About', path: '/about' },
+    { name: 'Contact', path: '/contact' }
 ];
-
-
 
 interface User {
     id: number;
@@ -160,24 +156,23 @@ const Inventory: React.FC = () => {
             <nav style={navStyle}>
                 <div style={logoStyle}>Parts</div>
                 <ul style={ulStyle}>
-
-                    <input className='bg-white' type="text" placeholder="Search.." />
-                    <select>
-                        <option value=""> Category </option>
-                        <option value="High">High </option>
-                        <option value="Medium">Medium </option>
-                        <option value="Low">Low </option>
-                    </select>
-
-                    <button className='btn btn-outline-light'>Part supplier</button>
-                    <button className=''>add</button>
-                    <div>
-                        <button style={{ border: '2px solid white', margin: '5px' }}>Low stock</button>
-
+                    🔍 Controls
+                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                        <input className='bg-white form-control' type="text" placeholder="Search.." />
+                        <select className="form-select">
+                            <option value="">Category</option>
+                            <option value="High">High</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Low">Low</option>
+                        </select>
+                        <button className='btn btn-outline-dark'>Part Supplier</button>
+                        <button className='btn btn-primary'>Add</button>
+                        <button style={{ border: '2px solid black', margin: '5px', background: 'white' }}>
+                            Low Stock
+                        </button>
                     </div>
 
-
-
+                    🔗 Navigation Links
                     {navItems.map((item) => (
                         <li key={item.name} style={liStyle}>
                             <Link to={item.path} style={linkStyle}>
@@ -188,9 +183,9 @@ const Inventory: React.FC = () => {
                 </ul>
             </nav>
 
-            {/* ✅ Inventory Table */}
-            <div className='top-0' style={{ padding: '20px', width: '100vw', height: '100vh', boxSizing: 'border-box', marginTop: '80px' }}>
-                <div style={{ width: '100%', height: '90%', overflowX: 'auto' }}>
+
+            <div style={{ padding: '20px', marginTop: '80px' }}>
+                <div style={{ overflowX: 'auto' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                         <thead>
                             <tr>
@@ -217,7 +212,7 @@ const Inventory: React.FC = () => {
                                     <td style={tdStyle}>{user.includesTax ? 'Yes' : 'No'}</td>
                                     <td style={tdStyle}>{user.qty}</td>
                                     <td style={tdStyle}>
-                                        <button type='submit' style={tdStyle}>⚙️</button>
+                                        <button className="btn btn-sm btn-secondary">⚙️</button>
                                     </td>
                                 </tr>
                             ))}
@@ -229,7 +224,6 @@ const Inventory: React.FC = () => {
     );
 };
 
-// 🔧 Styles
 const navStyle: React.CSSProperties = {
     position: 'fixed',
     top: 0,
@@ -256,13 +250,14 @@ const ulStyle: React.CSSProperties = {
     listStyle: 'none',
     gap: '20px',
     margin: 0,
-    padding: 0
+    padding: 0,
+    alignItems: 'center'
 };
 
 const liStyle: React.CSSProperties = {};
 
 const linkStyle: React.CSSProperties = {
-    color: '#fff',
+    color: 'black',
     textDecoration: 'none',
     fontWeight: 500
 };
@@ -283,15 +278,6 @@ const tdStyle: React.CSSProperties = {
 
 const trStyle: React.CSSProperties = {
     background: '#fff'
-};
-
-const btnStyle: React.CSSProperties = {
-    padding: '6px 12px',
-    backgroundColor: '#0d6efd',
-    color: '#fff',
-    border: 'black',
-    borderRadius: '4px',
-    cursor: 'pointer'
 };
 
 export default Inventory;

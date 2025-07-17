@@ -1,1 +1,2 @@
 # induxCRM
+"# inventory-page" 
