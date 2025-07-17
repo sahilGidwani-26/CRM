@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { updateSubscription, getAnalytics, loginSuperAdmin, createSubscription, updateSubscriptionPlan, getSubscriptionPlans, createSubscriptionPlan } from '../controllers/superadmin.controller';
+import { updateSubscription, getAnalytics, loginSuperAdmin, updateSubscriptionPlan, getSubscriptionPlans, createSubscriptionPlan } from '../controllers/superadmin.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
 
-const router = Router();
+const router = Router()
 
 router.post('/subscription-plan', authMiddleware, roleMiddleware(['superadmin']), createSubscriptionPlan);
 router.put('/subscription-plan/:id', authMiddleware, roleMiddleware(['superadmin']), updateSubscriptionPlan);

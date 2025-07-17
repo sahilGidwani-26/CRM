@@ -90,47 +90,47 @@ export const loginSuperAdmin = async (req: Request, res: Response) => {
 };
 
 // Subscription Creation & Update
-export const createSubscription = async (req: Request, res: Response) => {
-  try {
-    const {
-      companyName, subdomain, plan, billingCycle,
-      startDate, endDate, adminName, adminEmail, adminPassword,
-    } = createSubscriptionSchema.parse(req.body);
+// export const createSubscription = async (req: Request, res: Response) => {
+//   try {
+//     const {
+//       companyName, subdomain, plan, billingCycle,
+//       startDate, endDate, adminName, adminEmail, adminPassword,
+//     } = createSubscriptionSchema.parse(req.body);
 
-    if (await Tenant.findOne({ subdomain })) {
-      return res.status(409).json({ message: 'Subdomain already taken' });
-    }
+//     if (await Tenant.findOne({ subdomain })) {
+//       return res.status(409).json({ message: 'Subdomain already taken' });
+//     }
 
-    const tenant = new Tenant({
-      companyName,
-      subdomain,
-      subscriptionPlan: plan,
-      billingCycle,
-      subscriptionStart: new Date(startDate),
-      subscriptionEnd: endDate ? new Date(endDate) : undefined,
-      status: 'active',
-    });
+//     const tenant = new Tenant({
+//       companyName,
+//       subdomain,
+//       subscriptionPlan: plan,
+//       billingCycle,
+//       subscriptionStart: new Date(startDate),
+//       subscriptionEnd: endDate ? new Date(endDate) : undefined,
+//       status: 'active',
+//     });
 
-    await tenant.save();
+//     await tenant.save();
 
-    const hashedPassword = await bcrypt.hash(adminPassword, 10);
-    const user = new User({
-      tenantId: tenant._id,
-      name: adminName,
-      email: adminEmail,
-      password: hashedPassword,
-      role: 'admin',
-    });
+//     const hashedPassword = await bcrypt.hash(adminPassword, 10);
+//     const user = new User({
+//       tenantId: tenant._id,
+//       name: adminName,
+//       email: adminEmail,
+//       password: hashedPassword,
+//       role: 'admin',
+//     });
 
-    await user.save();
+//     await user.save();
 
-    logger.info(`Subscription created for tenant: ${subdomain}`);
-    res.status(201).json({ message: 'Subscription created', tenantId: tenant._id, subdomain });
-  } catch (error) {
-    logger.error(`Create subscription error: ${error}`);
-    res.status(500).json({ message: 'Error creating subscription', error });
-  }
-};
+//     logger.info(`Subscription created for tenant: ${subdomain}`);
+//     res.status(201).json({ message: 'Subscription created', tenantId: tenant._id, subdomain });
+//   } catch (error) {
+//     logger.error(`Create subscription error: ${error}`);
+//     res.status(500).json({ message: 'Error creating subscription', error });
+//   }
+// };
 
 export const updateSubscription = async (req: Request, res: Response) => {
   try {
@@ -162,7 +162,7 @@ export const updateSubscription = async (req: Request, res: Response) => {
 export const createSubscriptionPlan = async (req: Request, res: Response) => {
   try {
     const data = subscriptionPlanSchema.parse(req.body);
-
+    console.log("tenat data from create tenant controller", data);
     const exists = await SubscriptionPlan.findOne({ name: data.name });
     if (exists) return res.status(409).json({ message: 'Plan name already exists' });
 
@@ -208,6 +208,7 @@ export const getSubscriptionPlans = async (_: Request, res: Response) => {
 
 // Tenant Management
 export const createTenant = async (req: Request, res: Response) => {
+  console.log("tenat data from create tenant controller", req.body);
   try {
     const data = createTenantSchema.parse(req.body);
 

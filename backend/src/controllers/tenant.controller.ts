@@ -13,36 +13,25 @@ import { createUserSchema } from '../validators/schemas';
 const tenantRegistrationSchema = z.object({
   companyName: z.string().min(1),
   subdomain: z.string().min(1),
-  subscriptionPlanId: z.string().min(1),
-  modules: z.array(z.string().min(1)),
+  subscriptionPlan: z.string().min(1),
   adminName: z.string().min(1),
   adminEmail: z.string().email(),
   adminPassword: z.string().min(6),
+  logoUrl: z.string(),
 });
 
-const tenantSchema = z.object({
-  companyName: z.string().min(1),
-  subdomain: z.string().min(1),
-  modules: z.array(z.string()),
-  subscriptionPlan: z.string().optional(),
-});
 
 // Create Tenant
 
 export const createTenant = async (req: Request, res: Response) => {
   try {
     const data = tenantRegistrationSchema.parse(req.body);
-
-    const plan = await SubscriptionPlan.findById(data.subscriptionPlanId);
+    // const data = req.body
+    const plan = await SubscriptionPlan.findById(data.subscriptionPlan);
     if (!plan || plan.status !== 'active') {
       return res.status(400).json({ message: 'Invalid or inactive plan' });
     }
 
-    // Check that selected modules are within the allowed features of the plan
-    const invalidModules = data.modules.filter(m => !plan.features.includes(m));
-    if (invalidModules.length > 0) {
-      return res.status(400).json({ message: 'Invalid modules selected', invalidModules });
-    }
 
     // Check subdomain availability
     const existingTenant = await Tenant.findOne({ subdomain: data.subdomain });
@@ -52,12 +41,11 @@ export const createTenant = async (req: Request, res: Response) => {
       companyName: data.companyName,
       subdomain: data.subdomain,
       subscriptionPlan: plan._id,
-      billingCycle: plan.billingCycle,
+
       subscriptionStart: new Date(),
       subscriptionEnd: new Date(new Date().setFullYear(new Date().getFullYear() + 1)),
       status: 'active',
-      modules: data.modules,
-      logoUrl: '',
+      logoUrl: data.logoUrl,
       primaryColor: '#000000',
       secondaryColor: '#FFFFFF',
     });

@@ -24,12 +24,14 @@
     "cmdk": "^1.1.1",
     "js-cookie": "^3.0.5",
     "lucide-react": "^0.525.0",
+    "npm": "^11.4.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-hook-form": "^7.59.0",
     "react-router-dom": "^7.6.3",
     "tailwind-merge": "^3.3.1",
     "tailwindcss": "^4.1.11",
+    "upgrade": "^1.1.0",
     "zod": "^3.25.73"
   },
   "devDependencies": {
