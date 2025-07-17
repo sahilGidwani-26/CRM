@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import z from 'zod';
 import Customer from '../models/Customer.model';
 import { logger } from '../utils/logger';
+import { errorResponse, successResponse } from 'src/utils/response';
 
 const customerSchema = z.object({
   customerName: z.string().min(1),
@@ -23,7 +24,8 @@ export const createCustomer = async (req: Request, res: Response) => {
     res.status(201).json(customer);
   } catch (error) {
     logger.error(`Create customer error: ${error}`);
-    res.status(500).json({ message: 'Error creating customer', error });
+    // res.status(500).json({ message: 'Error creating customer', error });
+    return errorResponse(res, "", 'error creating customer', 400);
   }
 };
 
@@ -38,6 +40,7 @@ export const getCustomers = async (req: Request, res: Response) => {
     res.json({ message: "All Customers Fetch Success", customers });
   } catch (error) {
     logger.error(`Get customers error: ${error}`);
-    res.status(500).json({ message: 'Error fetching customers', error });
+    // res.status(500).json({ message: 'Error fetching customers', error });
+    return errorResponse(res, "", 'fetching error to customers ', 400);
   }
 };
