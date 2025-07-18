@@ -1,19 +1,19 @@
 import { Schema, model, Document } from 'mongoose';
 
 export interface Tenant extends Document {
-  _id: string; 
+  _id: string;
   companyName: string;
   subdomain: string;
   status: 'active' | 'inactive' | 'suspended';
   logoUrl: string;
   primaryColor: string;
   secondaryColor: string;
-  modules: string[]; 
+  modules: string[];
   subscriptionPlan: string;
-  billingCycle: 'monthly' | 'yearly' | undefined; 
+  billingCycle: 'monthly' | 'yearly' | undefined;
   subscriptionStart: Date;
-  subscriptionEnd: Date; 
-  createdAt: Date; 
+  subscriptionEnd: Date;
+  createdAt: Date;
   updatedAt: Date;
 }
 
@@ -24,7 +24,6 @@ const TenantSchema = new Schema<Tenant>(
     logoUrl: { type: String },
     primaryColor: { type: String },
     secondaryColor: { type: String },
-    modules: [{ type: String }],
     status: { type: String, enum: ['active', 'inactive', 'suspended'], default: 'active' },
     subscriptionPlan: { type: String },
     billingCycle: { type: String, enum: ['monthly', 'yearly'] },

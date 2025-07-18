@@ -3,8 +3,7 @@ import { Schema, model } from 'mongoose';
 const CustomerSchema = new Schema(
   {
     tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
-    companyName: { type: String, required: true },
-    contactPerson: String,
+    customerName: { type: String, required: true },
     email: String,
     phone: String,
     address: String,
