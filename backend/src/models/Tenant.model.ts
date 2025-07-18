@@ -24,7 +24,6 @@ const TenantSchema = new Schema<Tenant>(
     logoUrl: { type: String },
     primaryColor: { type: String },
     secondaryColor: { type: String },
-    modules: [{ type: String }],
     status: { type: String, enum: ['active', 'inactive', 'suspended'], default: 'active' },
     subscriptionPlan: { type: String },
     billingCycle: { type: String, enum: ['monthly', 'yearly'] },
