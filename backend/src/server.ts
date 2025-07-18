@@ -14,6 +14,7 @@ import inventoryRoutes from './routes/inventory.route';
 import amcRoutes from './routes/amc.route';
 import taskRoutes from './routes/task.route';
 import superadminRoutes from './routes/superadmin.route';
+import expensesRoutes from './routes/expenses.routes';
 import { errorMiddleware } from './middleware/error.middleware';
 import { setupCronJobs } from './utils/cron';
 
@@ -37,6 +38,7 @@ app.use('/api/inventory', inventoryRoutes);
 app.use('/api/amcs', amcRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/superadmin', superadminRoutes);
+app.use('/api/expenses', expensesRoutes);
 
 app.use(errorMiddleware);
 
