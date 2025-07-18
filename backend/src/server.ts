@@ -17,15 +17,18 @@ import superadminRoutes from './routes/superadmin.route';
 import { errorMiddleware } from './middleware/error.middleware';
 import { setupCronJobs } from './utils/cron';
 
+
 dotenv.config();
 
 const app = express();
+
 
 connectDB();
 
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
+
 
 app.use('/api/auth', authRoutes);
 app.use('/api/tenants', tenantRoutes);
