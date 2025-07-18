@@ -1,5 +1,8 @@
 import nodemailer from 'nodemailer';
 import { logger } from '../utils/logger';
+import dotenv from "dotenv"
+dotenv.config()
+console.log("process.env.EMAIL_USER,", process.env.EMAIL_USER);
 
 export const sendEmail = async (to: string, subject: string, text: string) => {
   try {

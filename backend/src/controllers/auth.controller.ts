@@ -48,7 +48,7 @@ export const login = async (req: Request, res: Response) => {
         role: user.role,
       },
       process.env.JWT_SECRET!,
-      { expiresIn: '1h' }
+      { expiresIn: '24h' }
     );
 
     logger.info(`User logged in: ${email}`);
@@ -63,6 +63,7 @@ export const login = async (req: Request, res: Response) => {
 export const register = async (req: Request, res: Response) => {
   try {
     const requesterRole = req.user?.role || '';
+    console.log(req.user)
     if (!['superadmin', 'admin'].includes(requesterRole)) {
       logger.error('Unauthorized: Only SuperAdmins or Admins can register users');
       // return res.status(403).json({ message: 'Unauthorized' });

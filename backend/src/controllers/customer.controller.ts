@@ -5,8 +5,7 @@ import { logger } from '../utils/logger';
 import { errorResponse, successResponse } from 'src/utils/response';
 
 const customerSchema = z.object({
-  companyName: z.string().min(1),
-  contactPerson: z.string().optional(),
+  customerName: z.string().min(1),
   email: z.string().email().optional(),
   phone: z.string().optional(),
   address: z.string().optional(),
@@ -21,9 +20,8 @@ export const createCustomer = async (req: Request, res: Response) => {
       tenantId: req.tenant?._id,
     });
     await customer.save();
-    logger.info(`Customer created: ${data.companyName} for tenant ${req.tenant?._id}`);
-    // res.status(201).json(customer);
-    return successResponse(res, "", 'customer created successfully', 200);
+    logger.info(`Customer created: ${data.customerName} for tenant ${req.tenant?._id}`);
+    res.status(201).json(customer);
   } catch (error) {
     logger.error(`Create customer error: ${error}`);
     // res.status(500).json({ message: 'Error creating customer', error });
@@ -33,8 +31,13 @@ export const createCustomer = async (req: Request, res: Response) => {
 
 export const getCustomers = async (req: Request, res: Response) => {
   try {
-    const customers = await Customer.find({ tenantId: req.tenant?._id });
-    res.json(customers);
+    const customers = await Customer.find({ tenantId: req.tenant?._id }).populate("tenantId");
+    // console.log();
+
+    console.log("customers from fetch controller", customers);
+    // console.log(" tenantId: req.tenant?._id", req.tenant?._id);
+
+    res.json({ message: "All Customers Fetch Success", customers });
   } catch (error) {
     logger.error(`Get customers error: ${error}`);
     // res.status(500).json({ message: 'Error fetching customers', error });
