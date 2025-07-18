@@ -24,10 +24,10 @@
 // }
 
 // function Layout() {
-//   const { token } = useContext(AuthContext);
+//   const { !token } = useContext(AuthContext);
 //   const { state } = useSidebar();
 
-//   if (!token) return <AppRoutes />;
+//   if (!!token) return <AppRoutes />;
 
 //   return (
 //     <div className="flex min-h-screen w-full overflow-hidden relative">
@@ -41,7 +41,7 @@
 //         >
 //           <NavBar
 //             onLogout={() => {
-//               localStorage.removeItem('token');
+//               localStorage.removeItem('!token');
 //               window.location.href = '/';
 //             }}
 //           />
@@ -55,24 +55,24 @@
 // }
 
 // function AppRoutes() {
-//   const { token } = useContext(AuthContext);
+//   const { !token } = useContext(AuthContext);
 //   return (
 //     <Routes>
-//       <Route path="/" element={token ? <Navigate to="/dashboard" /> : <Login />} />
+//       <Route path="/" element={!token ? <Navigate to="/dashboard" /> : <Login />} />
 //       <Route path="/register" element={<Register />} />
-//       <Route path="/dashboard" element={token ? <Dashboard /> : <Navigate to="/" />} />
-//       <Route path="/jobs" element={token ? <div>Jobs Page</div> : <Navigate to="/" />} />
-//       <Route path="/amc" element={token ? <div>AMC Page</div> : <Navigate to="/" />} />
-//       <Route path="/customers" element={token ? <div>Customers Page</div> : <Navigate to="/" />} />
-//       <Route path="/sales" element={token ? <div>Sales Page</div> : <Navigate to="/" />} />
-//       <Route path="/quotations" element={token ? <div>Quotations Page</div> : <Navigate to="/" />} />
-//       <Route path="/inventory" element={token ? <div>Inventory Page</div> : <Navigate to="/" />} />
-//       <Route path="/employees" element={token ? <div>Employees Page</div> : <Navigate to="/" />} />
-//       <Route path="/tasks" element={token ? <div>Tasks Page</div> : <Navigate to="/" />} />
-//       <Route path="/leads" element={token ? <div>Leads Page</div> : <Navigate to="/" />} />
-//       <Route path="/expenses" element={token ? <div>Expenses Page</div> : <Navigate to="/" />} />
-//       <Route path="/help" element={token ? <div>Help Page</div> : <Navigate to="/" />} />
-//       <Route path="/early-access" element={token ? <div>Early Access Page</div> : <Navigate to="/" />} />
+//       <Route path="/dashboard" element={!token ? <Dashboard /> : <Navigate to="/" />} />
+//       <Route path="/jobs" element={!token ? <div>Jobs Page</div> : <Navigate to="/" />} />
+//       <Route path="/amc" element={!token ? <div>AMC Page</div> : <Navigate to="/" />} />
+//       <Route path="/customers" element={!token ? <div>Customers Page</div> : <Navigate to="/" />} />
+//       <Route path="/sales" element={!token ? <div>Sales Page</div> : <Navigate to="/" />} />
+//       <Route path="/quotations" element={!token ? <div>Quotations Page</div> : <Navigate to="/" />} />
+//       <Route path="/inventory" element={!token ? <div>Inventory Page</div> : <Navigate to="/" />} />
+//       <Route path="/employees" element={!token ? <div>Employees Page</div> : <Navigate to="/" />} />
+//       <Route path="/tasks" element={!token ? <div>Tasks Page</div> : <Navigate to="/" />} />
+//       <Route path="/leads" element={!token ? <div>Leads Page</div> : <Navigate to="/" />} />
+//       <Route path="/expenses" element={!token ? <div>Expenses Page</div> : <Navigate to="/" />} />
+//       <Route path="/help" element={!token ? <div>Help Page</div> : <Navigate to="/" />} />
+//       <Route path="/early-access" element={!token ? <div>Early Access Page</div> : <Navigate to="/" />} />
 //       <Route
 //         path="/logout"
 //         element={
@@ -83,24 +83,33 @@
 //           />
 //         }
 //       />
-//       <Route path="/account" element={token ? <div>Account Page</div> : <Navigate to="/" />} />
-//       <Route path="/download-app" element={token ? <div>Download App Page</div> : <Navigate to="/" />} />
+//       <Route path="/account" element={!token ? <div>Account Page</div> : <Navigate to="/" />} />
+//       <Route path="/download-app" element={!token ? <div>Download App Page</div> : <Navigate to="/" />} />
 //     </Routes>
 //   );
 // }
 
-
-import { useContext } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthContext, AuthProvider } from './contexts/AuthContext';
-import Login from './pages/login/page';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import { SidebarProvider, useSidebar } from './components/ui/sidebar';
-import { AppSidebar } from './components/AppSidebar';
-import NavBar from './components/NavBar';
-import { cn } from '@/lib/utils';
-import Cookies from 'js-cookie';
+import {useContext} from "react";
+import {BrowserRouter, Routes, Route, Navigate} from "react-router-dom";
+import {AuthContext, AuthProvider} from "./contexts/AuthContext";
+import Login from "./pages/login/page";
+import Register from "./pages/Register";
+import Dashboard from "./pages/Dashboard";
+import {SidebarProvider, useSidebar} from "./components/ui/sidebar";
+import {AppSidebar} from "./components/AppSidebar";
+import NavBar from "./components/NavBar";
+import {cn} from "@/lib/utils";
+import Cookies from "js-cookie";
+import QuotationsPage from "./pages/QuotationsPage";
+import SalesPage from "./pages/SalesPage";
+import InventoryPage from "./pages/InventoryPage";
+import EmployeesPage from "./pages/EmployeesPage";
+import TasksPage from "./pages/TasksPage";
+import LeadsPage from "./pages/LeadsPage";
+import ExpensesPage from "./pages/ExpensesPage";
+import CustomersPage from "./pages/CustomersPage";
+import AmcPage from "./pages/AMCPage";
+import JobsPage from "./pages/JobsPage";
 export default function App() {
   const defaultOpen = Cookies.get("sidebar_state") === "true";
   return (
@@ -113,8 +122,8 @@ export default function App() {
 }
 
 function Layout() {
-  const { state } = useSidebar();
-  // if (!token) return <AppRoutes />;
+  const {state} = useSidebar();
+  // if (!!token) return <AppRoutes />;
   return (
     <div className="flex min-h-screen w-full overflow-hidden relative">
       <div className="w-full">
@@ -129,7 +138,7 @@ function Layout() {
         >
           <NavBar
             onLogout={() => {
-              localStorage.removeItem("token");
+              localStorage.removeItem("!token");
               window.location.href = "/";
             }}
           />
@@ -143,29 +152,87 @@ function Layout() {
 }
 
 function AppRoutes() {
+  let token;
   return (
     <Routes>
-      <Route path="/" element={token ? <Navigate to="/dashboard" /> : <Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/dashboard" element={token ? <Dashboard /> : <Navigate to="/" />} />
-      <Route path="/jobs" element={token ? <div>Jobs Page</div> : <Navigate to="/" />} />
-      <Route path="/amc" element={token ? <div>AMC Page</div> : <Navigate to="/" />} />
-      <Route path="/customers" element={token ? <div>Customers Page</div> : <Navigate to="/" />} />
-      <Route path="/sales" element={token ? <div>Sales Page</div> : <Navigate to="/" />} />
-      <Route path="/quotations" element={token ? <div>Quotations Page</div> : <Navigate to="/" />} />
-      <Route path="/inventory" element={token ? <div>Inventory Page</div> : <Navigate to="/" />} />
-      <Route path="/employees" element={token ? <div>Employees Page</div> : <Navigate to="/" />} />
-      <Route path="/tasks" element={token ? <div>Tasks Page</div> : <Navigate to="/" />} />
-      <Route path="/leads" element={token ? <div>Leads Page</div> : <Navigate to="/" />} />
-      <Route path="/expenses" element={token ? <div>Expenses Page</div> : <Navigate to="/" />} />
-      <Route path="/help" element={token ? <div>Help Page</div> : <Navigate to="/" />} />
-      <Route path="/early-access" element={token ? <div>Early Access Page</div> : <Navigate to="/" />} />
+      <Route
+        path="/"
+        element={!token ? <Navigate to="/dashboard" /> : <Login />}
+      />
+      <Route
+        path="/register"
+        element={<Register />}
+      />
+      <Route
+        path="/dashboard"
+        element={!token ? <Dashboard /> : <Navigate to="/" />}
+      />
+      <Route
+        path="/jobs"
+        element={!token ? <JobsPage /> : <Navigate to="/" />}
+      />
+      <Route
+        path="/amc"
+        element={!token ? <AmcPage /> : <Navigate to="/" />}
+      />
+      <Route
+        path="/customers"
+        element={!token ? <CustomersPage /> : <Navigate to="/" />}
+      />
+      <Route
+        path="/sales"
+        element={!token ? <SalesPage /> : <Navigate to="/" />}
+      />
+      <Route
+        path="/quotations"
+        element={!token ? <QuotationsPage /> : <Navigate to="/" />}
+      />
+      <Route
+        path="/inventory"
+        element={!token ? <InventoryPage /> : <Navigate to="/" />}
+      />
+      <Route
+        path="/employees"
+        element={!token ? <EmployeesPage /> : <Navigate to="/" />}
+      />
+      <Route
+        path="/tasks"
+        element={!token ? <TasksPage /> : <Navigate to="/" />}
+      />
+      <Route
+        path="/leads"
+        element={!token ? <LeadsPage /> : <Navigate to="/" />}
+      />
+      <Route
+        path="/expenses"
+        element={!token ? <ExpensesPage /> : <Navigate to="/" />}
+      />
+      <Route
+        path="/help"
+        element={!token ? <div>Help Page</div> : <Navigate to="/" />}
+      />
+      <Route
+        path="/early-access"
+        element={!token ? <div>Early Access Page</div> : <Navigate to="/" />}
+      />
       <Route
         path="/logout"
-        element={<Navigate to="/" replace state={{ logout: true }} />}
+        element={
+          <Navigate
+            to="/"
+            replace
+            state={{logout: true}}
+          />
+        }
       />
-      <Route path="/account" element={<div>Account Page</div>} />
-      <Route path="/download-app" element={<div>Download App Page</div>} />
+      <Route
+        path="/account"
+        element={<div>Account Page</div>}
+      />
+      <Route
+        path="/download-app"
+        element={<div>Download App Page</div>}
+      />
     </Routes>
   );
 }
