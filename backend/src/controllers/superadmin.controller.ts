@@ -50,26 +50,27 @@ const createSubscriptionSchema = z.object({
 });
 
 // Super Admin
-// export const registerSuperAdmin = async (req: Request, res: Response) => {
-//   try {
-//     const { name, email, password } = superAdminRegisterSchema.parse(req.body);
-//     const existing = await User.findOne({ email });
-//     if (existing) return res.status(400).json({ message: 'Email already exists' });
+export const registerSuperAdmin = async (req: Request, res: Response) => {
+  try {
+    const { name, email, password } = superAdminRegisterSchema.parse(req.body);
+    const existing = await User.findOne({ email });
+    if (existing) return res.status(400).json({ message: 'Email already exists' });
 
-//     const hashedPassword = await bcrypt.hash(password, 10);
-//     const superadmin = new User({ name, email, password: hashedPassword, role: 'superadmin' });
-//     await superadmin.save();
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const superadmin = new User({ name, email, password: hashedPassword, role: 'superadmin' });
+    await superadmin.save();
 
-//     logger.info(`SuperAdmin registered: ${email}`);
-//     res.status(201).json({ message: 'SuperAdmin created' });
-//   } catch (error) {
-//     logger.error(`SuperAdmin registration error: ${error}`);
-//     res.status(500).json({ message: 'Error creating SuperAdmin', error });
-//   }
-// };
+    logger.info(`SuperAdmin registered: ${email}`);
+    res.status(201).json({ message: 'SuperAdmin created' });
+  } catch (error) {
+    logger.error(`SuperAdmin registration error: ${error}`);
+    res.status(500).json({ message: 'Error creating SuperAdmin', error });
+  }
+};
 
 export const loginSuperAdmin = async (req: Request, res: Response) => {
   try {
+    console.log("🟡 Login body =>", req.body);
     const { email, password } = superAdminLoginSchema.parse(req.body);
     const user = await User.findOne({ email, role: 'superadmin' });
 
