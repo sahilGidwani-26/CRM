@@ -44,3 +44,48 @@ export const getCustomers = async (req: Request, res: Response) => {
     return errorResponse(res, "", 'fetching error to customers ', 400);
   }
 };
+
+
+export const updateCustomer = async (req: Request, res: Response) => {
+  try {
+    const data = customerSchema.parse(req.body);
+    const customerId = req.params.id;
+
+    const updatedCustomer = await Customer.findOneAndUpdate(
+      { _id: customerId, tenantId: req.tenant?._id },
+      data,
+      { new: true }
+    );
+
+    if (!updatedCustomer) {
+      return errorResponse(res, "", "Customer not found", 404);
+    }
+
+    logger.info(`Customer updated: ${customerId} for tenant ${req.tenant?._id}`);
+    return successResponse(res, updatedCustomer, "Customer updated successfully");
+  } catch (error) {
+    logger.error(`Update customer error: ${error}`);
+    return errorResponse(res, "", "Error updating customer", 400);
+  }
+};
+
+export const deleteCustomer = async (req: Request, res: Response) => {
+  try {
+    const customerId = req.params.id
+
+    const deletedCustomer = await Customer.findOneAndDelete({
+      _id: customerId,
+      tenantId: req.tenant?._id,
+    });
+
+    if (!deletedCustomer) {
+      return errorResponse(res, "", "Customer not found", 404);
+    }
+
+    logger.info(`Customer deleted: ${customerId} for tenant ${req.tenant?._id}`);
+    return successResponse(res, deletedCustomer, "Customer deleted successfully");
+  } catch (error) {
+    logger.error(`Delete customer error: ${error}`);
+    return errorResponse(res, "", "Error deleting customer", 400);
+  }
+};
