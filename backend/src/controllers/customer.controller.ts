@@ -20,8 +20,10 @@ export const createCustomer = async (req: Request, res: Response) => {
       tenantId: req.tenant?._id,
     });
     await customer.save();
+    // email code goes here
     logger.info(`Customer created: ${data.customerName} for tenant ${req.tenant?._id}`);
-    res.status(201).json(customer);
+    // res.status(201).json(customer);
+    return successResponse(res, "", 'customer created successfully', 200);
   } catch (error) {
     logger.error(`Create customer error: ${error}`);
     // res.status(500).json({ message: 'Error creating customer', error });
