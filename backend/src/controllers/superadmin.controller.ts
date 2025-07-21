@@ -100,10 +100,10 @@ export const loginSuperAdmin = async (req: Request, res: Response) => {
 //       startDate, endDate, adminName, adminEmail, adminPassword,
 //     } = createSubscriptionSchema.parse(req.body);
 
-if (await Tenant.findOne({ subdomain })) {
-  // return res.status(409).json({ message: 'Subdomain already taken' });
-  return errorResponse(res, "", '  subdomain already taken', 400);
-}
+// if (await Tenant.findOne({ subdomain })) {
+//   // return res.status(409).json({ message: 'Subdomain already taken' });
+//   return errorResponse(res, "", '  subdomain already taken', 400);
+// }
 
 //     const tenant = new Tenant({
 //       companyName,
@@ -128,14 +128,14 @@ if (await Tenant.findOne({ subdomain })) {
 
 //     await user.save();
 
-logger.info(`Subscription created for tenant: ${subdomain}`);
-res.status(201).json({ message: 'Subscription created', tenantId: tenant._id, subdomain });
-  } catch (error) {
-  logger.error(`Create subscription error: ${error}`);
-  // res.status(500).json({ message: 'Error creating subscription', error });
-  return errorResponse(res, "", 'create subscription fro tenant', 500);
-}
-};
+// logger.info(`Subscription created for tenant: ${subdomain}`);
+// res.status(201).json({ message: 'Subscription created', tenantId: tenant._id, subdomain });
+//   } catch (error) {
+//   logger.error(`Create subscription error: ${error}`);
+//   // res.status(500).json({ message: 'Error creating subscription', error });
+//   return errorResponse(res, "", 'create subscription fro tenant', 500);
+// }
+// };
 
 export const updateSubscription = async (req: Request, res: Response) => {
   try {
