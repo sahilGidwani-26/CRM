@@ -9,6 +9,8 @@ import { AppSidebar } from './components/AppSidebar';
 import NavBar from './components/NavBar';
 import { cn } from '@/lib/utils';
 import Cookies from 'js-cookie';
+import Inventory from './pages/Inventory';
+const { token } = useContext(AuthContext);
 
 export default function App() {
   const defaultOpen = Cookies.get('sidebar_state') === 'true';
@@ -22,13 +24,12 @@ export default function App() {
     </AuthProvider>
   );
 }
-
 function Layout() {
   const { token } = useContext(AuthContext);
   const { state } = useSidebar();
+  if (token) return <AppRoutes />;
 
-  if (!token) return <AppRoutes />;
-
+        
   return (
     <div className="flex min-h-screen w-full overflow-hidden relative">
       <div className="w-full">
@@ -43,6 +44,7 @@ function Layout() {
             onLogout={() => {
               localStorage.removeItem('token');
               window.location.href = '/';
+
             }}
           />
           <main className="flex-1 p-4 overflow-y-auto w-full">
@@ -53,7 +55,6 @@ function Layout() {
     </div>
   );
 }
-
 function AppRoutes() {
   const { token } = useContext(AuthContext);
   return (
@@ -67,10 +68,11 @@ function AppRoutes() {
       <Route path="/sales" element={token ? <div>Sales Page</div> : <Navigate to="/" />} />
       <Route path="/quotations" element={token ? <div>Quotations Page</div> : <Navigate to="/" />} />
       <Route path="/inventory" element={token ? <div>Inventory Page</div> : <Navigate to="/" />} />
+      {/* <Route path="/inventory" element={<Inventory />} /> */}
       <Route path="/employees" element={token ? <div>Employees Page</div> : <Navigate to="/" />} />
       <Route path="/tasks" element={token ? <div>Tasks Page</div> : <Navigate to="/" />} />
-      <Route path="/leads" element={token ? <div>Leads Page</div> : <Navigate to="/" />} />
-      <Route path="/expenses" element={token ? <div>Expenses Page</div> : <Navigate to="/" />} />
+      <Route path="/leads" element={!token ? <LeadsPage /> : <Navigate to="/" />} />
+      <Route path="/expenses" element={!token ? <div>Expenses Page</div> : <Navigate to="/" />} />
       <Route path="/help" element={token ? <div>Help Page</div> : <Navigate to="/" />} />
       <Route path="/early-access" element={token ? <div>Early Access Page</div> : <Navigate to="/" />} />
       <Route

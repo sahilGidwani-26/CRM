@@ -17,8 +17,12 @@ const SubscriptionPlanSchema = new Schema<ISubscriptionPlan>(
   {
     name: { type: String, required: true, unique: true },
     description: { type: String, required: true },
-    price: { type: Number, required: true, min: 0 },
-    billingCycle: { type: String, enum: ['monthly', 'yearly'], required: true },
+    billingCycle: [
+      {
+        tenure: { type: String, required: true },
+        price: { type: Number, required: true, min: 0 },
+      }
+    ],
     features: [{ type: String }],
     maxUsers: { type: Number, required: true, min: 1 },
     maxTenants: { type: Number, min: 1 },
