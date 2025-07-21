@@ -6,7 +6,7 @@ import { roleMiddleware } from '../middleware/role.middleware';
 
 const router = Router();
 
-router.post('/', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), createCustomer);
+router.post('/create/customer', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), createCustomer);
 router.get('/', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), getCustomers);
 
 export default router;

@@ -12,6 +12,7 @@ import { SubscriptionPlan } from '../models/SubscriptionPlan.model';
 import { logger } from '../utils/logger';
 import { subscriptionPlanSchema, createTenantSchema } from '../validators/schemas';
 import { BillingCycleEnum } from 'src/constants/enums';
+import { errorResponse, successResponse } from 'src/utils/response';
 
 // Validation Schemas
 const superAdminRegisterSchema = z.object({
@@ -49,26 +50,27 @@ const createSubscriptionSchema = z.object({
 });
 
 // Super Admin
-// export const registerSuperAdmin = async (req: Request, res: Response) => {
-//   try {
-//     const { name, email, password } = superAdminRegisterSchema.parse(req.body);
-//     const existing = await User.findOne({ email });
-//     if (existing) return res.status(400).json({ message: 'Email already exists' });
+export const registerSuperAdmin = async (req: Request, res: Response) => {
+  try {
+    const { name, email, password } = superAdminRegisterSchema.parse(req.body);
+    const existing = await User.findOne({ email });
+    if (existing) return res.status(400).json({ message: 'Email already exists' });
 
-//     const hashedPassword = await bcrypt.hash(password, 10);
-//     const superadmin = new User({ name, email, password: hashedPassword, role: 'superadmin' });
-//     await superadmin.save();
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const superadmin = new User({ name, email, password: hashedPassword, role: 'superadmin' });
+    await superadmin.save();
 
-//     logger.info(`SuperAdmin registered: ${email}`);
-//     res.status(201).json({ message: 'SuperAdmin created' });
-//   } catch (error) {
-//     logger.error(`SuperAdmin registration error: ${error}`);
-//     res.status(500).json({ message: 'Error creating SuperAdmin', error });
-//   }
-// };
+    logger.info(`SuperAdmin registered: ${email}`);
+    res.status(201).json({ message: 'SuperAdmin created' });
+  } catch (error) {
+    logger.error(`SuperAdmin registration error: ${error}`);
+    res.status(500).json({ message: 'Error creating SuperAdmin', error });
+  }
+};
 
 export const loginSuperAdmin = async (req: Request, res: Response) => {
   try {
+    console.log("🟡 Login body =>", req.body);
     const { email, password } = superAdminLoginSchema.parse(req.body);
     const user = await User.findOne({ email, role: 'superadmin' });
 
@@ -85,51 +87,54 @@ export const loginSuperAdmin = async (req: Request, res: Response) => {
     res.json({ token });
   } catch (error) {
     logger.error(`SuperAdmin login error: ${error}`);
-    res.status(400).json({ message: 'Validation error', error });
+    // res.status(400).json({ message: 'Validation error', error });
+    return errorResponse(res, "", 'superadmin login error', 400);
   }
 };
 
 // Subscription Creation & Update
-export const createSubscription = async (req: Request, res: Response) => {
-  try {
-    const {
-      companyName, subdomain, plan, billingCycle,
-      startDate, endDate, adminName, adminEmail, adminPassword,
-    } = createSubscriptionSchema.parse(req.body);
+// export const createSubscription = async (req: Request, res: Response) => {
+//   try {
+//     const {
+//       companyName, subdomain, plan, billingCycle,
+//       startDate, endDate, adminName, adminEmail, adminPassword,
+//     } = createSubscriptionSchema.parse(req.body);
 
-    if (await Tenant.findOne({ subdomain })) {
-      return res.status(409).json({ message: 'Subdomain already taken' });
-    }
+if (await Tenant.findOne({ subdomain })) {
+  // return res.status(409).json({ message: 'Subdomain already taken' });
+  return errorResponse(res, "", '  subdomain already taken', 400);
+}
 
-    const tenant = new Tenant({
-      companyName,
-      subdomain,
-      subscriptionPlan: plan,
-      billingCycle,
-      subscriptionStart: new Date(startDate),
-      subscriptionEnd: endDate ? new Date(endDate) : undefined,
-      status: 'active',
-    });
+//     const tenant = new Tenant({
+//       companyName,
+//       subdomain,
+//       subscriptionPlan: plan,
+//       billingCycle,
+//       subscriptionStart: new Date(startDate),
+//       subscriptionEnd: endDate ? new Date(endDate) : undefined,
+//       status: 'active',
+//     });
 
-    await tenant.save();
+//     await tenant.save();
 
-    const hashedPassword = await bcrypt.hash(adminPassword, 10);
-    const user = new User({
-      tenantId: tenant._id,
-      name: adminName,
-      email: adminEmail,
-      password: hashedPassword,
-      role: 'admin',
-    });
+//     const hashedPassword = await bcrypt.hash(adminPassword, 10);
+//     const user = new User({
+//       tenantId: tenant._id,
+//       name: adminName,
+//       email: adminEmail,
+//       password: hashedPassword,
+//       role: 'admin',
+//     });
 
-    await user.save();
+//     await user.save();
 
-    logger.info(`Subscription created for tenant: ${subdomain}`);
-    res.status(201).json({ message: 'Subscription created', tenantId: tenant._id, subdomain });
+logger.info(`Subscription created for tenant: ${subdomain}`);
+res.status(201).json({ message: 'Subscription created', tenantId: tenant._id, subdomain });
   } catch (error) {
-    logger.error(`Create subscription error: ${error}`);
-    res.status(500).json({ message: 'Error creating subscription', error });
-  }
+  logger.error(`Create subscription error: ${error}`);
+  // res.status(500).json({ message: 'Error creating subscription', error });
+  return errorResponse(res, "", 'create subscription fro tenant', 500);
+}
 };
 
 export const updateSubscription = async (req: Request, res: Response) => {
@@ -148,21 +153,23 @@ export const updateSubscription = async (req: Request, res: Response) => {
     );
 
     if (!tenant) {
-      return res.status(404).json({ message: 'Tenant not found' });
+      // return res.status(404).json({ message: 'Tenant not found' });
+      return errorResponse(res, "", 'Tenant not found', 404);
     }
 
     logger.info(`Subscription updated for tenant ${tenantId}: ${plan}`);
     res.json(tenant);
   } catch (error) {
     logger.error(`Update subscription error: ${error}`);
-    res.status(500).json({ message: 'Error updating subscription', error });
+    // res.status(500).json({ message: 'Error updating subscription', error });
+    return errorResponse(res, "", 'error updating subscription', 400);
   }
 };
 // Only Superadmin can call this
 export const createSubscriptionPlan = async (req: Request, res: Response) => {
   try {
     const data = subscriptionPlanSchema.parse(req.body);
-
+    console.log("tenat data from create tenant controller", data);
     const exists = await SubscriptionPlan.findOne({ name: data.name });
     if (exists) return res.status(409).json({ message: 'Plan name already exists' });
 
@@ -175,7 +182,8 @@ export const createSubscriptionPlan = async (req: Request, res: Response) => {
     res.status(201).json({ message: 'Plan created', plan });
   } catch (error) {
     logger.error(`Create plan error: ${error}`);
-    res.status(500).json({ message: 'Error creating plan', error });
+    // res.status(500).json({ message: 'Error creating plan', error });
+    return errorResponse(res, "", 'error creating plan', 500);
   }
 };
 
@@ -192,7 +200,8 @@ export const updateSubscriptionPlan = async (req: Request, res: Response) => {
     res.json({ message: 'Subscription plan updated', plan });
   } catch (error) {
     logger.error(`Update subscription plan error: ${error}`);
-    res.status(500).json({ message: 'Error updating subscription plan', error });
+    // res.status(500).json({ message: 'Error updating subscription plan', error });
+    return errorResponse(res, "", 'error updating subscription plan', 400);
   }
 };
 
@@ -202,12 +211,14 @@ export const getSubscriptionPlans = async (_: Request, res: Response) => {
     res.json(plans);
   } catch (error) {
     logger.error(`Get subscription plans error: ${error}`);
-    res.status(500).json({ message: 'Error fetching subscription plans', error });
+    // res.status(500).json({ message: 'Error fetching subscription plans', error });
+    return errorResponse(res, "", 'superadmin login error', 400);
   }
 };
 
 // Tenant Management
 export const createTenant = async (req: Request, res: Response) => {
+  console.log("tenat data from create tenant controller", req.body);
   try {
     const data = createTenantSchema.parse(req.body);
 
@@ -217,7 +228,8 @@ export const createTenant = async (req: Request, res: Response) => {
 
     const subscriptionPlan = await SubscriptionPlan.findById(data.subscriptionPlanId);
     if (!subscriptionPlan || subscriptionPlan.status !== 'active') {
-      return res.status(400).json({ message: 'Invalid or inactive subscription plan' });
+      // return res.status(400).json({ message: 'Invalid or inactive subscription plan' });
+      return errorResponse(res, "", 'invalidl or inactive subscription plan', 400);
     }
 
     const tenant = new Tenant({
@@ -248,15 +260,17 @@ export const createTenant = async (req: Request, res: Response) => {
     await user.save();
 
     logger.info(`Tenant created: ${data.companyName}`);
-    res.status(201).json({
-      message: 'Tenant created',
-      tenantId: tenant._id,
-      subdomain: data.subdomain,
-      admin: { name: data.adminName, email: data.adminEmail },
-    });
+    // res.status(201).json({
+    //   message: 'Tenant created',
+    //   tenantId: tenant._id,
+    //   subdomain: data.subdomain,
+    //   admin: { name: data.adminName, email: data.adminEmail },
+    // });
+    return successResponse(res, "", 'tenant created', 200);
   } catch (error) {
     logger.error(`Create tenant error: ${error}`);
-    res.status(500).json({ message: 'Error creating tenant', error });
+    // res.status(500).json({ message: 'Error creating tenant', error });
+    return errorResponse(res, "", ' error creating tenant', 500);
   }
 };
 
@@ -266,7 +280,8 @@ export const getTenants = async (_: Request, res: Response) => {
     res.json(tenants);
   } catch (error) {
     logger.error(`Get tenants error: ${error}`);
-    res.status(500).json({ message: 'Error fetching tenants', error });
+    // res.status(500).json({ message: 'Error fetching tenants', error });
+    return errorResponse(res, "", 'error fetching tenants', 500);
   }
 };
 
@@ -285,6 +300,7 @@ export const getAnalytics = async (_: Request, res: Response) => {
     res.json({ tenantCount, userCount, customerCount, leadCount, tenantBreakdown });
   } catch (error) {
     logger.error(`Get analytics error: ${error}`);
-    res.status(500).json({ message: 'Error fetching analytics', error });
+    // res.status(500).json({ message: 'Error fetching analytics', error });
+    return errorResponse(res, "", 'error fetching analytics', 500);
   }
 };

@@ -3,8 +3,12 @@ import z from 'zod';
 export const subscriptionPlanSchema = z.object({
   name: z.string().min(1, 'Plan name is required'),
   description: z.string().min(1, 'Description is required'),
-  price: z.number().min(0, 'Price must be non-negative'),
-  billingCycle: z.enum(['monthly', 'yearly'], { message: 'Invalid billing cycle' }),
+  billingCycle: z.array(
+    z.object({
+      tenure: z.enum(['monthly', 'yearly', 'quarterly', 'half-yearly'], { message: 'Invalid tenure' }),
+      price: z.number().min(0, 'Price must be non-negative'),
+    })
+  ).min(1, 'At least one billing cycle is required'),
   features: z.array(z.string()).min(1, 'At least one feature is required'),
   maxUsers: z.number().min(1, 'Max users must be at least 1'),
   maxTenants: z.number().min(1, 'Max tenants must be at least 1').optional(),
