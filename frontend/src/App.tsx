@@ -1,25 +1,16 @@
-
-import {useContext} from "react";
-import {BrowserRouter, Routes, Route, Navigate} from "react-router-dom";
-import {AuthContext, AuthProvider} from "./contexts/AuthContext";
-import Login from "./pages/login/page";
-import Register from "./pages/Register";
-import Dashboard from "./pages/Dashboard";
-import {SidebarProvider, useSidebar} from "./components/ui/sidebar";
-import {AppSidebar} from "./components/AppSidebar";
-import NavBar from "./components/NavBar";
-import {cn} from "@/lib/utils";
-import Cookies from "js-cookie";
-import QuotationsPage from "./pages/QuotationsPage";
-import SalesPage from "./pages/SalesPage";
-import InventoryPage from "./pages/InventoryPage";
-import EmployeesPage from "./pages/EmployeesPage";
-import TasksPage from "./pages/TasksPage";
-import LeadsPage from "./pages/LeadsPage";
-import ExpensesPage from "./pages/ExpensesPage";
-import CustomersPage from "./pages/CustomersPage";
-import AmcPage from "./pages/AMCPage";
-import JobsPage from "./pages/JobsPage";
+import { useContext } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthContext, AuthProvider } from './contexts/AuthContext';
+import Login from './pages/login/page';
+import Register from './pages/Register';
+import Dashboard from './pages/Dashboard';
+import { SidebarProvider, useSidebar } from './components/ui/sidebar';
+import { AppSidebar } from './components/AppSidebar';
+import NavBar from './components/NavBar';
+import { cn } from '@/lib/utils';
+import Cookies from 'js-cookie';
+import Inventory from './pages/Inventory';
+const { token } = useContext(AuthContext);
 
 export default function App() {
   const defaultOpen = Cookies.get('sidebar_state') === 'true';
@@ -76,8 +67,8 @@ function AppRoutes() {
       <Route path="/customers" element={token ? <div>Customers Page</div> : <Navigate to="/" />} />
       <Route path="/sales" element={token ? <div>Sales Page</div> : <Navigate to="/" />} />
       <Route path="/quotations" element={token ? <div>Quotations Page</div> : <Navigate to="/" />} />
-      {/* <Route path="/inventory" element={token ? <div>Inventory Page</div> : <Navigate to="/" />} /> */}
-      <Route path="/inventory" element={<Inventory />} />
+      <Route path="/inventory" element={token ? <div>Inventory Page</div> : <Navigate to="/" />} />
+      {/* <Route path="/inventory" element={<Inventory />} /> */}
       <Route path="/employees" element={token ? <div>Employees Page</div> : <Navigate to="/" />} />
       <Route path="/tasks" element={token ? <div>Tasks Page</div> : <Navigate to="/" />} />
       <Route path="/leads" element={!token ? <LeadsPage /> : <Navigate to="/" />} />
