@@ -19,8 +19,6 @@ import ExpensesPage from './pages/ExpensesPage';
 import InventoryPage from './pages/InventoryPage';
 import AmcPage from './pages/AMCPage';
 import LeadsPage from './pages/LeadsPage';
-
-
 export default function App() {
   const defaultOpen = Cookies.get('sidebar_state') === 'true';
   const [subdomain, setSubdomain] = useState<string>('');
