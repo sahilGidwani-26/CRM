@@ -1,250 +1,185 @@
-// src/pages/TasksPage.tsx
-import { useState, useCallback, useMemo, useEffect } from "react";
+import React, {useState, useMemo, useEffect} from "react";
+import type {Task} from "@/redux/apis/taskApi";
+import {
+  useAddTaskMutation,
+  useDeleteTaskMutation,
+  useGetTasksQuery,
+  useUpdateTaskMutation,
+} from "@/redux/apis/taskApi";
 
-// Define the Task interface for type safety and clarity
-interface Task {
-  id: string; // This will now map to MongoDB's _id
-  name: string;
-  description: string;
-  status: "To Do" | "In Progress" | "Done";
-  priority: "Low" | "Medium" | "High";
-  dueDate: string; // YYYY-MM-DD format
-  createdAt: string; // ISO 8601 string for consistent sorting
-}
+const users = [
+  {
+    _id: {$oid: "64d01a1ef1c9a0a5d3000002"},
+    name: "Bob Smith",
+    email: "bob@example.com",
+    password: "SecurePass456!",
+    role: "user",
+    tenantId: {$oid: "66a7c0a701f1f1f1f1f1f101"},
+  },
+  {
+    _id: {$oid: "64d01a1ef1c9a0a5d3000003"},
+    name: "Carol Williams",
+    email: "carol@example.com",
+    password: "MyPass789#",
+    role: "editor",
+    tenantId: {$oid: "66a7c0a701f1f1f1f1f1f101"},
+  },
+  {
+    _id: {$oid: "64d01a1ef1c9a0a5d3000004"},
+    name: "David Brown",
+    email: "david@example.com",
+    password: "ChangeMe123!",
+    role: "moderator",
+    tenantId: {$oid: "66a7c0a701f1f1f1f1f1f101"},
+  },
+  {
+    _id: {$oid: "64d01a1ef1c9a0a5d3000005"},
+    name: "Eve Davis",
+    email: "eve@example.com",
+    password: "StrongPass!99",
+    role: "admin",
+    tenantId: {$oid: "66a7c0a701f1f1f1f1f1f101"},
+  },
+  {
+    _id: {$oid: "64d01a1ef1c9a0a5d3000006"},
+    name: "Frank Miller",
+    email: "frank@example.com",
+    password: "Welcome123@",
+    role: "user",
+    tenantId: {$oid: "66a7c0a701f1f1f1f1f1f101"},
+  },
+];
 
-// Define the API base URL
-const API_BASE_URL = "http://localhost:5000/api/tasks"; // Ensure this matches your backend's URL and port
+const TasksPage: React.FC = () => {
+  const {data: tasksData = [], isLoading, isError} = useGetTasksQuery();
+  const [addTask] = useAddTaskMutation();
+  const [updateTask] = useUpdateTaskMutation();
+  const [deleteTask] = useDeleteTaskMutation();
 
-export default function TasksPage() {
-  // State for all tasks. Will be populated from the backend.
   const [tasks, setTasks] = useState<Task[]>([]);
-
-  // Effect to fetch tasks from the backend when the component mounts
-  useEffect(() => {
-    const fetchTasks = async () => {
-      try {
-        const response = await fetch(API_BASE_URL);
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data: Task[] = await response.json();
-        setTasks(data);
-      } catch (error) {
-        console.error("Error fetching tasks:", error);
-        // Optionally display an error message to the user
-      }
-    };
-
-    fetchTasks();
-  }, []); // Empty dependency array means this runs once on mount
-
-  // State for filter and search inputs
-  const [filterStatus, setFilterStatus] = useState<Task["status"] | "All">(
-    "All"
-  );
-  const [filterPriority, setFilterPriority] = useState<
-    Task["priority"] | "All"
-  >("All");
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [filterStatus, setFilterStatus] = useState<string>("All");
+  const [filterPriority, setFilterPriority] = useState<string>("All");
 
-  // State to manage the task being edited (null if no task is in edit mode)
+  const [showForm, setShowForm] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
-  const [showForm, setShowForm] = useState<boolean>(false);
 
-  // States for the task form inputs (controlled components)
-  const [taskName, setTaskName] = useState<string>("");
-  const [taskDescription, setTaskDescription] = useState<string>("");
-  const [taskStatus, setTaskStatus] = useState<Task["status"]>("To Do");
-  const [taskPriority, setTaskPriority] = useState<Task["priority"]>("Medium");
-  const [taskDueDate, setTaskDueDate] = useState<string>("");
+  const [taskName, setTaskName] = useState("");
+  const [taskAssignedTo, setTaskAssignedTo] = useState("");
+  const [taskDueDate, setTaskDueDate] = useState("");
+  const [taskDescription, setTaskDescription] = useState("");
+  const [taskStatus, setTaskStatus] = useState<Task["status"]>("open");
+  const [taskPriority, setTaskPriority] = useState<Task["priority"]>("low");
 
-  // Effect to populate form fields when `editingTask` changes
+  useEffect(() => {
+    setTasks(tasksData);
+  }, [tasksData]);
+
   useEffect(() => {
     if (editingTask) {
-      setTaskName(editingTask.name);
+      setTaskName(editingTask.title);
+      setTaskAssignedTo(editingTask.assignedTo?._id);
       setTaskDescription(editingTask.description);
       setTaskStatus(editingTask.status);
       setTaskPriority(editingTask.priority);
-      setTaskDueDate(editingTask.dueDate);
-      setShowForm(true); // Ensure form is visible when editing
-    } else {
-      // Reset form fields to their default state when not editing
-      setTaskName("");
-      setTaskDescription("");
-      setTaskStatus("To Do");
-      setTaskPriority("Medium");
-      setTaskDueDate("");
+      setTaskDueDate(editingTask.dueDate?.slice(0, 10) || "");
+      setShowForm(true);
     }
   }, [editingTask]);
 
-  // Centralized handler to close the form/modal
   const handleCloseForm = () => {
-    setEditingTask(null);
     setShowForm(false);
+    setEditingTask(null);
+    setTaskName("");
+    setTaskAssignedTo("");
+    setTaskDescription("");
+    setTaskStatus("open");
+    setTaskPriority("low");
+    setTaskDueDate("");
   };
 
-  // --- CRUD Operations ---
+  const handleSubmitTask = async (e: React.FormEvent) => {
+    e.preventDefault();
 
-  // Handles adding a new task or updating an existing one
-  const handleSubmitTask = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
+    const taskPayload = {
+      assignedTo: "64d01a1ef1c9a0a5d3000001", // Replace with actual user ID
+      title: taskName,
+      description: taskDescription,
+      status: taskStatus,
+      priority: taskPriority,
+      dueDate: taskDueDate,
+    };
 
-      if (!taskName.trim()) {
-        alert("Task name cannot be empty. Please provide a task name.");
-        return;
-      }
+    console.log("taskPayload", taskPayload);
 
-      const taskDataToSend = {
-        name: taskName.trim(),
-        description: taskDescription.trim(),
-        status: taskStatus,
-        priority: taskPriority,
-        dueDate: taskDueDate,
-      };
+    if (editingTask) {
+      await updateTask({_id: editingTask._id, ...taskPayload});
+    } else {
+      await addTask(taskPayload);
+    }
 
-      try {
-        const url = editingTask
-          ? `${API_BASE_URL}/${editingTask.id}`
-          : API_BASE_URL;
-        const method = editingTask ? "PUT" : "POST";
+    handleCloseForm();
+  };
 
-        const response = await fetch(url, {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(taskDataToSend),
-        });
+  const handleDeleteTask = async (taskId: string) => {
+    if (confirm("Are you sure you want to delete this task?")) {
+      await deleteTask({id: taskId});
+    }
+  };
 
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const resultTask: Task = await response.json();
-
-        if (editingTask) {
-          setTasks((prev) =>
-            prev.map((t) => (t.id === resultTask.id ? resultTask : t))
-          );
-        } else {
-          setTasks((prev) => [resultTask, ...prev]);
-        }
-
-        handleCloseForm(); // Close modal and reset form on success
-      } catch (error) {
-        console.error("Error saving task:", error);
-        alert("Failed to save task. Please try again.");
-      }
-    },
-    [
-      taskName,
-      taskDescription,
-      taskStatus,
-      taskPriority,
-      taskDueDate,
-      editingTask,
-    ]
-  );
-
-  // Handles deleting a task
-  const handleDeleteTask = useCallback(
-    async (id: string) => {
-      if (
-        window.confirm(
-          "Are you sure you want to delete this task? This action cannot be undone."
-        )
-      ) {
-        try {
-          const response = await fetch(`${API_BASE_URL}/${id}`, {
-            method: "DELETE",
-          });
-
-          if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-          }
-          setTasks((prev) => prev.filter((task) => task.id !== id));
-          if (editingTask && editingTask.id === id) {
-            handleCloseForm(); // Close form if the task being edited was deleted
-          }
-        } catch (error) {
-          console.error("Error deleting task:", error);
-          alert("Failed to delete task. Please try again.");
-        }
-      }
-    },
-    [editingTask]
-  );
-
-  // Handles toggling a task's status (e.g., To Do -> In Progress -> Done -> To Do)
-  const handleToggleStatus = useCallback(
-    async (id: string) => {
-      const taskToUpdate = tasks.find((task) => task.id === id);
-      if (!taskToUpdate) return;
-
-      const newStatus =
-        taskToUpdate.status === "To Do"
-          ? "In Progress"
-          : taskToUpdate.status === "In Progress"
-          ? "Done"
-          : "To Do";
-
-      try {
-        const response = await fetch(`${API_BASE_URL}/${id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: newStatus }),
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const updatedTask: Task = await response.json();
-        setTasks((prev) =>
-          prev.map((t) => (t.id === updatedTask.id ? updatedTask : t))
-        );
-      } catch (error) {
-        console.error("Error toggling task status:", error);
-        alert("Failed to update status. Please try again.");
-      }
-    },
-    [tasks]
-  );
-
-  // --- Filtering, Searching, and Sorting Logic ---
   const filteredAndSearchedTasks = useMemo(() => {
-    let result = tasks;
+    if (!Array.isArray(tasks)) return [];
+
+    let result = [...tasks];
 
     if (filterStatus !== "All") {
       result = result.filter((task) => task.status === filterStatus);
     }
+
     if (filterPriority !== "All") {
       result = result.filter((task) => task.priority === filterPriority);
     }
+
     if (searchTerm.trim()) {
-      const lowerCaseSearchTerm = searchTerm.toLowerCase();
+      const lower = searchTerm.toLowerCase();
       result = result.filter(
         (task) =>
-          task.name.toLowerCase().includes(lowerCaseSearchTerm) ||
-          task.description.toLowerCase().includes(lowerCaseSearchTerm)
+          task.title.toLowerCase().includes(lower) ||
+          task.description.toLowerCase().includes(lower)
       );
     }
 
     return result.sort((a, b) => {
-      const statusOrder = { "To Do": 3, "In Progress": 2, Done: 1 };
+      const statusOrder: Record<Task["status"], number> = {
+        open: 0,
+        "in-progress": 1,
+        completed: 2,
+      };
+
+      const priorityOrder: Record<Task["priority"], number> = {
+        high: 3,
+        medium: 2,
+        low: 1,
+      };
+
       if (statusOrder[a.status] !== statusOrder[b.status]) {
         return statusOrder[b.status] - statusOrder[a.status];
       }
+
       const dateA = a.dueDate ? new Date(a.dueDate).getTime() : Infinity;
       const dateB = b.dueDate ? new Date(b.dueDate).getTime() : Infinity;
       if (dateA !== dateB) return dateA - dateB;
 
-      const priorityOrder = { High: 3, Medium: 2, Low: 1 };
       if (priorityOrder[a.priority] !== priorityOrder[b.priority]) {
         return priorityOrder[b.priority] - priorityOrder[a.priority];
       }
+
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
   }, [tasks, filterStatus, filterPriority, searchTerm]);
+
+  if (isLoading) return <p>Loading tasks...</p>;
+  if (isError) return <p>Failed to load tasks.</p>;
 
   // --- UI Styles ---
   const inputStyle =
@@ -265,7 +200,10 @@ export default function TasksPage() {
         {/* Filters and Action Buttons Section */}
         <div className="mb-8 flex flex-wrap gap-4 items-end">
           <div className="flex-1 min-w-[200px]">
-            <label htmlFor="search" className={labelStyle}>
+            <label
+              htmlFor="search"
+              className={labelStyle}
+            >
               Search Tasks
             </label>
             <input
@@ -278,7 +216,10 @@ export default function TasksPage() {
             />
           </div>
           <div className="min-w-[160px]">
-            <label htmlFor="filterStatus" className={labelStyle}>
+            <label
+              htmlFor="filterStatus"
+              className={labelStyle}
+            >
               Status
             </label>
             <select
@@ -290,13 +231,16 @@ export default function TasksPage() {
               className={inputStyle}
             >
               <option value="All">All Statuses</option>
-              <option value="To Do">To Do</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Done">Done</option>
+              <option value="open">To Do</option>
+              <option value="in-progress">In Progress</option>
+              <option value="completed">Done</option>
             </select>
           </div>
           <div className="min-w-[160px]">
-            <label htmlFor="filterPriority" className={labelStyle}>
+            <label
+              htmlFor="filterPriority"
+              className={labelStyle}
+            >
               Priority
             </label>
             <select
@@ -308,9 +252,9 @@ export default function TasksPage() {
               className={inputStyle}
             >
               <option value="All">All Priorities</option>
-              <option value="Low">Low</option>
-              <option value="Medium">Medium</option>
-              <option value="High">High</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
             </select>
           </div>
           <div className="flex gap-2">
@@ -371,10 +315,16 @@ export default function TasksPage() {
                   </button>
                 </div>
                 {/* Modal body */}
-                <form onSubmit={handleSubmitTask} className="p-4 md:p-5">
+                <form
+                  onSubmit={handleSubmitTask}
+                  className="p-4 md:p-5"
+                >
                   <div className="grid gap-6">
                     <div>
-                      <label htmlFor="taskName" className={labelStyle}>
+                      <label
+                        htmlFor="taskName"
+                        className={labelStyle}
+                      >
                         Task Name <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -387,8 +337,36 @@ export default function TasksPage() {
                         required
                       />
                     </div>
+
                     <div>
-                      <label htmlFor="taskDescription" className={labelStyle}>
+                      <label
+                        htmlFor="taskAssignedTo"
+                        className={labelStyle}
+                      >
+                        --Choose User--
+                      </label>
+                      <select
+                        id="taskAssignedTo"
+                        onChange={(e) => setTaskAssignedTo(e.target.value)}
+                        value={taskAssignedTo}
+                        className="w-full p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white"
+                      >
+                        <option value="">-- Choose User --</option>
+                        {users.map((user) => (
+                          <option
+                            key={user._id.$oid}
+                            value={user._id.$oid}
+                          >
+                            {user.name} ({user.role})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="taskDescription"
+                        className={labelStyle}
+                      >
                         Description
                       </label>
                       <textarea
@@ -401,7 +379,10 @@ export default function TasksPage() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                       <div>
-                        <label htmlFor="taskStatus" className={labelStyle}>
+                        <label
+                          htmlFor="taskStatus"
+                          className={labelStyle}
+                        >
                           Status
                         </label>
                         <select
@@ -412,13 +393,16 @@ export default function TasksPage() {
                           }
                           className={inputStyle}
                         >
-                          <option value="To Do">To Do</option>
-                          <option value="In Progress">In Progress</option>
-                          <option value="Done">Done</option>
+                          <option value="open">To Do</option>
+                          <option value="in-progress">In Progress</option>
+                          <option value="completed">Done</option>
                         </select>
                       </div>
                       <div>
-                        <label htmlFor="taskPriority" className={labelStyle}>
+                        <label
+                          htmlFor="taskPriority"
+                          className={labelStyle}
+                        >
                           Priority
                         </label>
                         <select
@@ -429,13 +413,16 @@ export default function TasksPage() {
                           }
                           className={inputStyle}
                         >
-                          <option value="Low">Low</option>
-                          <option value="Medium">Medium</option>
-                          <option value="High">High</option>
+                          <option value="low">Low</option>
+                          <option value="medium">Medium</option>
+                          <option value="high">High</option>
                         </select>
                       </div>
                       <div>
-                        <label htmlFor="taskDueDate" className={labelStyle}>
+                        <label
+                          htmlFor="taskDueDate"
+                          className={labelStyle}
+                        >
                           Due Date
                         </label>
                         <input
@@ -456,7 +443,10 @@ export default function TasksPage() {
                     >
                       Cancel
                     </button>
-                    <button type="submit" className={primaryButton}>
+                    <button
+                      type="submit"
+                      className={primaryButton}
+                    >
                       {editingTask ? "Update Task" : "Add Task"}
                     </button>
                   </div>
@@ -468,83 +458,206 @@ export default function TasksPage() {
 
         {/* Task List Section */}
         <h2 className="text-xl font-bold text-gray-800 mb-4">Task List</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {filteredAndSearchedTasks.length === 0 ? (
-            <div className="col-span-full text-center text-gray-500 py-16 border-2 border-dashed border-gray-200 rounded-lg">
-              <p className="text-xl font-semibold mb-2">No tasks found!</p>
-              <p>Adjust your filters or add a new task to get started.</p>
-            </div>
-          ) : (
-            filteredAndSearchedTasks.map((task) => (
-              <div
-                key={task.id}
-                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${
-                  editingTask?.id === task.id ? "ring-2 ring-gray-900" : ""
-                }`}
-              >
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="text-md font-bold text-gray-900 pr-2">
-                    {task.name}
-                  </h3>
-                  <span
-                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-                      task.priority === "High"
-                        ? "bg-red-100 text-red-800"
-                        : task.priority === "Medium"
-                        ? "bg-orange-100 text-orange-800"
-                        : "bg-gray-100 text-gray-800"
-                    }`}
-                  >
-                    {task.priority}
-                  </span>
-                </div>
-                <p className="text-gray-600 mb-4 text-sm flex-grow">
-                  {task.description || "No description provided."}
-                </p>
-                <div className="text-xs text-gray-500 mb-4 pt-3 border-t">
-                  Due:{" "}
-                  {task.dueDate
-                    ? new Date(task.dueDate).toLocaleDateString("en-US", {
-                        timeZone: "UTC",
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })
-                    : "N/A"}
-                </div>
-                <div className="flex flex-wrap gap-2 justify-between items-center mt-auto pt-3 border-t">
-                  <button
-                    onClick={() => handleToggleStatus(task.id)}
-                    className={`px-2 py-1 text-xs font-semibold rounded-md transition-colors ${
-                      task.status === "Done"
-                        ? "bg-green-100 text-green-800 hover:bg-green-200"
-                        : task.status === "In Progress"
-                        ? "bg-blue-100 text-blue-800 hover:bg-blue-200"
-                        : "bg-yellow-100 text-yellow-800 hover:bg-yellow-200"
-                    }`}
-                  >
-                    {task.status}
-                  </button>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setEditingTask(task)}
-                      className="h-8 px-3 text-xs bg-gray-100 hover:bg-gray-200 rounded-md"
+
+        {filteredAndSearchedTasks.length === 0 ? (
+          <div className="text-center text-gray-500 py-16 border-2 border-dashed border-gray-200 rounded-lg">
+            <p className="text-xl font-semibold mb-2">No tasks found!</p>
+            <p>Adjust your filters or add a new task to get started.</p>
+          </div>
+        ) : (
+          <div className="w-full">
+            {/* Mobile cards (shown on small screens) */}
+            <div className="md:hidden space-y-4">
+              {filteredAndSearchedTasks.map((task) => (
+                <div
+                  key={task._id}
+                  className={`border rounded-lg p-4 shadow-sm transition-all ${
+                    editingTask?._id === task._id ? "ring-2 ring-gray-900" : ""
+                  }`}
+                >
+                  <div className="flex justify-between items-center mb-2">
+                    <h3 className="text-sm font-bold text-gray-900">
+                      {task.title}
+                    </h3>
+                    <span
+                      className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
+                        task.priority === "high"
+                          ? "bg-red-100 text-red-800"
+                          : task.priority === "medium"
+                          ? "bg-orange-100 text-orange-800"
+                          : "bg-gray-100 text-gray-800"
+                      }`}
                     >
-                      Edit
-                    </button>
+                      {task.priority}
+                    </span>
+                  </div>
+                  <p className="text-sm text-gray-600 mb-2">
+                    {task.description || "No description provided."}
+                  </p>
+                  <p className="text-sm text-gray-500 mb-2">
+                    Due:{" "}
+                    {task.dueDate
+                      ? new Date(task.dueDate).toLocaleDateString("en-US", {
+                          timeZone: "UTC",
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        })
+                      : "N/A"}
+                  </p>
+                  <div className="flex items-center justify-between">
                     <button
-                      onClick={() => handleDeleteTask(task.id)}
-                      className="h-8 px-3 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md"
+                      className={`text-xs px-2 py-1 rounded-md font-semibold transition-colors ${
+                        task.status === "completed"
+                          ? "bg-green-100 text-green-800 hover:bg-green-200"
+                          : task.status === "in-progress"
+                          ? "bg-blue-100 text-blue-800 hover:bg-blue-200"
+                          : "bg-yellow-100 text-yellow-800 hover:bg-yellow-200"
+                      }`}
                     >
-                      Delete
+                      {task.status === "open"
+                        ? "To Do"
+                        : task.status === "completed"
+                        ? "Done"
+                        : "In Progress"}
                     </button>
+                    <div className="space-x-2">
+                      <button
+                        onClick={() => setEditingTask(task)}
+                        className="text-xs px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded-md"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleDeleteTask(task._id)}
+                        className="text-xs px-3 py-1 bg-red-100 text-red-700 hover:bg-red-200 rounded-md"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))
-          )}
-        </div>
+              ))}
+            </div>
+
+            {/* Table for md+ screens */}
+            <div className="hidden md:block overflow-x-auto rounded-lg border shadow-sm mt-6">
+              <table className="min-w-full divide-y divide-gray-200 bg-white">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      SR.
+                    </th>
+                    <th className="px-1 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Title
+                    </th>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Assingn To
+                    </th>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Description
+                    </th>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Priority
+                    </th>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Due Date
+                    </th>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-12 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {filteredAndSearchedTasks.map((task, index) => (
+                    <tr
+                      key={task._id}
+                      className={`transition-all ${
+                        editingTask?._id === task._id
+                          ? "ring-2 ring-gray-900"
+                          : ""
+                      }`}
+                    >
+                      <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                        {index + 1}
+                      </td>
+                      <td className="px-1 py-3 text-sm font-medium text-gray-900">
+                        {task.title}
+                      </td>
+                      <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                        {task?.assignedTo?.name}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600">
+                        {task.description || "No description provided."}
+                      </td>
+                      <td className="px-4 py-3 text-sm">
+                        <span
+                          className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
+                            task.priority === "high"
+                              ? "bg-red-100 text-red-800"
+                              : task.priority === "medium"
+                              ? "bg-orange-100 text-orange-800"
+                              : "bg-gray-100 text-gray-800"
+                          }`}
+                        >
+                          {task.priority.charAt(0).toUpperCase() +
+                            task.priority.slice(1)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-500">
+                        {task.dueDate
+                          ? new Date(task.dueDate).toLocaleDateString("en-US", {
+                              timeZone: "UTC",
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                            })
+                          : "N/A"}
+                      </td>
+                      <td className="px-4 py-3 text-sm">
+                        <button
+                          className={`px-2 py-1 text-xs font-semibold rounded-md transition-colors ${
+                            task.status === "completed"
+                              ? "bg-green-100 text-green-800 hover:bg-green-200"
+                              : task.status === "in-progress"
+                              ? "bg-blue-100 text-blue-800 hover:bg-blue-200"
+                              : "bg-yellow-100 text-yellow-800 hover:bg-yellow-200"
+                          }`}
+                        >
+                          {task.status === "open"
+                            ? "To Do"
+                            : task.status === "completed"
+                            ? "Done"
+                            : "In Progress"}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-right space-x-2">
+                        <button
+                          onClick={() => setEditingTask(task)}
+                          className="px-3 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded-md"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleDeleteTask(task._id)}
+                          className="px-3 py-1 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
-}
+};
+
+export default TasksPage;
