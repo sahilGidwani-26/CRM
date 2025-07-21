@@ -7,6 +7,49 @@ import {
   useUpdateTaskMutation,
 } from "@/redux/apis/taskApi";
 
+const users = [
+  {
+    _id: {$oid: "64d01a1ef1c9a0a5d3000002"},
+    name: "Bob Smith",
+    email: "bob@example.com",
+    password: "SecurePass456!",
+    role: "user",
+    tenantId: {$oid: "66a7c0a701f1f1f1f1f1f101"},
+  },
+  {
+    _id: {$oid: "64d01a1ef1c9a0a5d3000003"},
+    name: "Carol Williams",
+    email: "carol@example.com",
+    password: "MyPass789#",
+    role: "editor",
+    tenantId: {$oid: "66a7c0a701f1f1f1f1f1f101"},
+  },
+  {
+    _id: {$oid: "64d01a1ef1c9a0a5d3000004"},
+    name: "David Brown",
+    email: "david@example.com",
+    password: "ChangeMe123!",
+    role: "moderator",
+    tenantId: {$oid: "66a7c0a701f1f1f1f1f1f101"},
+  },
+  {
+    _id: {$oid: "64d01a1ef1c9a0a5d3000005"},
+    name: "Eve Davis",
+    email: "eve@example.com",
+    password: "StrongPass!99",
+    role: "admin",
+    tenantId: {$oid: "66a7c0a701f1f1f1f1f1f101"},
+  },
+  {
+    _id: {$oid: "64d01a1ef1c9a0a5d3000006"},
+    name: "Frank Miller",
+    email: "frank@example.com",
+    password: "Welcome123@",
+    role: "user",
+    tenantId: {$oid: "66a7c0a701f1f1f1f1f1f101"},
+  },
+];
+
 const TasksPage: React.FC = () => {
   const {data: tasksData = [], isLoading, isError} = useGetTasksQuery();
   const [addTask] = useAddTaskMutation();
@@ -22,6 +65,7 @@ const TasksPage: React.FC = () => {
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   const [taskName, setTaskName] = useState("");
+  const [taskAssignedTo, setTaskAssignedTo] = useState("");
   const [taskDueDate, setTaskDueDate] = useState("");
   const [taskDescription, setTaskDescription] = useState("");
   const [taskStatus, setTaskStatus] = useState<Task["status"]>("open");
@@ -34,6 +78,7 @@ const TasksPage: React.FC = () => {
   useEffect(() => {
     if (editingTask) {
       setTaskName(editingTask.title);
+      setTaskAssignedTo(editingTask.assignedTo?._id);
       setTaskDescription(editingTask.description);
       setTaskStatus(editingTask.status);
       setTaskPriority(editingTask.priority);
@@ -46,6 +91,7 @@ const TasksPage: React.FC = () => {
     setShowForm(false);
     setEditingTask(null);
     setTaskName("");
+    setTaskAssignedTo("");
     setTaskDescription("");
     setTaskStatus("open");
     setTaskPriority("low");
@@ -291,6 +337,31 @@ const TasksPage: React.FC = () => {
                         required
                       />
                     </div>
+
+                    <div>
+                      <label
+                        htmlFor="taskAssignedTo"
+                        className={labelStyle}
+                      >
+                        --Choose User--
+                      </label>
+                      <select
+                        id="taskAssignedTo"
+                        onChange={(e) => setTaskAssignedTo(e.target.value)}
+                        value={taskAssignedTo}
+                        className="w-full p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-white"
+                      >
+                        <option value="">-- Choose User --</option>
+                        {users.map((user) => (
+                          <option
+                            key={user._id.$oid}
+                            value={user._id.$oid}
+                          >
+                            {user.name} ({user.role})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <div>
                       <label
                         htmlFor="taskDescription"
@@ -477,8 +548,11 @@ const TasksPage: React.FC = () => {
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       SR.
                     </th>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-1 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Title
+                    </th>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Assingn To
                     </th>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Description
@@ -492,7 +566,7 @@ const TasksPage: React.FC = () => {
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Status
                     </th>
-                    <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-12 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Actions
                     </th>
                   </tr>
@@ -510,8 +584,11 @@ const TasksPage: React.FC = () => {
                       <td className="px-4 py-3 text-sm font-medium text-gray-900">
                         {index + 1}
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                      <td className="px-1 py-3 text-sm font-medium text-gray-900">
                         {task.title}
+                      </td>
+                      <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                        {task?.assignedTo?.name}
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-600">
                         {task.description || "No description provided."}

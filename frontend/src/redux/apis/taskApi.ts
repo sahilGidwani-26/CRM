@@ -1,10 +1,18 @@
 import {createApi, fetchBaseQuery} from "@reduxjs/toolkit/query/react";
 
 // Define the Task interface for type safety and clarity
+interface User {
+  _id: string;
+  name: string;
+  email: string;
+  password?: string;
+  role: string;
+}
 
 export interface Task {
   _id: string;
   title: string;
+  assignedTo: User;
   description: string;
   status: "open" | "in-progress" | "completed";
   priority: "low" | "medium" | "high";
