@@ -102,7 +102,8 @@ import NavBar from './components/NavBar';
 import { cn } from '@/lib/utils';
 import Cookies from 'js-cookie';
 import Inventory from './pages/Inventory';
-import QuotationPrint from './pages/quotationPrint';
+// import QuotationPrint from './pages/quotationPrint';
+import NoAuthorization from './pages/NoAuthorization';
 // const { token } = useContext(AuthContext);
 
 const token = true
@@ -158,9 +159,10 @@ function AppRoutes() {
       <Route path="/customers" element={token ? <div>Customers Page</div> : <Navigate to="/" />} />
       <Route path="/sales" element={token ? <div>Sales Page</div> : <Navigate to="/" />} />
       <Route path="/quotations" element={token ? <div>Quotations Page</div> : <Navigate to="/" />} />
-      <Route path="/quotationsPrint" element={<QuotationPrint />} />
+      {/* <Route path="/quotationsPrint" element={<QuotationPrint />} /> */}
       {/* <Route path="/inventory" element={token ? <div>Inventory Page</div> : <Navigate to="/" />} /> */}
       <Route path="/inventory" element={<Inventory />} />
+      <Route path="/noauthorization" element={<NoAuthorization />} />
       <Route path="/employees" element={token ? <div>Employees Page</div> : <Navigate to="/" />} />
       <Route path="/tasks" element={token ? <div>Tasks Page</div> : <Navigate to="/" />} />
       <Route path="/leads" element={token ? <div>Leads Page</div> : <Navigate to="/" />} />
