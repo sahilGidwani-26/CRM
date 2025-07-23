@@ -106,6 +106,8 @@ import Inventory from './pages/Inventory';
 import NoAuthorization from './pages/NoAuthorization';
 import NotFoundPage from './pages/NotFoundPage';
 import ServerError from './pages/ServerErrorPage';
+import Task from './pages/Task';
+import TaskList from './pages/Task';
 // const { token } = useContext(AuthContext);
 
 const token = true
@@ -167,6 +169,7 @@ function AppRoutes() {
       <Route path="/noauthorization" element={<NoAuthorization />} />
       <Route path="/notfound" element={<NotFoundPage />} />
       <Route path="/500" element={<ServerError />} />
+      <Route path="/task" element={<TaskList />} />
       <Route path="/employees" element={token ? <div>Employees Page</div> : <Navigate to="/" />} />
       <Route path="/tasks" element={token ? <div>Tasks Page</div> : <Navigate to="/" />} />
       <Route path="/leads" element={token ? <div>Leads Page</div> : <Navigate to="/" />} />

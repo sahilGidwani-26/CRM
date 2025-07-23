@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 
 const NotFoundPage = () => {
     return (
-        <div className="w-full max-w-3xl space-y-4 lg:space-y-8 mt-20 ml-30 ">
+        <div className="w-full max-w-3xl space-y-4 lg:space-y-8 mt-20 ml-60 ">
             <div className="bg-primary/5 border-primary/10 relative flex h-64 items-center justify-center overflow-hidden rounded-lg border sm:h-80">
                 <div className="absolute inset-0 grid grid-cols-10 grid-rows-10 opacity-10"></div>
                 <div className="relative z-10 text-center">
