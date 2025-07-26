@@ -15,6 +15,8 @@ import amcRoutes from './routes/amc.route';
 import taskRoutes from './routes/task.route';
 import superadminRoutes from './routes/superadmin.route';
 import expensesRoutes from './routes/expenses.routes';
+import employeeRoutes from './routes/employee.route'
+import jobRoutes from './routes/job.route'
 import { errorMiddleware } from './middleware/error.middleware';
 import { setupCronJobs } from './utils/cron';
 
@@ -42,7 +44,8 @@ app.use('/api/amcs', amcRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/superadmin', superadminRoutes);
 app.use('/api/expenses', expensesRoutes);
-
+app.use('/api/employee', employeeRoutes)
+app.use('/api/jobs', jobRoutes);
 app.use(errorMiddleware);
 
 app.get('/', (_: Request, res: Response) => {

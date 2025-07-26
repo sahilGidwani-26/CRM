@@ -92,50 +92,58 @@ export const loginSuperAdmin = async (req: Request, res: Response) => {
   }
 };
 
-// Subscription Creation & Update
-// export const createSubscription = async (req: Request, res: Response) => {
-//   try {
-//     const {
-//       companyName, subdomain, plan, billingCycle,
-//       startDate, endDate, adminName, adminEmail, adminPassword,
-//     } = createSubscriptionSchema.parse(req.body);
+export const createSubscription = async (req: Request, res: Response) => {
+  try {
+    const {
+      companyName, subdomain, plan, billingCycle,
+      startDate, endDate, adminName, adminEmail, adminPassword,
+    } = createSubscriptionSchema.parse(req.body);
 
-// if (await Tenant.findOne({ subdomain })) {
-//   // return res.status(409).json({ message: 'Subdomain already taken' });
-//   return errorResponse(res, "", '  subdomain already taken', 400);
-// }
+    if (await Tenant.findOne({ subdomain })) {
+      return errorResponse(res, "", 'Subdomain already taken', 400);
+    }
 
-//     const tenant = new Tenant({
-//       companyName,
-//       subdomain,
-//       subscriptionPlan: plan,
-//       billingCycle,
-//       subscriptionStart: new Date(startDate),
-//       subscriptionEnd: endDate ? new Date(endDate) : undefined,
-//       status: 'active',
-//     });
+    const subscriptionPlan = await SubscriptionPlan.findOne({ name: plan, billingCycle });
+    if (!subscriptionPlan || subscriptionPlan.status !== 'active') {
+      return errorResponse(res, "", 'Invalid or inactive subscription plan', 400);
+    }
 
-//     await tenant.save();
+    const tenant = new Tenant({
+      companyName,
+      subdomain,
+      subscriptionPlan: subscriptionPlan._id,
+      billingCycle,
+      subscriptionStart: new Date(startDate),
+      subscriptionEnd: endDate ? new Date(endDate) : undefined,
+      status: 'active',
+    });
 
-//     const hashedPassword = await bcrypt.hash(adminPassword, 10);
-//     const user = new User({
-//       tenantId: tenant._id,
-//       name: adminName,
-//       email: adminEmail,
-//       password: hashedPassword,
-//       role: 'admin',
-//     });
+    await tenant.save();
 
-//     await user.save();
+    const hashedPassword = await bcrypt.hash(adminPassword, 10);
+    const user = new User({
+      tenantId: tenant._id,
+      name: adminName,
+      email: adminEmail,
+      password: hashedPassword,
+      role: 'admin',
+    });
 
-// logger.info(`Subscription created for tenant: ${subdomain}`);
-// res.status(201).json({ message: 'Subscription created', tenantId: tenant._id, subdomain });
-//   } catch (error) {
-//   logger.error(`Create subscription error: ${error}`);
-//   // res.status(500).json({ message: 'Error creating subscription', error });
-//   return errorResponse(res, "", 'create subscription fro tenant', 500);
-// }
-// };
+    await user.save();
+
+    logger.info(`Subscription created for tenant: ${subdomain}`);
+    return successResponse(res, {
+      message: 'Subscription created',
+      tenantId: tenant._id,
+      subdomain,
+      admin: { name: adminName, email: adminEmail },
+    }, 'Subscription created successfully', 201);
+  } catch (error) {
+    logger.error(`Create subscription error: ${error}`);
+    return errorResponse(res, "", 'Error creating subscription', 500);
+  }
+};
+
 
 export const updateSubscription = async (req: Request, res: Response) => {
   try {

@@ -1,5 +1,20 @@
-// src/pages/SalesPage.tsx
 import { useState, useCallback, useMemo, useEffect } from "react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 // Define the Sale interface
 interface Sale {
@@ -210,256 +225,158 @@ export default function SalesPage() {
     });
   }, [sales, filterStatus, filterSalesperson, searchTerm]);
 
-  const inputStyle =
-    "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-gray-900";
-  const labelStyle = "block text-sm font-medium text-gray-700 mb-1";
-  const primaryButton =
-    "inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-6 bg-gray-900 text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2";
-  const secondaryButton =
-    "inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-4 bg-gray-200 text-gray-800 hover:bg-gray-300";
-
   return (
     <div className="min-h-screen bg-white p-4 sm:p-6 lg:p-8 font-sans text-gray-900">
       <header className="flex justify-between items-center mb-8 pb-4 border-b">
         <h1 className="text-2xl font-bold text-gray-800">Sales Records</h1>
       </header>
       <div className="max-w-full mx-auto">
-        {/* Filters and Actions */}
         <div className="mb-8 flex flex-wrap gap-4 items-end">
           <div className="flex-1 min-w-[200px]">
-            <label htmlFor="search" className={labelStyle}>
+            <label htmlFor="search" className="block text-sm font-medium text-gray-700 mb-1">
               Search Sales
             </label>
-            <input
+            <Input
               type="text"
               id="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by customer, product..."
-              className={inputStyle}
             />
           </div>
           <div className="min-w-[160px]">
-            <label htmlFor="filterStatus" className={labelStyle}>
+            <label htmlFor="filterStatus" className="block text-sm font-medium text-gray-700 mb-1">
               Status
             </label>
-            <select
-              id="filterStatus"
+            <Select
               value={filterStatus}
-              onChange={(e) =>
-                setFilterStatus(e.target.value as Sale["status"] | "All")
-              }
-              className={inputStyle}
+              onValueChange={(value) => setFilterStatus(value as Sale["status"] | "All")}
             >
-              <option value="All">All Statuses</option>
-              <option value="Pending">Pending</option>
-              <option value="Completed">Completed</option>
-              <option value="Cancelled">Cancelled</option>
-            </select>
+              <SelectTrigger>
+                <SelectValue placeholder="All Statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Statuses</SelectItem>
+                <SelectItem value="Pending">Pending</SelectItem>
+                <SelectItem value="Completed">Completed</SelectItem>
+                <SelectItem value="Cancelled">Cancelled</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="min-w-[160px]">
-            <label htmlFor="filterSalesperson" className={labelStyle}>
+            <label htmlFor="filterSalesperson" className="block text-sm font-medium text-gray-700 mb-1">
               Salesperson
             </label>
-            <select
-              id="filterSalesperson"
+            <Select
               value={filterSalesperson}
-              onChange={(e) =>
-                setFilterSalesperson(e.target.value as string | "All")
-              }
-              className={inputStyle}
+              onValueChange={(value) => setFilterSalesperson(value as string | "All")}
             >
-              <option value="All">All Salespersons</option>
-              {mockSalespersons.map((sp) => (
-                <option key={sp} value={sp}>
-                  {sp}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger>
+                <SelectValue placeholder="All Salespersons" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Salespersons</SelectItem>
+                {mockSalespersons.map((sp) => (
+                  <SelectItem key={sp} value={sp}>
+                    {sp}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex gap-2">
-            <button
+            <Button
+              variant="outline"
               onClick={() => {
                 setFilterStatus("All");
                 setFilterSalesperson("All");
                 setSearchTerm("");
               }}
-              className={secondaryButton}
             >
               Clear Filters
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={() => {
                 setEditingSale(null);
                 setShowForm(true);
               }}
-              className={primaryButton}
             >
               Add New Sale
-            </button>
+            </Button>
           </div>
         </div>
 
-        {/* Form Modal */}
         {showForm && (
-          <div className="overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 flex justify-center items-center w-full md:inset-0 h-full max-h-full bg-gray-900/10">
-            <div className="relative p-4 w-full max-w-2xl max-h-full">
-              {/* Modal content */}
-              <div className="relative bg-white rounded-lg shadow-sm">
-                {/* Modal header */}
-                <div className="flex items-center justify-between p-4 md:p-5 border-b rounded-t">
-                  <h3 className="text-xl font-semibold text-gray-900">
-                    {editingSale ? "Edit Sale" : "Add Sale"}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={handleCloseForm}
-                    className="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 ms-auto inline-flex justify-center items-center"
-                  >
-                    <svg
-                      className="w-3 h-3"
-                      aria-hidden="true"
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 14 14"
-                    >
-                      <path
-                        stroke="currentColor"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"
-                      />
-                    </svg>
-                    <span className="sr-only">Close modal</span>
-                  </button>
-                </div>
-                {/* Modal body */}
-                <form onSubmit={handleSubmitSale} className="p-4 md:p-5">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label htmlFor="saleCustomerName" className={labelStyle}>
-                        Customer Name <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        id="saleCustomerName"
-                        value={saleCustomerName}
-                        onChange={(e) => setSaleCustomerName(e.target.value)}
-                        placeholder="e.g., Acme Corp"
-                        className={inputStyle}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="saleDate" className={labelStyle}>
-                        Sale Date <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="date"
-                        id="saleDate"
-                        value={saleDate}
-                        onChange={(e) => setSaleDate(e.target.value)}
-                        className={inputStyle}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="saleAmount" className={labelStyle}>
-                        Amount ($) <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        id="saleAmount"
-                        value={saleAmount}
-                        onChange={(e) => setSaleAmount(e.target.value)}
-                        placeholder="e.g., 500.00"
-                        className={inputStyle}
-                        step="0.01"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="saleStatus" className={labelStyle}>
-                        Status
-                      </label>
-                      <select
-                        id="saleStatus"
-                        value={saleStatus}
-                        onChange={(e) =>
-                          setSaleStatus(e.target.value as Sale["status"])
-                        }
-                        className={inputStyle}
-                      >
-                        <option value="Pending">Pending</option>
-                        <option value="Completed">Completed</option>
-                        <option value="Cancelled">Cancelled</option>
-                      </select>
-                    </div>
-                    <div className="md:col-span-2">
-                      <label htmlFor="saleProductsSold" className={labelStyle}>
-                        Products Sold <span className="text-red-500">*</span>
-                      </label>
-                      <textarea
-                        id="saleProductsSold"
-                        value={saleProductsSold}
-                        onChange={(e) => setSaleProductsSold(e.target.value)}
-                        placeholder="List products..."
-                        className={`${inputStyle} min-h-[60px]`}
-                        required
-                      />
-                    </div>
-                    <div className="md:col-span-2">
-                      <label htmlFor="saleSalesperson" className={labelStyle}>
-                        Salesperson <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        id="saleSalesperson"
-                        value={saleSalesperson}
-                        onChange={(e) => setSaleSalesperson(e.target.value)}
-                        className={inputStyle}
-                        required
-                      >
-                        <option value="">Select Salesperson</option>
+          <Dialog open={showForm} onOpenChange={setShowForm}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{editingSale ? "Edit Sale" : "Add Sale"}</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmitSale} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label htmlFor="saleCustomerName" className="block text-sm font-medium text-gray-700">Customer Name <span className="text-red-500">*</span></label>
+                    <Input type="text" id="saleCustomerName" value={saleCustomerName} onChange={(e) => setSaleCustomerName(e.target.value)} placeholder="e.g., Acme Corp" required />
+                  </div>
+                  <div>
+                    <label htmlFor="saleDate" className="block text-sm font-medium text-gray-700">Sale Date <span className="text-red-500">*</span></label>
+                    <Input type="date" id="saleDate" value={saleDate} onChange={(e) => setSaleDate(e.target.value)} required />
+                  </div>
+                  <div>
+                    <label htmlFor="saleAmount" className="block text-sm font-medium text-gray-700">Amount ($) <span className="text-red-500">*</span></label>
+                    <Input type="number" id="saleAmount" value={saleAmount} onChange={(e) => setSaleAmount(e.target.value)} placeholder="e.g., 500.00" step="0.01" required />
+                  </div>
+                  <div>
+                    <label htmlFor="saleStatus" className="block text-sm font-medium text-gray-700">Status</label>
+                    <Select value={saleStatus} onValueChange={(value:any) => setSaleStatus(value)}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Pending">Pending</SelectItem>
+                        <SelectItem value="Completed">Completed</SelectItem>
+                        <SelectItem value="Cancelled">Cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="md:col-span-2">
+                    <label htmlFor="saleProductsSold" className="block text-sm font-medium text-gray-700">Products Sold <span className="text-red-500">*</span></label>
+                    <Input>
+                      <textarea id="saleProductsSold" value={saleProductsSold} onChange={(e) => setSaleProductsSold(e.target.value)} placeholder="List products..." className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-gray-900 min-h-[60px]" required />
+                    </Input>
+                  </div>
+                  <div className="md:col-span-2">
+                    <label htmlFor="saleSalesperson" className="block text-sm font-medium text-gray-700">Salesperson <span className="text-red-500">*</span></label>
+                    <Select value={saleSalesperson} onValueChange={setSaleSalesperson} required>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select Salesperson" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">Select Salesperson</SelectItem>
                         {mockSalespersons.map((sp) => (
-                          <option key={sp} value={sp}>
+                          <SelectItem key={sp} value={sp}>
                             {sp}
-                          </option>
+                          </SelectItem>
                         ))}
-                      </select>
-                    </div>
-                    <div className="md:col-span-2">
-                      <label htmlFor="saleNotes" className={labelStyle}>
-                        Notes
-                      </label>
-                      <textarea
-                        id="saleNotes"
-                        value={saleNotes}
-                        onChange={(e) => setSaleNotes(e.target.value)}
-                        placeholder="Any additional notes..."
-                        className={`${inputStyle} min-h-[60px]`}
-                      />
-                    </div>
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
-                    <button
-                      type="button"
-                      onClick={handleCloseForm}
-                      className={secondaryButton}
-                    >
-                      Cancel
-                    </button>
-                    <button type="submit" className={primaryButton}>
-                      {editingSale ? "Update Sale" : "Add Sale"}
-                    </button>
+                  <div className="md:col-span-2">
+                    <label htmlFor="saleNotes" className="block text-sm font-medium text-gray-700">Notes</label>
+                    <Input>
+                      <textarea id="saleNotes" value={saleNotes} onChange={(e) => setSaleNotes(e.target.value)} placeholder="Any additional notes..." className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-gray-900 min-h-[60px]" />
+                    </Input>
                   </div>
-                </form>
-              </div>
-            </div>
-          </div>
+                </div>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={handleCloseForm}>Cancel</Button>
+                  <Button type="submit">{editingSale ? "Update Sale" : "Add Sale"}</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         )}
 
-        {/* List */}
         <h2 className="text-xl font-bold text-gray-800 mb-4">Sales List</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {filteredAndSearchedSales.length === 0 ? (
@@ -473,22 +390,20 @@ export default function SalesPage() {
             filteredAndSearchedSales.map((sale) => (
               <div
                 key={sale.id}
-                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${
-                  editingSale?.id === sale.id ? "ring-2 ring-gray-900" : ""
-                }`}
+                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${editingSale?.id === sale.id ? "ring-2 ring-gray-900" : ""
+                  }`}
               >
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="text-md font-bold text-gray-900 pr-2">
                     {sale.customerName}
                   </h3>
                   <span
-                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-                      sale.status === "Completed"
+                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${sale.status === "Completed"
                         ? "bg-green-100 text-green-800"
                         : sale.status === "Pending"
-                        ? "bg-yellow-100 text-yellow-800"
-                        : "bg-red-100 text-red-800"
-                    }`}
+                          ? "bg-yellow-100 text-yellow-800"
+                          : "bg-red-100 text-red-800"
+                      }`}
                   >
                     {sale.status}
                   </span>
@@ -518,18 +433,20 @@ export default function SalesPage() {
                     ${sale.amount.toFixed(2)}
                   </span>
                   <div className="flex gap-2">
-                    <button
+                    <Button
                       onClick={() => setEditingSale(sale)}
-                      className="h-8 px-3 text-xs bg-gray-100 hover:bg-gray-200 rounded-md"
+                      variant="outline"
+                      size="sm"
                     >
                       Edit
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       onClick={() => handleDeleteSale(sale.id)}
-                      className="h-8 px-3 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md"
+                      variant="destructive"
+                      size="sm"
                     >
                       Delete
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>

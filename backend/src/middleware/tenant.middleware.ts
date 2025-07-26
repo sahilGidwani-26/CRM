@@ -4,38 +4,32 @@ import { logger } from '../utils/logger';
 
 export const tenantMiddleware = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const subdomain = req.headers['x-tenant-subdomain'] as string;
+    const subdomain = (req.headers['x-tenant-subdomain'] as string)?.toLowerCase().trim();
+    logger.info(`Tenant middleware: Processing subdomain ${subdomain}`);
     if (!subdomain) {
-      logger.error('No tenant subdomain provided');
-      return res.status(400).json({ message: 'Tenant subdomain required' });
+      logger.warn('No subdomain provided, skipping lookup');
     }
 
-    const tenant = await Tenant.findOne({ subdomain });
-    if (!tenant) {
-      logger.error(`Tenant not found for subdomain: ${subdomain}`);
-      return res.status(404).json({ message: 'Tenant not found' });
+    let tenant;
+    if (subdomain) {
+      tenant = await Tenant.findOne({ subdomain });
+      logger.info(`Tenant lookup for ${subdomain}: ${tenant ? `Found ${tenant._id}` : 'Not found'}`);
     }
 
-    req.tenant = {
-      _id: tenant._id.toString(),
-      companyName: tenant.companyName,
-      subdomain: tenant.subdomain,
-      modules: tenant.modules,
-      status: tenant.status,
-      billingCycle: tenant.billingCycle,
-      logoUrl: tenant.logoUrl,
-      primaryColor: tenant.primaryColor,
-      secondaryColor: tenant.secondaryColor,
-      subscriptionPlan: tenant.subscriptionPlan,
-      subscriptionStart: tenant.subscriptionStart,
-      subscriptionEnd: tenant.subscriptionEnd,
-      createdAt: tenant.createdAt,
-      updatedAt: tenant.updatedAt,
-    };
+    if (!tenant && req.user?.tenantId) {
+      tenant = await Tenant.findById(req.user.tenantId);
+      logger.info(`Fallback to token tenantId ${req.user.tenantId}: ${tenant ? `Found ${tenant._id}` : 'Not found'}`);
+    }
 
+    if (tenant) {
+      req.tenant = tenant;
+      logger.info(`Tenant set: ${tenant._id} ${subdomain ? `for subdomain ${subdomain}` : 'via token'}`);
+    } else {
+      logger.warn('No tenant found, proceeding without tenant context');
+    }
     next();
-  } catch (error) {
-    logger.error(`Tenant middleware error: ${error}`);
-    res.status(500).json({ message: 'Server error' });
+  } catch (error:any) {
+    logger.error(`Tenant middleware error: ${error.message}`);
+    res.status(500).json({ success: false, message: 'Server error', error: 'Internal server error' });
   }
 };

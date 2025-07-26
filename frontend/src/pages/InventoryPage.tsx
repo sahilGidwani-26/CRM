@@ -1,5 +1,6 @@
 // src/pages/InventoryPage.tsx
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { AuthContext } from "@/contexts/AuthContext";
+import { useState, useCallback, useMemo, useEffect, useContext } from "react";
 
 // Define the InventoryItem interface
 interface InventoryItem {
@@ -18,6 +19,8 @@ interface InventoryItem {
 const API_BASE_URL = "http://localhost:5000/api/inventory";
 
 export default function InventoryPage() {
+  const { token, subdomain } = useContext(AuthContext);
+
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [showForm, setShowForm] = useState<boolean>(false);
@@ -55,7 +58,9 @@ export default function InventoryPage() {
   useEffect(() => {
     const fetchInventoryItems = async () => {
       try {
-        const response = await fetch(API_BASE_URL);
+        const response = await fetch(API_BASE_URL, {
+          headers: { Authorization: `Bearer ${token}`, "x-tenant-subdomain": subdomain },
+        });
         if (!response.ok) throw new Error("Failed to fetch inventory items");
         const data: InventoryItem[] = await response.json();
         setInventoryItems(data);
@@ -487,22 +492,20 @@ export default function InventoryPage() {
             filteredAndSearchedItems.map((item) => (
               <div
                 key={item.id}
-                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${
-                  editingItem?.id === item.id ? "ring-2 ring-gray-900" : ""
-                }`}
+                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${editingItem?.id === item.id ? "ring-2 ring-gray-900" : ""
+                  }`}
               >
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="text-md font-bold text-gray-900 pr-2">
                     {item.name}
                   </h3>
                   <span
-                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-                      item.quantity <= 5
+                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${item.quantity <= 5
                         ? "bg-red-100 text-red-800"
                         : item.quantity <= 20
-                        ? "bg-orange-100 text-orange-800"
-                        : "bg-green-100 text-green-800"
-                    }`}
+                          ? "bg-orange-100 text-orange-800"
+                          : "bg-green-100 text-green-800"
+                      }`}
                   >
                     Qty: {item.quantity}
                   </span>

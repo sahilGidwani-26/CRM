@@ -8,7 +8,7 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
     console.log("from auth middleware", token);
     if (!token) {
       logger.error('No token provided');
-      return res.status(401).json({ message: 'No token provided' });
+      return res.status(401).json({ success: false, message: 'No token provided', error: 'Unauthorized' });
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET!) as {
@@ -16,11 +16,20 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
       tenantId?: string;
       role: string;
       email: string;
+      // Optionally include user if it’s part of the payload
+      user?: string; // Made optional to match current payload
     };
-    req.user = decoded;
+    // Assign decoded payload to req.user, ensuring type compatibility
+    req.user = {
+      id: decoded.id,
+      tenantId: decoded.tenantId,
+      role: decoded.role,
+      email: decoded.email,
+      user: decoded.user || decoded.email, // Fallback to email if user is missing
+    };
     next();
-  } catch (error) {
-    logger.error(`Authentication error: ${error}`);
-    res.status(401).json({ message: 'Invalid token' });
+  } catch (error:any) {
+    logger.error(`Authentication error: ${error.message}`);
+    res.status(401).json({ success: false, message: 'Invalid token', error: 'Unauthorized' });
   }
 };

@@ -1,43 +1,63 @@
+// controllers/inventory.controller.ts
 import { Request, Response } from 'express';
 import z from 'zod';
 import Inventory from '../models/Inventory.model';
 import { logger } from '../utils/logger';
-import { errorResponse, successResponse } from 'src/utils/response';
+import { errorResponse, successResponse } from '../utils/response';
 
 const inventorySchema = z.object({
-  productName: z.string().min(1),
-  sku: z.string().min(1),
-  quantity: z.number().min(0),
-  unitPrice: z.number().min(0),
+  productName: z.string().min(1, 'Product name is required'),
+  sku: z.string().min(1, 'SKU is required'),
+  quantity: z.number().min(0, 'Quantity must be non-negative'),
+  unitPrice: z.number().min(0, 'Unit price must be non-negative'),
 });
 
 export const createInventory = async (req: Request, res: Response) => {
   try {
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      return errorResponse(res, null, 'Tenant not found', 401);
+    }
+
     const data = inventorySchema.parse(req.body);
     const inventory = new Inventory({
       ...data,
-      tenantId: req.tenant?._id,
+      tenantId,
     });
     await inventory.save();
-    logger.info(`Inventory created: ${data.productName} for tenant ${req.tenant?._id}`);
-    // res.status(201).json(inventory);
-    return successResponse(res, "", ' Inventory created successfully', 201);
+
+    logger.info(`Inventory created: ${data.productName} for tenant ${tenantId}`);
+    return successResponse(
+      res,
+      {
+        id: inventory._id,
+        productName: inventory.productName,
+        sku: inventory.sku,
+        quantity: inventory.quantity,
+        unitPrice: inventory.unitPrice,
+      },
+      'Inventory created successfully',
+      201
+    );
   } catch (error) {
     logger.error(`Create inventory error: ${error}`);
-    // res.status(500).json({ message: 'Error creating inventory', error });
-    return errorResponse(res, "", 'error creating inventory ', 500);
+    return errorResponse(res, error, 'Failed to create inventory', 400);
   }
 };
 
+
 export const getInventory = async (req: Request, res: Response) => {
   try {
-    const inventory = await Inventory.find({ tenantId: req.tenant?._id });
-    res.json(inventory);
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      return errorResponse(res, null, 'Tenant not found', 401);
+    }
 
-
+    const inventory = await Inventory.find({ tenantId });
+    logger.info(`Fetched inventory for tenant ${tenantId}`);
+    return successResponse(res, inventory, 'Inventory fetched successfully');
   } catch (error) {
     logger.error(`Get inventory error: ${error}`);
-    // res.status(500).json({ message: 'Error fetching inventory', error });
-    return errorResponse(res, "", 'Fetch inventory ', 500);
+    return errorResponse(res, error, 'Failed to fetch inventory', 500);
   }
 };

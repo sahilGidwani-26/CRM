@@ -1,91 +1,147 @@
-import { Request, Response } from 'express-serve-static-core';
+// controllers/user.controller.ts
+import { Request, Response } from 'express';
+import z from 'zod';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import z from 'zod';
 import User from '../models/User.model';
 import Tenant from '../models/Tenant.model';
+import { SubscriptionPlan } from '../models/SubscriptionPlan.model';
 import { logger } from '../utils/logger';
-import { errorResponse, } from 'src/utils/response';
+import { successResponse, errorResponse } from '../utils/response';
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
+  email: z.string().email('Invalid email address'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
+  subdomain: z.string().min(1, 'Subdomain is required'),
 });
 
 const registerSchema = z.object({
-  name: z.string().min(1),
-  email: z.string().email(),
-  password: z.string().min(6),
-  role: z.enum(['admin', 'sales', 'technician']),
-  subdomain: z.string().min(1),
+  name: z.string().min(1, 'Name is required'),
+  email: z.string().email('Invalid email address'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
+  role: z.enum(['admin', 'sales', 'technician'], { message: 'Invalid role' }),
+  subdomain: z.string().min(1, 'Subdomain is required'),
 });
 
 export const login = async (req: Request, res: Response) => {
   try {
-    const { email, password } = loginSchema.parse(req.body);
+    const { email, password, subdomain } = loginSchema.parse(req.body);
 
-    const user = await User.findOne({ email }).populate('tenantId');
-
-    if (!user) {
-      logger.error(`Login failed: User not found for email ${email}`);
-      // return res.status(400).json({ message: 'User not found' });
-      return errorResponse(res, "", 'Failed to login ', 400);
-      // res.status(200).json({ status: 200, message: "Create Success" })
-
+    // Find tenant by subdomain
+    const tenant = await Tenant.findOne({ subdomain });
+    if (!tenant || tenant.status !== 'active') {
+      logger.error(`Login failed: Tenant not found or inactive for subdomain ${subdomain}`);
+      return errorResponse(res, null, 'Tenant not found or inactive', 404);
     }
 
+    // Find user under the tenant
+    const user = await User.findOne({ email, tenantId: tenant._id }).populate('tenantId');
+    if (!user) {
+      logger.error(`Login failed: User not found for email ${email}`);
+      return errorResponse(res, null, 'Invalid email or password', 401);
+    }
+
+    // Verify password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       logger.error(`Login failed: Invalid password for email ${email}`);
-      // return res.status(401).json({ message: 'Invalid credentials' });
-      return errorResponse(res, "", 'failed to Invalid password', 401);
+      return errorResponse(res, null, 'Invalid email or password', 401);
+    }
+
+    // Generate JWT with user field
+    const jwtSecret = process.env.JWT_SECRET || 'defaultSecret'; // Ensure secret is defined
+    if (!jwtSecret) {
+      logger.error('JWT_SECRET is not defined in environment variables');
+      return errorResponse(res, null, 'Internal server error', 500);
     }
 
     const token = jwt.sign(
       {
-        id: user._id,
-        tenantId: (user.tenantId as any)?._id,
+        id: user._id.toString(),
+        tenantId: tenant._id.toString(),
         role: user.role,
+        email: user.email,
+        user: user.name || user.email, // Use name as user, fallback to email if name is missing
       },
-      process.env.JWT_SECRET!,
+      jwtSecret,
       { expiresIn: '24h' }
     );
 
-    logger.info(`User logged in: ${email}`);
-    res.json({ token });
+    logger.info(`User logged in: ${email} (${subdomain})`);
+    return successResponse(
+      res,
+      {
+        success: true,
+        message: 'User logged in successfully',
+        data: {
+          token,
+          user: {
+            id: user._id.toString(),
+            name: user.name,
+            email: user.email,
+            role: user.role,
+          },
+          tenant: {
+            id: tenant._id.toString(),
+            companyName: tenant.companyName,
+            subdomain: tenant.subdomain,
+            logoUrl: tenant.logoUrl,
+            status: tenant.status,
+            modules: tenant.modules,
+          },
+        },
+        error: null,
+      },
+      "200"
+    );
   } catch (error) {
-    logger.error(`Login error: ${error}`);
-    // res.status(400).json({ message: 'Validation error', error });
-    return errorResponse(res, "", 'validation err', 401)
+    logger.error(`Login error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    return errorResponse(res, error, 'Failed to log in user', 400);
   }
 };
 
 export const register = async (req: Request, res: Response) => {
   try {
     const requesterRole = req.user?.role || '';
-    console.log(req.user)
     if (!['superadmin', 'admin'].includes(requesterRole)) {
-      logger.error('Unauthorized: Only SuperAdmins or Admins can register users');
-      // return res.status(403).json({ message: 'Unauthorized' });
-      return errorResponse(res, "", 'unauthorized', 401)
+      logger.error(`Unauthorized registration attempt by: ${req.user?.email}`);
+      return errorResponse(res, null, 'Only SuperAdmin or Admin can register users', 403);
     }
 
     const { name, email, password, role, subdomain } = registerSchema.parse(req.body);
 
+    // Find tenant by subdomain
     const tenant = await Tenant.findOne({ subdomain });
-    if (!tenant) {
-      logger.error(`Registration failed: Tenant not found for subdomain ${subdomain}`);
-      // return res.status(400).json({ message: 'Tenant not found' });
-      return errorResponse(res, "", 'registration failed', 400)
+    if (!tenant || tenant.status !== 'active') {
+      logger.error(`Registration failed: Tenant not found or inactive for subdomain ${subdomain}`);
+      return errorResponse(res, null, 'Tenant not found or inactive', 404);
     }
 
-    const existingUser = await User.findOne({ email });
+    // Ensure tenant admin can only register users for their own tenant
+    if (requesterRole === 'admin' && req.user?.tenantId?.toString() !== tenant._id.toString()) {
+      logger.error(`Unauthorized: Admin ${req.user?.email} cannot register users for tenant ${subdomain}`);
+      return errorResponse(res, null, 'Unauthorized to register users for this tenant', 403);
+    }
+
+    // Check user limit
+    const plan = await SubscriptionPlan.findById(tenant.subscriptionPlan);
+    if (!plan) {
+      return errorResponse(res, null, 'Subscription plan not found', 400);
+    }
+    const userCount = await User.countDocuments({ tenantId: tenant._id });
+    if (plan.maxUsers && userCount >= plan.maxUsers) {
+      logger.warn(`Registration blocked: Max users reached for tenant ${tenant._id}`);
+      return errorResponse(res, null, 'Maximum user limit reached', 400);
+    }
+
+    // Check for existing user
+    const existingUser = await User.findOne({ email, tenantId: tenant._id });
     if (existingUser) {
       logger.error(`Registration failed: Email ${email} already exists`);
-      // return res.status(400).json({ message: 'Email already exists' });
-      return errorResponse(res, "", 'regisration email failed', 400)
+      return errorResponse(res, null, 'Email already exists', 409);
     }
 
+    // Create user
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = new User({
       tenantId: tenant._id,
@@ -98,10 +154,19 @@ export const register = async (req: Request, res: Response) => {
     await user.save();
 
     logger.info(`User registered: ${email} for tenant ${subdomain}`);
-    res.status(201).json({ message: 'User created' });
+    return successResponse(
+      res,
+      {
+        id: user._id,
+        name,
+        email,
+        role,
+      },
+      'User registered successfully',
+      201
+    );
   } catch (error) {
     logger.error(`Register error: ${error}`);
-    // res.status(500).json({ message: 'Error creating user', error });
-    return errorResponse(res, "", 'error creating user', 401)
+    return errorResponse(res, error, 'Failed to register user', 500);
   }
 };

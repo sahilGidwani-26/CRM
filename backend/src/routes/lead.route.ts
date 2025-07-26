@@ -7,6 +7,6 @@ import { roleMiddleware } from '../middleware/role.middleware';
 const router = Router();
 
 router.post('/', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), createLead);
-router.get('/', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), getLeads);
-
+// router.get('/', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), getLeads);
+router.get('/', tenantMiddleware, authMiddleware, roleMiddleware(['admin', 'sales']), getLeads);
 export default router;

@@ -1,24 +1,16 @@
 import { Request, Response } from 'express';
 import z from 'zod';
-import SalesOrder from '../models/SalesOrder.model';
+import SalesOrder, { ISalesOrder } from '../models/SalesOrder.model';
 import { logger } from '../utils/logger';
 import { errorResponse, successResponse } from 'src/utils/response';
+import { salesOrderSchema } from 'src/validators/schemas';
+import mongoose from 'mongoose'; // Ensure mongoose is imported
+import { ICustomer } from '../models/Customer.model'; // Import ICustomer
 
-const salesOrderSchema = z.object({
-  customerId: z.string().min(1),
-  orderNumber: z.string().min(1),
-  quotationId: z.string().optional(),
-  items: z.array(
-    z.object({
-      description: z.string().min(1),
-      quantity: z.number().min(1),
-      unitPrice: z.number().min(0),
-      total: z.number().min(0),
-    })
-  ),
-  totalAmount: z.number().min(0),
-  status: z.enum(['pending', 'confirmed', 'shipped', 'delivered']).optional(),
-});
+// Define a type for the populated SalesOrder document
+interface PopulatedSalesOrder extends Omit<ISalesOrder, 'customerId'> {
+  customerId: ICustomer & { _id: mongoose.Types.ObjectId };
+}
 
 export const createSalesOrder = async (req: Request, res: Response) => {
   try {
@@ -26,27 +18,37 @@ export const createSalesOrder = async (req: Request, res: Response) => {
     const salesOrder = new SalesOrder({
       ...data,
       tenantId: req.tenant?._id,
+      saleDate: new Date(),
     });
     await salesOrder.save();
     logger.info(`Sales order created: ${data.orderNumber} for tenant ${req.tenant?._id}`);
-    // res.status(201).json(salesOrder);
-    return successResponse(res, "", 'AMC created successfully', 200);
-
+    return successResponse(res, salesOrder, 'Sales order created successfully', 201);
   } catch (error) {
     logger.error(`Create sales order error: ${error}`);
-    // res.status(500).json({ message: 'Error creating sales order', error });
-    return errorResponse(res, "", 'create sale order error', 500);
-
+    return errorResponse(res, error, 'Failed to create sales order', 500);
   }
 };
 
 export const getSalesOrders = async (req: Request, res: Response) => {
   try {
-    const salesOrders = await SalesOrder.find({ tenantId: req.tenant?._id }).populate('customerId quotationId');
-    res.json(salesOrders);
+    const salesOrders = await SalesOrder.find({ tenantId: req.tenant?._id })
+      .populate('customerId')
+      .select('customerId orderNumber saleDate referredBy items totalAmount status');
+
+    // Type assertion to handle populated customerId
+    const transformedOrders = salesOrders.map((order) => {
+      const orderObj = order.toObject() as PopulatedSalesOrder;
+      return {
+        ...orderObj,
+        customerName: orderObj.customerId.customerName,
+        email: orderObj.customerId.email,
+        phone: orderObj.customerId.phone,
+      };
+    });
+
+    res.status(200).json({ data: transformedOrders });
   } catch (error) {
     logger.error(`Get sales orders error: ${error}`);
-    // res.status(500).json({ message: 'Error fetching sales orders', error });
-    return errorResponse(res, "", 'fetch sale orders  error', 500);
+    return errorResponse(res, error, 'Failed to fetch sales orders', 500);
   }
 };
