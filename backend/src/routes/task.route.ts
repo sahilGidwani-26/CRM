@@ -20,4 +20,9 @@ router.get('/', roleMiddleware(['admin', 'technician', 'sales']), getTasks);
 router.put('/:taskId', roleMiddleware(['admin', 'technician']), updateTask);
 router.delete('/:taskId', roleMiddleware(['admin', 'technician']), deleteTask);
 
-export default router;
+router.post("/create-task", createTask);
+router.get("/get-all-tasks", getTasks);
+router.put("/update-task/:taskId", updateTask);
+router.delete("/delete-task/:taskId", deleteTask);
+
+export default router;

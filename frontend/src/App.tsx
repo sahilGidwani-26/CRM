@@ -45,9 +45,11 @@ export default function App() {
   );
 }
 
+
 function Layout() {
   const { token, tenant } = useContext(AuthContext);
   const { state } = useSidebar();
+
 
   return (
     <div className="flex min-h-screen w-full overflow-hidden relative">
@@ -77,6 +79,7 @@ function Layout() {
   );
 }
 
+
 function AppRoutes() {
   const { token } = useContext(AuthContext);
   return (
@@ -98,8 +101,8 @@ function AppRoutes() {
         path="/logout"
         element={<Navigate to="/" replace state={{ logout: true }} />}
       />
-      <Route path="/account" element={token ? <div>Account Page</div> : <Navigate to="/" />} />
-      <Route path="/download-app" element={token ? <div>Download App Page</div> : <Navigate to="/" />} />
+      <Route path="/account" element={<div>Account Page</div>} />
+      <Route path="/download-app" element={<div>Download App Page</div>} />
     </Routes>
   );
 }
