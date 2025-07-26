@@ -1,7 +1,13 @@
 import { Button } from '@/components/ui/button';
 import { SidebarTrigger } from './ui/sidebar';
 
-export default function NavBar({ onLogout }: { onLogout: () => void }) {
+
+interface NavBarProps {
+  onLogout: () => void;
+  tenant: Tenant | null;
+}
+
+export default function NavBar({ onLogout, tenant }: NavBarProps) {
   return (
     <div className="flex justify-between bg-white p-4 shadow">
       <SidebarTrigger />

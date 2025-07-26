@@ -41,11 +41,6 @@ const menuItems = [
   { title: 'Expenses', url: '/expenses', icon: ExpensesIcon },
 ];
 
-const horizontalItems = [
-  { title: 'Help', url: '/help', icon: HelpIcon },
-  { title: 'Early Access', url: '/early-access', icon: EarlyAccessIcon },
-];
-
 const footerItems = [
   { title: 'Logout', url: '/logout', icon: LogoutIcon },
 //   { title: 'Account', url: '/account', icon: AccountIcon },
@@ -71,20 +66,6 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupContent className="flex justify-between">
-            {horizontalItems.map((item) => (
-              <SidebarMenuItem key={item.title}>
-                <SidebarMenuButton asChild>
-                  <a href={item.url} className="flex items-center">
-                    <item.icon className="mr-2" />
-                    <span>{item.title}</span>
-                  </a>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>

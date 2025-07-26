@@ -3,115 +3,163 @@ import z from 'zod';
 import { Types } from 'mongoose';
 import AMC from '../models/AMC.model';
 import { logger } from '../utils/logger';
-import { sendEmail } from 'src/services/email.service';
-import { errorResponse, successResponse } from 'src/utils/response';
-
+import { sendEmail } from '../services/email.service';
+import { errorResponse, successResponse } from '../utils/response';
 
 const amcSchema = z.object({
-  customerId: z.string().min(1),
-  contractNumber: z.string().min(1),
+  customerId: z.string().min(1, 'Customer ID is required'),
+  contractNumber: z.string().min(1, 'Contract number is required'),
   customername: z.string().optional(),
-  startDate: z.string(),
-  endDate: z.string(),
-  price: z.number(),
+  startDate: z.string().min(1, 'Start date is required'),
+  endDate: z.string().min(1, 'End date is required'),
+  price: z.number().min(0, 'Price must be non-negative'),
   details: z.string().optional(),
-  status: z.enum(['active', 'expired', 'cancelled']).optional(),
-  serviceFrequency: z.enum(["monthly", "annualy", "quarterly", "half-yearly", "yearly"]).optional()
+  status: z.enum(['active', 'expired', 'cancelled']).optional().default('active'),
+  serviceFrequency: z.enum(['monthly', 'annually', 'quarterly', 'half-yearly', 'yearly']).optional(),
 });
 
 export const createAMC = async (req: Request, res: Response) => {
   try {
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      return errorResponse(res, null, 'Tenant not found', 401);
+    }
+
     const data = amcSchema.parse(req.body);
     const amc = new AMC({
       ...data,
-      // price: Number(data.price),
-      tenantId: req.tenant?._id,
+      tenantId,
       startDate: new Date(data.startDate),
       endDate: new Date(data.endDate),
     });
     await amc.save();
-    logger.info(`AMC created: ${data.contractNumber} for tenant ${req.tenant?._id}`);
+
     await sendEmail(
-      'user@example.com',
-      `New AMC Created: ${data.contractNumber}`, // subject
-      `AMC ${data.contractNumber} has been created for tenant ${req.tenant?.subdomain || 'unknown'}.` // message
+      'user@example.com', // Replace with dynamic recipient, e.g., customer email
+      `New AMC Created: ${data.contractNumber}`,
+      `AMC ${data.contractNumber} has been created for tenant ${req.tenant?.subdomain || 'unknown'}.`
     );
-    // res.status(201).json(amc);
-    return successResponse(res, amc, 'AMC created successfully', 200);
+
+    logger.info(`AMC created: ${data.contractNumber} for tenant ${tenantId}`);
+    return successResponse(
+      res,
+      {
+        id: amc._id,
+        customerId: amc.customerId,
+        contractNumber: amc.contractNumber,
+        customername: amc.customername,
+        startDate: amc.startDate,
+        endDate: amc.endDate,
+        price: amc.price,
+        details: amc.details,
+        status: amc.status,
+        serviceFrequency: amc.serviceFrequency,
+      },
+      'AMC created successfully',
+      201
+    );
   } catch (error) {
     logger.error(`Create AMC error: ${error}`);
-    // res.status(500).json({ message: 'Error creating AMC', error });
-    return errorResponse(res, error, 'Failed to fetch AMCs');
+    return errorResponse(res, error, 'Failed to create AMC', 400);
   }
 };
 
 export const getAMCs = async (req: Request, res: Response) => {
   try {
-    const amcs = await AMC.find({ tenantId: req.tenant?._id }).populate('customerId');
-    // res.json(amcs);
-    return successResponse(res, AMC, 'AMC fetch successfully', 200);
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      return errorResponse(res, null, 'Tenant not found', 401);
+    }
+
+    const amcs = await AMC.find({ tenantId }).populate('customerId');
+    logger.info(`Fetched AMCs for tenant ${tenantId}`);
+    return successResponse(res, amcs, 'AMCs fetched successfully');
   } catch (error) {
     logger.error(`Get AMCs error: ${error}`);
-    res.status(500).json({ message: 'Error fetching AMCs', error });
+    return errorResponse(res, error, 'Failed to fetch AMCs', 500);
   }
 };
 
 export const updateAMC = async (req: Request, res: Response) => {
   try {
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      return errorResponse(res, null, 'Tenant not found', 401);
+    }
+
     const { id } = req.params;
-    const updateData = req.body;
-
-    // Validate MongoDB ObjectId
     if (!Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: 'Invalid AMC ID' });
+      return errorResponse(res, null, 'Invalid AMC ID', 400);
     }
 
-    // Optional: Prevent contractNumber update (if it's unique and shouldn't change)
+    const updateData = amcSchema.partial().parse(req.body);
     if (updateData.contractNumber) {
-      return res.status(400).json({ message: 'contractNumber cannot be updated' });
+      return errorResponse(res, null, 'Contract number cannot be updated', 400);
     }
 
-    const updatedAMC = await AMC.findByIdAndUpdate(id, updateData, {
-      new: true, // return the updated document
-      runValidators: true, // run schema validators on update
-    });
+    // Transform dates for Mongoose update
+    const updateFields: { [key: string]: any } = { ...updateData };
+    if (updateData.startDate) {
+      updateFields.startDate = new Date(updateData.startDate);
+    }
+    if (updateData.endDate) {
+      updateFields.endDate = new Date(updateData.endDate);
+    }
+
+    const updatedAMC = await AMC.findOneAndUpdate(
+      { _id: id, tenantId },
+      { $set: updateFields },
+      { new: true, runValidators: true }
+    ).populate('customerId');
 
     if (!updatedAMC) {
-      return res.status(404).json({ message: 'AMC not found' });
+      return errorResponse(res, null, 'AMC not found', 404);
     }
 
-    return res.status(200).json({
-      message: 'AMC updated successfully',
-      updatedAMC,
-    });
+    logger.info(`AMC updated: ${id} for tenant ${tenantId}`);
+    return successResponse(
+      res,
+      {
+        id: updatedAMC._id,
+        customerId: updatedAMC.customerId,
+        contractNumber: updatedAMC.contractNumber,
+        customername: updatedAMC.customername,
+        startDate: updatedAMC.startDate,
+        endDate: updatedAMC.endDate,
+        price: updatedAMC.price,
+        details: updatedAMC.details,
+        status: updatedAMC.status,
+        serviceFrequency: updatedAMC.serviceFrequency,
+      },
+      'AMC updated successfully'
+    );
   } catch (error) {
-    console.error('Update AMC error:', error);
-    return res.status(500).json({ message: 'Internal Server Error' });
+    logger.error(`Update AMC error: ${error}`);
+    return errorResponse(res, error, 'Failed to update AMC', 400);
   }
 };
 
-
 export const deleteAMC = async (req: Request, res: Response) => {
   try {
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      return errorResponse(res, null, 'Tenant not found', 401);
+    }
+
     const { id } = req.params;
-
-    // Validate MongoDB ObjectId
     if (!Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: 'Invalid AMC ID' });
+      return errorResponse(res, null, 'Invalid AMC ID', 400);
     }
 
-    const deletedAMC = await AMC.findByIdAndDelete(id);
-
+    const deletedAMC = await AMC.findOneAndDelete({ _id: id, tenantId });
     if (!deletedAMC) {
-      return res.status(404).json({ message: 'AMC not found' });
+      return errorResponse(res, null, 'AMC not found', 404);
     }
 
-    return res.status(200).json({
-      message: 'AMC deleted successfully',
-      deletedAMC,
-    });
+    logger.info(`AMC deleted: ${id} for tenant ${tenantId}`);
+    return successResponse(res, null, 'AMC deleted successfully');
   } catch (error) {
-    console.error('Delete AMC error:', error);
-    return res.status(500).json({ message: 'Internal Server Error' });
+    logger.error(`Delete AMC error: ${error}`);
+    return errorResponse(res, error, 'Failed to delete AMC', 500);
   }
 };

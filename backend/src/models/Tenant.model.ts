@@ -29,6 +29,7 @@ const TenantSchema = new Schema<Tenant>(
     billingCycle: { type: String, enum: ['monthly', 'yearly'] },
     subscriptionStart: { type: Date },
     subscriptionEnd: { type: Date },
+    modules: { type: [String], required: true },
   },
   { timestamps: true }
 );

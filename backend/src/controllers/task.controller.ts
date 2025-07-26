@@ -1,129 +1,133 @@
+// controllers/task.controller.ts
 import { Request, Response } from 'express';
 import z from 'zod';
 import Task from '../models/Task.model';
 import { logger } from '../utils/logger';
-import { errorResponse } from 'src/utils/response';
-
-
-const taskSchema = z.object({
-  assignedTo: z.string().min(1),
-  title: z.string().min(1),
-  description: z.string().optional(),
-  dueDate: z.string().optional(),
-  status: z.enum(["open", "in-progress", "completed"]).optional(),
-  priority: z.enum(["low", "medium", "high"]).optional(),
-});
+import { errorResponse, successResponse } from '../utils/response';
+import { taskSchema } from 'src/validators/schemas';
 
 const updateTaskSchema = z.object({
-  assignedTo: z.string().min(1).optional(),
-  title: z.string().min(1).optional(),
+  assignedTo: z.string().min(1, 'Assigned user ID is required').optional(),
+  title: z.string().min(1, 'Title is required').optional(),
   description: z.string().optional(),
   dueDate: z.string().optional(),
-  status: z.enum(["open", "in-progress", "completed"]).optional(),
-  priority: z.enum(["low", "medium", "high"]).optional(),
+  status: z.enum(['open', 'in-progress', 'completed']).optional(),
+  priority: z.enum(['low', 'medium', 'high']).optional(),
 });
 
 export const createTask = async (req: Request, res: Response) => {
   try {
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      return errorResponse(res, null, 'Tenant not found', 401);
+    }
+
     const data = taskSchema.parse(req.body);
     const task = new Task({
       ...data,
-      tenantId: req.tenant?._id || "66a7c0a701f1f1f1f1f1f101",
+      tenantId,
       dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
+      customer: data.customer ? data.customer : undefined,
     });
     await task.save();
-    logger.info(`Task created: ${data.title} for tenant ${req.tenant?._id}`);
-    res.status(201).json(task);
+
+    logger.info(`Task created: ${data.title} for tenant ${tenantId}`);
+    return successResponse(
+      res,
+      {
+        id: task._id,
+        assignedTo: task.assignedTo,
+        title: task.title,
+        description: task.description,
+        dueDate: task.dueDate,
+        status: task.status,
+        priority: task.priority,
+        customer: task.customer,
+      },
+      'Task created successfully',
+      201
+    );
   } catch (error) {
     logger.error(`Create task error: ${error}`);
-    res.status(500).json({ message: 'Error creating task', error });
-    return errorResponse(res, "", ' create task error  ', 500);
-
+    return errorResponse(res, error, 'Failed to create task', 400);
   }
 };
 
 export const getTasks = async (req: Request, res: Response) => {
   try {
-    const tasks = await Task.find({
-      tenantId: req.tenant?._id || "66a7c0a701f1f1f1f1f1f101",
-    }).populate("assignedTo");
-    res.json({
-      success: true,
-      message: "Fetch all task successfull",
-      tasks,
-    });
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      return errorResponse(res, null, 'Tenant not found', 401);
+    }
+
+    const tasks = await Task.find({ tenantId }).populate('assignedTo customer');
+    logger.info(`Fetched tasks for tenant ${tenantId}`);
+    return successResponse(res, tasks, 'Tasks fetched successfully');
   } catch (error) {
     logger.error(`Get tasks error: ${error}`);
-    res.status(500).json({ message: 'Error fetching tasks', error });
-    return errorResponse(res, "", 'error fetching tasks', 500);
-
+    return errorResponse(res, error, 'Failed to fetch tasks', 500);
   }
 };
 
 export const updateTask = async (req: Request, res: Response) => {
   try {
-    const taskId = req.params.taskId;
-
-    // Validate input
-    const data = updateTaskSchema.parse(req.body);
-
-    // Convert dueDate to Date if present
-    if (data.dueDate) {
-      data.dueDate = new Date(data.dueDate).toISOString();
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      return errorResponse(res, null, 'Tenant not found', 401);
     }
+
+    const taskId = req.params.taskId;
+    const data = updateTaskSchema.parse(req.body);
+    if (data.dueDate) data.dueDate = new Date(data.dueDate).toISOString();
 
     const updatedTask = await Task.findOneAndUpdate(
-      {_id: taskId, tenantId: req.tenant?._id || "66a7c0a701f1f1f1f1f1f101"},
-      {$set: data},
-      {new: true, runValidators: true}
-    ).populate("assignedTo");
+      { _id: taskId, tenantId },
+      { $set: data },
+      { new: true, runValidators: true }
+    ).populate('assignedTo');
 
     if (!updatedTask) {
-      return res.status(404).json({message: "Task not found"});
+      return errorResponse(res, null, 'Task not found', 404);
     }
 
-    logger.info(
-      `Task updated: ${updatedTask.title} by tenant ${req.tenant?._id}`
+    logger.info(`Task updated: ${updatedTask.title} for tenant ${tenantId}`);
+    return successResponse(
+      res,
+      {
+        id: updatedTask._id,
+        assignedTo: updatedTask.assignedTo,
+        title: updatedTask.title,
+        description: updatedTask.description,
+        dueDate: updatedTask.dueDate,
+        status: updatedTask.status,
+        priority: updatedTask.priority,
+      },
+      'Task updated successfully'
     );
-    res.json({
-      success: true,
-      message: "Task updated successfully",
-      task: updatedTask,
-    });
-  } catch (error: any) {
-    logger.error(`Update task error: ${error.message || error}`);
-    res.status(500).json({
-      message: "Error updating task",
-      error: error.message || error,
-    });
+  } catch (error) {
+    logger.error(`Update task error: ${error}`);
+    return errorResponse(res, error, 'Failed to update task', 400);
   }
 };
 
 export const deleteTask = async (req: Request, res: Response) => {
   try {
-    const taskId = req.params.taskId;
-
-    const task = await Task.findOneAndDelete({
-      _id: taskId,
-      tenantId: req.tenant?._id || "66a7c0a701f1f1f1f1f1f101",
-    });
-
-    if (!task) {
-      return res.status(404).json({
-        success: false,
-        message: "Task not found or does not belong to this tenant",
-      });
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      return errorResponse(res, null, 'Tenant not found', 401);
     }
 
-    logger.info(`Task deleted: ${taskId} for tenant ${req.tenant?._id}`);
-    res.json({
-      success: true,
-      message: "Task deleted successfully",
-    });
+    const taskId = req.params.taskId;
+    const task = await Task.findOneAndDelete({ _id: taskId, tenantId });
+
+    if (!task) {
+      return errorResponse(res, null, 'Task not found', 404);
+    }
+
+    logger.info(`Task deleted: ${taskId} for tenant ${tenantId}`);
+    return successResponse(res, null, 'Task deleted successfully');
   } catch (error) {
     logger.error(`Delete task error: ${error}`);
-    res.status(500).json({message: "Error deleting task", error});
+    return errorResponse(res, error, 'Failed to delete task', 500);
   }
 };
-
-//  this manual tenant id data to do in dynamice

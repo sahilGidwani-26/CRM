@@ -1,69 +1,157 @@
-// src/pages/CustomersPage.tsx
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo, useEffect, useContext } from "react";
+import { AuthContext } from "../contexts/AuthContext";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Trash2, UserRoundPen } from "lucide-react";
 
 // Define the Customer interface
 interface Customer {
   id: string;
-  name: string;
+  customerName: string;
   email: string;
   phone: string;
-  company: string;
-  status: "Active" | "Inactive" | "Lead";
-  createdAt: string;
+  address?: string;
+  gstNumber?: string;
+  createdAt?: string;
+  status?: "Active" | "Inactive" | "Lead";
+  company?: string;
+}
+
+// Define the API response data structure
+interface ApiCustomer {
+  _id: string;
+  id: string;
+  tenantId: {
+    _id: string;
+    companyName: string;
+    subdomain: string;
+  };
+  customerName: string;
+  email: string;
+  phone: string;
+  address?: string;
+  gstNumber?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  __v?: number;
+  status?: "Active" | "Inactive" | "Lead";
+  companyName?: string;
+}
+
+interface ApiResponse {
+  success: boolean;
+  message?: string;
+  data: ApiCustomer | ApiCustomer[] | null;
+  error?: string;
 }
 
 const API_BASE_URL = "http://localhost:5000/api/customers";
 
 export default function CustomersPage() {
+  const { token, subdomain } = useContext(AuthContext);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [showForm, setShowForm] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Filter and Search States
-  const [filterStatus, setFilterStatus] = useState<Customer["status"] | "All">(
-    "All"
-  );
-  const [searchTerm, setSearchTerm] = useState<string>("");
-
-  // Form States
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerCompany, setCustomerCompany] = useState("");
-  const [customerStatus, setCustomerStatus] =
-    useState<Customer["status"]>("Active");
+  const [customerStatus, setCustomerStatus] = useState<Customer["status"]>("Active");
+  const [customerAddress, setCustomerAddress] = useState("");
+  const [customerGstNumber, setCustomerGstNumber] = useState("");
 
-  // Fetch customers on mount
   useEffect(() => {
     const fetchCustomers = async () => {
+      if (!token) {
+        setError("No authentication token available");
+        setCustomers([]);
+        return;
+      }
       try {
-        const response = await fetch(API_BASE_URL);
-        if (!response.ok) throw new Error("Failed to fetch");
-        const data: Customer[] = await response.json();
-        setCustomers(data);
-      } catch (error) {
-        console.error("Error fetching customers:", error);
+        const response = await fetch(API_BASE_URL, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "x-tenant-subdomain": subdomain,
+            "Content-Type": "application/json",
+          },
+        });
+        if (!response.ok) throw new Error("Failed to fetch customers");
+        const data: ApiResponse = await response.json();
+        if (data.success && Array.isArray(data.data)) {
+          const transformedCustomers = data.data.map((item: ApiCustomer) => ({
+            id: item.id, // Use _id from individual response since getCustomers transforms to id
+            customerName: item.customerName,
+            email: item.email,
+            phone: item.phone,
+            address: item.address,
+            gstNumber: item.gstNumber,
+            createdAt: item.createdAt,
+            status: item.status,
+            company: item.companyName, // Map companyName to company
+          })) as unknown as Customer[];
+          setCustomers(transformedCustomers);
+        } else {
+          throw new Error(data.message || "No customer data returned");
+        }
+        setError(null);
+      } catch (error: any) {
+        console.error("Error fetching customers:", error.message);
+        setError(error.message || "Failed to load customers");
+        setCustomers([]);
       }
     };
     fetchCustomers();
-  }, []);
+  }, [token, subdomain]);
 
-  // Populate form when editing
   useEffect(() => {
     if (editingCustomer) {
-      setCustomerName(editingCustomer.name);
-      setCustomerEmail(editingCustomer.email);
-      setCustomerPhone(editingCustomer.phone);
-      setCustomerCompany(editingCustomer.company);
-      setCustomerStatus(editingCustomer.status);
+      setCustomerName(editingCustomer.customerName || "");
+      setCustomerEmail(editingCustomer.email || "");
+      setCustomerPhone(editingCustomer.phone || "");
+      setCustomerCompany(editingCustomer.company || "");
+      setCustomerStatus(editingCustomer.status || "Active");
+      setCustomerAddress(editingCustomer.address || "");
+      setCustomerGstNumber(editingCustomer.gstNumber || "");
       setShowForm(true);
     } else {
-      // Reset form
       setCustomerName("");
       setCustomerEmail("");
       setCustomerPhone("");
       setCustomerCompany("");
       setCustomerStatus("Active");
+      setCustomerAddress("");
+      setCustomerGstNumber("");
     }
   }, [editingCustomer]);
 
@@ -81,39 +169,78 @@ export default function CustomersPage() {
       }
 
       const customerData = {
-        name: customerName,
+        customerName,
         email: customerEmail,
         phone: customerPhone,
-        company: customerCompany,
+        companyName: customerCompany, // Use companyName to match backend schema
         status: customerStatus,
+        address: customerAddress,
+        gstNumber: customerGstNumber,
       };
 
       try {
+        console.log("Editing customer:", editingCustomer); // Debug log
         const url = editingCustomer
-          ? `${API_BASE_URL}/${editingCustomer.id}`
-          : API_BASE_URL;
+          ? `${API_BASE_URL}/update/${editingCustomer.id}`
+          : `${API_BASE_URL}/create/customer`;
         const method = editingCustomer ? "PUT" : "POST";
 
         const response = await fetch(url, {
           method,
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            "x-tenant-subdomain": subdomain,
+          },
           body: JSON.stringify(customerData),
         });
 
-        if (!response.ok) throw new Error("Failed to save customer");
-        const savedCustomer: Customer = await response.json();
-
-        if (editingCustomer) {
-          setCustomers((prev) =>
-            prev.map((c) => (c.id === savedCustomer.id ? savedCustomer : c))
-          );
-        } else {
-          setCustomers((prev) => [savedCustomer, ...prev]);
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || "Failed to save customer");
         }
+        const data: ApiResponse = await response.json();
+        if (data.success && data.data) {
+          let savedCustomer: Customer;
+          if (Array.isArray(data.data)) {
+            savedCustomer = data.data.map((item: ApiCustomer) => ({
+              id: item.id,
+              customerName: item.customerName,
+              email: item.email,
+              phone: item.phone,
+              address: item.address,
+              gstNumber: item.gstNumber,
+              createdAt: item.createdAt,
+              status: item.status,
+              company: item.companyName,
+            }))[0] as unknown as Customer;
+          } else {
+            savedCustomer = {
+              id: (data.data as ApiCustomer).id,
+              customerName: (data.data as ApiCustomer).customerName,
+              email: (data.data as ApiCustomer).email,
+              phone: (data.data as ApiCustomer).phone,
+              address: (data.data as ApiCustomer).address,
+              gstNumber: (data.data as ApiCustomer).gstNumber,
+              createdAt: (data.data as ApiCustomer).createdAt,
+              status: (data.data as ApiCustomer).status,
+              company: (data.data as ApiCustomer).companyName,
+            } as unknown as Customer;
+          }
 
-        handleCloseForm();
-      } catch (error) {
-        console.error("Error saving customer:", error);
+          if (editingCustomer) {
+            setCustomers((prev) =>
+              prev.map((c) => (c.id === savedCustomer.id ? savedCustomer : c))
+            );
+          } else {
+            setCustomers((prev) => [savedCustomer, ...prev]);
+          }
+          handleCloseForm();
+        } else {
+          throw new Error(data.message || "No customer data returned");
+        }
+      } catch (error: any) {
+        console.error("Error saving customer:", error.message);
         alert("Failed to save customer.");
       }
     },
@@ -124,6 +251,10 @@ export default function CustomersPage() {
       customerPhone,
       customerCompany,
       customerStatus,
+      customerAddress,
+      customerGstNumber,
+      token,
+      subdomain,
     ]
   );
 
@@ -133,6 +264,10 @@ export default function CustomersPage() {
         try {
           const response = await fetch(`${API_BASE_URL}/${id}`, {
             method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "x-tenant-subdomain": subdomain,
+            },
           });
           if (!response.ok) throw new Error("Failed to delete");
           setCustomers((prev) => prev.filter((c) => c.id !== id));
@@ -145,10 +280,19 @@ export default function CustomersPage() {
         }
       }
     },
-    [editingCustomer]
+    [editingCustomer, token, subdomain]
   );
 
+  const [filterStatus, setFilterStatus] = useState<Customer["status"] | "All">(
+    "All"
+  );
+  const [searchTerm, setSearchTerm] = useState<string>("");
+
   const filteredAndSearchedCustomers = useMemo(() => {
+    if (!Array.isArray(customers)) {
+      console.warn("customers is not an array:", customers);
+      return [];
+    }
     return customers
       .filter((customer) => {
         if (filterStatus === "All") return true;
@@ -157,25 +301,55 @@ export default function CustomersPage() {
       .filter((customer) => {
         const term = searchTerm.toLowerCase();
         return (
-          customer.name.toLowerCase().includes(term) ||
-          customer.email.toLowerCase().includes(term) ||
-          customer.company.toLowerCase().includes(term)
+          (customer.customerName?.toLowerCase() || "").includes(term) ||
+          (customer.email?.toLowerCase() || "").includes(term) ||
+          (customer.company?.toLowerCase() || "").includes(term)
         );
       })
       .sort(
         (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          new Date(b.createdAt || "").getTime() -
+          new Date(a.createdAt || "").getTime()
       );
   }, [customers, filterStatus, searchTerm]);
 
-  // Reusable styles
-  const inputStyle =
-    "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-gray-900";
-  const labelStyle = "block text-sm font-medium text-gray-700 mb-1";
-  const primaryButton =
-    "inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-6 bg-gray-900 text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2";
-  const secondaryButton =
-    "inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-4 bg-gray-200 text-gray-800 hover:bg-gray-300";
+  const columns: ColumnDef<Customer>[] = [
+    { accessorKey: "customerName", header: "Name" },
+    { accessorKey: "email", header: "Email" },
+    { accessorKey: "phone", header: "Phone" },
+    { accessorKey: "address", header: "Address" },
+    { accessorKey: "company", header: "Company" },
+    { accessorKey: "status", header: "Status" },
+    { accessorKey: "createdAt", header: "Created At" },
+    {
+      id: "actions",
+      header: "Actions",
+      cell: ({ row }) => (
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setEditingCustomer(row.original)}
+          >
+            <UserRoundPen className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => handleDeleteCustomer(row.original.id)}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const table = useReactTable({
+    data: filteredAndSearchedCustomers,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+  });
 
   return (
     <div className="min-h-screen bg-white p-4 sm:p-6 lg:p-8 font-sans text-gray-900">
@@ -183,245 +357,202 @@ export default function CustomersPage() {
         <h1 className="text-2xl font-bold text-gray-800">Customers</h1>
       </header>
       <div className="max-w-full mx-auto">
-        {/* Filters and Actions */}
+        {error && <div className="text-red-500 mb-4">{error}</div>}
         <div className="mb-8 flex flex-wrap gap-4 items-end">
           <div className="flex-1 min-w-[200px]">
-            <label htmlFor="search" className={labelStyle}>
+            <label htmlFor="search" className="block text-sm font-medium text-gray-700 mb-1">
               Search Customers
             </label>
-            <input
-              type="text"
+            <Input
               id="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by name, email, company..."
-              className={inputStyle}
             />
           </div>
           <div className="min-w-[160px]">
-            <label htmlFor="filterStatus" className={labelStyle}>
+            <label htmlFor="filterStatus" className="block text-sm font-medium text-gray-700 mb-1">
               Status
             </label>
-            <select
-              id="filterStatus"
+            <Select
               value={filterStatus}
-              onChange={(e) =>
-                setFilterStatus(e.target.value as Customer["status"] | "All")
-              }
-              className={inputStyle}
+              onValueChange={(value) => setFilterStatus(value as Customer["status"] | "All")}
             >
-              <option value="All">All Statuses</option>
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
-              <option value="Lead">Lead</option>
-            </select>
+              <SelectTrigger>
+                <SelectValue placeholder="All Statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Statuses</SelectItem>
+                <SelectItem value="Active">Active</SelectItem>
+                <SelectItem value="Inactive">Inactive</SelectItem>
+                <SelectItem value="Lead">Lead</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex gap-2">
-            <button
+            <Button
+              variant="outline"
               onClick={() => {
                 setFilterStatus("All");
                 setSearchTerm("");
               }}
-              className={secondaryButton}
             >
               Clear Filters
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={() => {
                 setEditingCustomer(null);
                 setShowForm(true);
               }}
-              className={primaryButton}
             >
               Add New Customer
-            </button>
+            </Button>
           </div>
         </div>
 
-        {/* Form Modal */}
-        {showForm && (
-          <div className="overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 flex justify-center items-center w-full md:inset-0 h-full max-h-full bg-gray-900/10">
-            <div className="relative p-4 w-full max-w-2xl max-h-full">
-              {/* Modal content */}
-              <div className="relative bg-white rounded-lg shadow-sm">
-                {/* Modal header */}
-                <div className="flex items-center justify-between p-4 md:p-5 border-b rounded-t">
-                  <h3 className="text-xl font-semibold text-gray-900">
-                    {editingCustomer ? "Edit Customer" : "Add Customer"}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={handleCloseForm}
-                    className="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 ms-auto inline-flex justify-center items-center"
-                  >
-                    <svg
-                      className="w-3 h-3"
-                      aria-hidden="true"
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 14 14"
-                    >
-                      <path
-                        stroke="currentColor"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"
-                      />
-                    </svg>
-                    <span className="sr-only">Close modal</span>
-                  </button>
-                </div>
-                {/* Modal body */}
-                <form onSubmit={handleSubmitCustomer} className="p-4 md:p-5">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label htmlFor="customerName" className={labelStyle}>
-                        Full Name <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        id="customerName"
-                        value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        className={inputStyle}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="customerEmail" className={labelStyle}>
-                        Email <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="email"
-                        id="customerEmail"
-                        value={customerEmail}
-                        onChange={(e) => setCustomerEmail(e.target.value)}
-                        className={inputStyle}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="customerPhone" className={labelStyle}>
-                        Phone
-                      </label>
-                      <input
-                        type="tel"
-                        id="customerPhone"
-                        value={customerPhone}
-                        onChange={(e) => setCustomerPhone(e.target.value)}
-                        className={inputStyle}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="customerCompany" className={labelStyle}>
-                        Company
-                      </label>
-                      <input
-                        type="text"
-                        id="customerCompany"
-                        value={customerCompany}
-                        onChange={(e) => setCustomerCompany(e.target.value)}
-                        className={inputStyle}
-                      />
-                    </div>
-                    <div className="md:col-span-2">
-                      <label htmlFor="customerStatus" className={labelStyle}>
-                        Status
-                      </label>
-                      <select
-                        id="customerStatus"
-                        value={customerStatus}
-                        onChange={(e) =>
-                          setCustomerStatus(
-                            e.target.value as Customer["status"]
-                          )
-                        }
-                        className={inputStyle}
-                      >
-                        <option value="Active">Active</option>
-                        <option value="Inactive">Inactive</option>
-                        <option value="Lead">Lead</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
-                    <button
-                      type="button"
-                      onClick={handleCloseForm}
-                      className={secondaryButton}
-                    >
-                      Cancel
-                    </button>
-                    <button type="submit" className={primaryButton}>
-                      {editingCustomer ? "Update Customer" : "Add Customer"}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* List */}
-        <h2 className="text-xl font-bold text-gray-800 mb-4">Customer List</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {filteredAndSearchedCustomers.length === 0 ? (
-            <div className="col-span-full text-center text-gray-500 py-16 border-2 border-dashed border-gray-200 rounded-lg">
-              <p className="text-xl font-semibold mb-2">No customers found!</p>
-              <p>Adjust your filters or add a new customer.</p>
-            </div>
-          ) : (
-            filteredAndSearchedCustomers.map((customer) => (
-              <div
-                key={customer.id}
-                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${
-                  editingCustomer?.id === customer.id
-                    ? "ring-2 ring-gray-900"
-                    : ""
-                }`}
-              >
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="text-md font-bold text-gray-900 pr-2">
-                    {customer.name}
-                  </h3>
-                  <span
-                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-                      customer.status === "Active"
-                        ? "bg-green-100 text-green-800"
-                        : customer.status === "Lead"
-                        ? "bg-blue-100 text-blue-800"
-                        : "bg-gray-100 text-gray-800"
-                    }`}
-                  >
-                    {customer.status}
-                  </span>
-                </div>
-                <div className="text-sm text-gray-600 mb-4 flex-grow">
-                  <p>{customer.company}</p>
-                  <p className="text-gray-500">{customer.email}</p>
-                  <p className="text-gray-500">{customer.phone}</p>
-                </div>
-                <div className="flex justify-end items-center mt-auto pt-3 border-t">
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setEditingCustomer(customer)}
-                      className="h-8 px-3 text-xs bg-gray-100 hover:bg-gray-200 rounded-md"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => handleDeleteCustomer(customer.id)}
-                      className="h-8 px-3 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => (
+                    <TableHead key={header.id}>
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(header.column.columnDef.header, header.getContext())}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {table.getRowModel().rows.length ? (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow key={row.id}>
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={columns.length} className="h-24 text-center">
+                    {error || "No customers found!"}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
         </div>
+
+        <Dialog open={showForm} onOpenChange={setShowForm}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {editingCustomer ? "Edit Customer" : "Add Customer"}
+              </DialogTitle>
+            </DialogHeader>
+            <DialogDescription>
+              Please fill in the customer details below.
+            </DialogDescription>
+            <form onSubmit={handleSubmitCustomer} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="customerName" className="block text-sm font-medium text-gray-700">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    id="customerName"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="customerEmail" className="block text-sm font-medium text-gray-700">
+                    Email <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    id="customerEmail"
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="customerPhone" className="block text-sm font-medium text-gray-700">
+                    Phone
+                  </label>
+                  <Input
+                    id="customerPhone"
+                    type="tel"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="customerCompany" className="block text-sm font-medium text-gray-700">
+                    Company
+                  </label>
+                  <Input
+                    id="customerCompany"
+                    value={customerCompany}
+                    onChange={(e) => setCustomerCompany(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="customerAddress" className="block text-sm font-medium text-gray-700">
+                    Address
+                  </label>
+                  <Input
+                    id="customerAddress"
+                    value={customerAddress}
+                    onChange={(e) => setCustomerAddress(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="customerGstNumber" className="block text-sm font-medium text-gray-700">
+                    GST Number
+                  </label>
+                  <Input
+                    id="customerGstNumber"
+                    value={customerGstNumber}
+                    onChange={(e) => setCustomerGstNumber(e.target.value)}
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label htmlFor="customerStatus" className="block text-sm font-medium text-gray-700">
+                    Status
+                  </label>
+                  <Select
+                    value={customerStatus}
+                    onValueChange={(value) => setCustomerStatus(value as Customer["status"])}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Active">Active</SelectItem>
+                      <SelectItem value="Inactive">Inactive</SelectItem>
+                      <SelectItem value="Lead">Lead</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={handleCloseForm}>
+                  Cancel
+                </Button>
+                <Button type="submit">
+                  {editingCustomer ? "Update Customer" : "Add Customer"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
