@@ -19,6 +19,7 @@ import ExpensesPage from './pages/ExpensesPage';
 import InventoryPage from './pages/InventoryPage';
 import AmcPage from './pages/AMCPage';
 import LeadsPage from './pages/LeadsPage';
+import QuotationPrint from './pages/QuotationPrint';
 export default function App() {
   const defaultOpen = Cookies.get('sidebar_state') === 'true';
   const [subdomain, setSubdomain] = useState<string>('');
@@ -93,6 +94,7 @@ function AppRoutes() {
       <Route path="/sales" element={token ? <SalesPage /> : <Navigate to="/" />} />
       <Route path="/quotations" element={token ? <QuotationsPage /> : <Navigate to="/" />} />
       <Route path="/inventory" element={token ? <InventoryPage /> : <Navigate to="/" />} />
+      <Route path="/quotationsPrint" element={<QuotationPrint />} />
       <Route path="/employees" element={token ? <EmployeesPage /> : <Navigate to="/" />} />
       <Route path="/tasks" element={token ? <TasksPage /> : <Navigate to="/" />} />
       <Route path="/leads" element={token ? <LeadsPage /> : <Navigate to="/" />} />
