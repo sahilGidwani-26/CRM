@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "nodemon --exec ts-node --require tsconfig-paths/register src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "fix-inventory-index": "ts-node scripts/fixInventoryIndex.ts"
   },
   "dependencies": {
     "axios": "^1.6.0",

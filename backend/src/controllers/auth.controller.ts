@@ -1,4 +1,3 @@
-// controllers/user.controller.ts
 import { Request, Response } from 'express';
 import z from 'zod';
 import bcrypt from 'bcryptjs';
@@ -12,7 +11,6 @@ import { successResponse, errorResponse } from '../utils/response';
 const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
-  subdomain: z.string().min(1, 'Subdomain is required'),
 });
 
 const registerSchema = z.object({
@@ -20,25 +18,25 @@ const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   role: z.enum(['admin', 'sales', 'technician'], { message: 'Invalid role' }),
-  subdomain: z.string().min(1, 'Subdomain is required'),
+  tenantId: z.string().min(1, 'Tenant ID is required'),
 });
 
 export const login = async (req: Request, res: Response) => {
   try {
-    const { email, password, subdomain } = loginSchema.parse(req.body);
+    const { email, password } = loginSchema.parse(req.body);
 
-    // Find tenant by subdomain
-    const tenant = await Tenant.findOne({ subdomain });
-    if (!tenant || tenant.status !== 'active') {
-      logger.error(`Login failed: Tenant not found or inactive for subdomain ${subdomain}`);
-      return errorResponse(res, null, 'Tenant not found or inactive', 404);
-    }
-
-    // Find user under the tenant
-    const user = await User.findOne({ email, tenantId: tenant._id }).populate('tenantId');
+    // Find user by email
+    const user = await User.findOne({ email }).populate('tenantId');
     if (!user) {
       logger.error(`Login failed: User not found for email ${email}`);
       return errorResponse(res, null, 'Invalid email or password', 401);
+    }
+
+    // Verify tenant
+    const tenant = await Tenant.findById(user.tenantId);
+    if (!tenant || tenant.status !== 'active') {
+      logger.error(`Login failed: Tenant not found or inactive for user ${email}`);
+      return errorResponse(res, null, 'Tenant not found or inactive', 404);
     }
 
     // Verify password
@@ -48,78 +46,44 @@ export const login = async (req: Request, res: Response) => {
       return errorResponse(res, null, 'Invalid email or password', 401);
     }
 
-    // Generate JWT with user field
-    const jwtSecret = process.env.JWT_SECRET || 'defaultSecret'; // Ensure secret is defined
-    if (!jwtSecret) {
-      logger.error('JWT_SECRET is not defined in environment variables');
-      return errorResponse(res, null, 'Internal server error', 500);
-    }
-
+    // Generate JWT
     const token = jwt.sign(
-      {
-        id: user._id.toString(),
-        tenantId: tenant._id.toString(),
-        role: user.role,
-        email: user.email,
-        user: user.name || user.email, // Use name as user, fallback to email if name is missing
-      },
-      jwtSecret,
+      { id: user._id, email: user.email, role: user.role, tenantId: user.tenantId },
+      process.env.JWT_SECRET || 'defaultSecret',
       { expiresIn: '24h' }
     );
 
-    logger.info(`User logged in: ${email} (${subdomain})`);
+    logger.info(`User logged in: ${email}`);
     return successResponse(
       res,
       {
-        success: true,
-        message: 'User logged in successfully',
-        data: {
-          token,
-          user: {
-            id: user._id.toString(),
-            name: user.name,
-            email: user.email,
-            role: user.role,
-          },
-          tenant: {
-            id: tenant._id.toString(),
-            companyName: tenant.companyName,
-            subdomain: tenant.subdomain,
-            logoUrl: tenant.logoUrl,
-            status: tenant.status,
-            modules: tenant.modules,
-          },
-        },
-        error: null,
+        token,
+        user: { id: user._id, name: user.name, email: user.email, role: user.role },
+        tenant: { id: tenant._id, companyName: tenant.companyName },
       },
-      "200"
+      'User logged in successfully'
     );
   } catch (error) {
-    logger.error(`Login error: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    return errorResponse(res, error, 'Failed to log in user', 400);
+    logger.error(`Login error: ${error}`);
+    return errorResponse(res, error, 'Failed to log in', 500);
   }
 };
 
 export const register = async (req: Request, res: Response) => {
   try {
-    const requesterRole = req.user?.role || '';
-    if (!['superadmin', 'admin'].includes(requesterRole)) {
-      logger.error(`Unauthorized registration attempt by: ${req.user?.email}`);
-      return errorResponse(res, null, 'Only SuperAdmin or Admin can register users', 403);
-    }
+    const { name, email, password, role, tenantId } = registerSchema.parse(req.body);
+    const requesterRole = req.user?.role;
 
-    const { name, email, password, role, subdomain } = registerSchema.parse(req.body);
-
-    // Find tenant by subdomain
-    const tenant = await Tenant.findOne({ subdomain });
+    // Find tenant by tenantId
+    const tenant = await Tenant.findById(tenantId);
     if (!tenant || tenant.status !== 'active') {
-      logger.error(`Registration failed: Tenant not found or inactive for subdomain ${subdomain}`);
+      logger.error(`Registration failed: Tenant not found or inactive for tenantId ${tenantId}`);
       return errorResponse(res, null, 'Tenant not found or inactive', 404);
     }
 
     // Ensure tenant admin can only register users for their own tenant
     if (requesterRole === 'admin' && req.user?.tenantId?.toString() !== tenant._id.toString()) {
-      logger.error(`Unauthorized: Admin ${req.user?.email} cannot register users for tenant ${subdomain}`);
+      logger.error(`Unauthorized: Admin ${req.user?.email} cannot register users for tenant ${tenantId}`);
       return errorResponse(res, null, 'Unauthorized to register users for this tenant', 403);
     }
 
@@ -153,15 +117,10 @@ export const register = async (req: Request, res: Response) => {
 
     await user.save();
 
-    logger.info(`User registered: ${email} for tenant ${subdomain}`);
+    logger.info(`User registered: ${email} for tenant ${tenantId}`);
     return successResponse(
       res,
-      {
-        id: user._id,
-        name,
-        email,
-        role,
-      },
+      { id: user._id, name, email, role },
       'User registered successfully',
       201
     );

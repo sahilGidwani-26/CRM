@@ -1,5 +1,6 @@
 import z from 'zod';
 
+
 export const subscriptionPlanSchema = z.object({
   name: z.string().min(1, 'Plan name is required'),
   description: z.string().min(1, 'Description is required'),
@@ -9,7 +10,7 @@ export const subscriptionPlanSchema = z.object({
       price: z.number().min(0, 'Price must be non-negative'),
     })
   ).min(1, 'At least one billing cycle is required'),
-  modules: z.array(z.string()).min(1, 'At least one module is required'), // Changed from features
+  modules: z.array(z.string()).min(1, 'At least one module is required'),
   maxUsers: z.number().min(1, 'Max users must be at least 1'),
   maxTenants: z.number().min(1, 'Max tenants must be at least 1').optional(),
   status: z.enum(['active', 'inactive']).optional(),
@@ -17,7 +18,6 @@ export const subscriptionPlanSchema = z.object({
 
 export const createTenantSchema = z.object({
   companyName: z.string().min(1, 'Company name is required'),
-  subdomain: z.string().min(1, 'Subdomain is required').regex(/^[a-z0-9-]+$/, 'Subdomain must be alphanumeric with hyphens'),
   subscriptionPlanId: z.string().min(1, 'Subscription plan ID is required'),
   adminName: z.string().min(1, 'Admin name is required'),
   adminEmail: z.string().email('Invalid email address'),
@@ -33,21 +33,6 @@ export const createUserSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   role: z.enum(['admin', 'sales', 'technician'], { message: 'Invalid role' }),
-});
-
-
-export const tenantRegistrationSchema = z.object({
-  companyName: z.string().min(2, 'Company name must be at least 2 characters'),
-  subdomain: z.string().min(3, 'Subdomain must be at least 3 characters').regex(/^[a-z0-9]+$/, 'Subdomain must be alphanumeric'),
-  subscriptionPlanId: z.string().min(1, 'Subscription plan ID is required'),
-  adminName: z.string().min(2, 'Admin name must be at least 2 characters'),
-  adminEmail: z.string().email('Invalid email address'),
-  adminPassword: z.string().min(6, 'Password must be at least 6 characters'),
-  logoUrl: z.string().url('Invalid URL').optional().or(z.literal('')),
-  billingCycle: z.enum(['monthly', 'yearly', 'quarterly', 'half-yearly']).optional(),
-  modules: z
-    .array(z.enum(['inventory', 'sales', 'leads', 'customers', 'quotations', 'sales-orders', 'amcs', 'tasks', 'expenses', 'employee']))
-    .optional(),
 });
 
 export const createEmployeeSchema = z.object({
@@ -133,7 +118,6 @@ const jobSchema = z.object({
   serviceInfo: z.object({
     service: z.string().optional(),
     tags: z.array(z.string()).optional(),
-    hardwareConfigurations: z.string().optional(),
     remarks: z.string().optional(),
   }),
   title: z.string().min(1, "Title is required"),
@@ -141,4 +125,17 @@ const jobSchema = z.object({
   priority: z.enum(["low", "medium", "high"]).optional(),
   dueDate: z.string().optional(),
   comments: z.array(z.string()).optional(),
+});
+
+
+export const customFieldSchema = z.object({
+  module: z.enum(['leads', 'inventory', 'jobs', 'customers', 'tasks', 'sales_orders']),
+  name: z.string().min(1),
+  label: z.string().min(1),
+  type: z.enum(['string', 'number', 'date', 'dropdown', 'boolean', 'file']),
+  required: z.boolean().optional(),
+  options: z.array(z.string()).optional().refine(
+    (val) => val !== undefined && val.length > 0 || val === undefined,
+    { message: 'Options are required for dropdown fields' }
+  ),
 });

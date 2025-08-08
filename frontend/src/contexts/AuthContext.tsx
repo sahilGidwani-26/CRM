@@ -1,11 +1,9 @@
-// AuthContext.tsx
 import { createContext, useState, useEffect, type ReactNode } from 'react';
 import axios from 'axios';
 
 interface Tenant {
   id: string;
   companyName: string;
-  subdomain: string;
   logoUrl?: string;
   status?: string;
   modules?: string[];
@@ -16,7 +14,6 @@ interface Tenant {
 interface AuthContextType {
   token: string | null;
   setToken: (token: string | null) => void;
-  subdomain: string;
   tenant: Tenant | null;
   setTenant: (tenant: Tenant | null) => void;
 }
@@ -24,55 +21,77 @@ interface AuthContextType {
 export const AuthContext = createContext<AuthContextType>({
   token: null,
   setToken: () => {},
-  subdomain: '',
   tenant: null,
   setTenant: () => {},
 });
 
 interface AuthProviderProps {
   children: ReactNode;
-  subdomain: string;
 }
 
-export const AuthProvider = ({ children, subdomain }: AuthProviderProps) => {
+export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
-  const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [tenant, setTenant] = useState<Tenant | null>(() => {
+    const tenantData = localStorage.getItem('tenant');
+    return tenantData ? JSON.parse(tenantData) : null;
+  });
 
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
   useEffect(() => {
     if (token) {
       localStorage.setItem('token', token);
-      const fetchTenant = async () => {
-        try {
-          const response = await axios.get<{ tenant: Tenant }>(`${apiUrl}/api/tenants/me`, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'x-tenant-subdomain': subdomain,
-            },
-          });
-          // Handle the response structure { tenant }
-          if (response.data.tenant) {
-            setTenant(response.data.tenant);
-          } else {
-            throw new Error('No tenant data returned');
+      // If tenant is already set from login, no need to fetch
+      if (!tenant) {
+        const fetchTenant = async () => {
+          try {
+            const tenantId = localStorage.getItem('tenantId');
+            if (!tenantId) {
+              throw new Error('No tenantId found in localStorage');
+            }
+            const response = await axios.get<{ success: boolean; data: Tenant } | { tenant: Tenant }>(
+              `${apiUrl}/api/tenants/me`,
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  'x-tenant-id': tenantId,
+                },
+              }
+            );
+            let tenantData: Tenant;
+            if ('success' in response.data && response.data.success && response.data.data) {
+              tenantData = response.data.data;
+            } else if ('tenant' in response.data) {
+              tenantData = response.data.tenant;
+            } else {
+              throw new Error('No tenant data returned');
+            }
+            setTenant(tenantData);
+            localStorage.setItem('tenant', JSON.stringify(tenantData));
+          } catch (error: any) {
+            console.error('Failed to fetch tenant:', error.response?.data || error.message);
+            // Don't clear token unless critical (e.g., unauthorized)
+            if (error.response?.status === 401 || error.response?.status === 403) {
+              setToken(null);
+              setTenant(null);
+              localStorage.removeItem('token');
+              localStorage.removeItem('tenantId');
+              localStorage.removeItem('tenant');
+            }
           }
-        } catch (error: any) {
-          console.error('Failed to fetch tenant:', error.response?.data || error.message);
-          setToken(null);
-          setTenant(null);
-          localStorage.removeItem('token');
-        }
-      };
-      fetchTenant();
+        };
+        fetchTenant();
+      }
     } else {
-      localStorage.removeItem('token');
       setTenant(null);
+      localStorage.removeItem('token');
+      localStorage.removeItem('tenantId');
+      localStorage.removeItem('tenant');
     }
-  }, [token, subdomain, apiUrl]);
+  }, [token, apiUrl]);
 
   return (
-    <AuthContext.Provider value={{ token, setToken, subdomain, tenant, setTenant }}>
+    <AuthContext.Provider value={{ token, setToken, tenant, setTenant }}>
       {children}
     </AuthContext.Provider>
   );

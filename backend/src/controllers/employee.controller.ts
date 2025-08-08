@@ -9,7 +9,6 @@ import { logger } from '../utils/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { createEmployeeSchema } from 'src/validators/schemas';
 
-
 const loginEmployeeSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
@@ -55,27 +54,10 @@ export const createEmployee = async (req: Request, res: Response) => {
     });
 
     logger.info(`Employee created: ${email} for tenant ${tenant._id}`);
-    return successResponse(
-      res,
-      {
-        id: employee._id,
-        name: employee.name,
-        email: employee.email,
-        phone: employee.phone,
-        aadharNumber: employee.aadharNumber,
-        dob: employee.dob,
-        address: employee.address,
-        bankDetails: employee.bankDetails,
-        jobTitle: employee.jobTitle,
-        department: employee.department,
-        role: employee.role,
-      },
-      'Employee created successfully',
-      201
-    );
+    return successResponse(res, { id: employee._id, name, email, role }, 'Employee created successfully');
   } catch (error) {
     logger.error(`Create employee error: ${error}`);
-    return errorResponse(res, error, 'Failed to create employee', 400);
+    return errorResponse(res, error, 'Failed to create employee', 500);
   }
 };
 
@@ -90,18 +72,17 @@ export const getEmployees = async (req: Request, res: Response) => {
   }
 };
 
-
 export const loginEmployee = async (req: Request, res: Response) => {
   try {
-    const subdomain = req.headers['x-tenant-subdomain'] as string;
-    if (!subdomain) return errorResponse(res, null, 'Tenant subdomain required', 400);
-
-    const tenant = await Tenant.findOne({ subdomain });
-    if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
-
     const { email, password } = loginEmployeeSchema.parse(req.body);
-    const employee = await Employee.findOne({ email, tenantId: tenant._id });
+
+    // Find employee by email
+    const employee = await Employee.findOne({ email });
     if (!employee) return errorResponse(res, null, 'Invalid credentials', 401);
+
+    // Verify tenant
+    const tenant = await Tenant.findById(employee.tenantId);
+    if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
 
     const isMatch = await bcrypt.compare(password, employee.password);
     if (!isMatch) return errorResponse(res, null, 'Invalid credentials', 401);
@@ -118,7 +99,7 @@ export const loginEmployee = async (req: Request, res: Response) => {
       { expiresIn: '24h' }
     );
 
-    logger.info(`Employee logged in: ${email} (${subdomain})`);
+    logger.info(`Employee logged in: ${email}`);
     return successResponse(
       res,
       {
@@ -135,7 +116,6 @@ export const loginEmployee = async (req: Request, res: Response) => {
         tenant: {
           id: tenant._id,
           companyName: tenant.companyName,
-          subdomain: tenant.subdomain,
         },
       },
       'Employee logged in successfully'

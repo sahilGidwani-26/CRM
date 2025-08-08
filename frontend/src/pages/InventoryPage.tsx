@@ -1,559 +1,670 @@
-// src/pages/InventoryPage.tsx
-import { AuthContext } from "@/contexts/AuthContext";
-import { useState, useCallback, useMemo, useEffect, useContext } from "react";
 
-// Define the InventoryItem interface
-interface InventoryItem {
-  id: string;
-  name: string;
-  sku: string; // Stock Keeping Unit
-  quantity: number;
-  location: string;
-  price: number;
-  category: string;
-  description?: string;
-  lastUpdated: string; // ISO 8601 string
-  createdAt: string;
+import React, { useCallback, useMemo, useEffect, useState, useContext } from 'react';
+import { AuthContext } from '../contexts/AuthContext';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+} from '@tanstack/react-table';
+import type { ColumnDef } from '@tanstack/react-table';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { FilePenLine, Trash2 } from 'lucide-react';
+
+// Error Boundary Component
+interface ErrorBoundaryProps {
+  children: React.ReactNode;
 }
 
-const API_BASE_URL = "http://localhost:5000/api/inventory";
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(error: any): ErrorBoundaryState {
+    console.error('ErrorBoundary caught:', error);
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return <h1>Something went wrong. Please try again later.</h1>;
+    }
+    return this.props.children;
+  }
+}
+
+// Define interfaces
+interface CustomField {
+  _id: string;
+  name: string;
+  label: string;
+  type: 'string' | 'number' | 'date' | 'dropdown' | 'boolean' | 'file';
+  required: boolean;
+  options?: string[];
+}
+
+interface Inventory {
+  _id: string;
+  tenantId: string;
+  fixedFields: {
+    productName: string;
+    sku: string;
+    quantity: number;
+    unitPrice: number;
+  };
+  customFields: Record<string, any>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ApiResponse<T> {
+  success: boolean;
+  message: string;
+  data: T | null;
+  error: string | null;
+}
+
+const API_BASE_URL = 'http://localhost:5000/api/inventory';
+const CUSTOM_FIELDS_URL = 'http://localhost:5000/api/custom-fields?module=inventory';
 
 export default function InventoryPage() {
   const { token, subdomain } = useContext(AuthContext);
-
-  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
-  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [inventoryItems, setInventoryItems] = useState<Inventory[]>([]);
+  const [editingItem, setEditingItem] = useState<Inventory | null>(null);
   const [showForm, setShowForm] = useState<boolean>(false);
-
-  // Filter and Search States
-  const [filterLocation, setFilterLocation] = useState<string | "All">("All");
-  const [filterCategory, setFilterCategory] = useState<string | "All">("All");
-  const [searchTerm, setSearchTerm] = useState<string>("");
+  const [customFields, setCustomFields] = useState<CustomField[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [page, setPage] = useState(1);
+  const pageSize = 15;
 
   // Form States
-  const [itemName, setItemName] = useState("");
-  const [itemSku, setItemSku] = useState("");
-  const [itemQuantity, setItemQuantity] = useState<string>("");
-  const [itemLocation, setItemLocation] = useState("");
-  const [itemPrice, setItemPrice] = useState<string>("");
-  const [itemCategory, setItemCategory] = useState("");
-  const [itemDescription, setItemDescription] = useState("");
+  const [fixedFields, setFixedFields] = useState({
+    productName: '',
+    sku: '',
+    quantity: 0,
+    unitPrice: 0,
+  });
+  const [customFieldsState, setCustomFieldsState] = useState<Record<string, string | number | boolean | string[]>>({});
 
-  const mockLocations = [
-    "Warehouse A",
-    "Warehouse B",
-    "Store Front",
-    "Back Room",
-  ];
-  const mockCategories = [
-    "Networking",
-    "Components",
-    "Storage",
-    "Peripherals",
-    "Consumables",
-    "Software",
-  ];
-
-  // Fetch inventory items on mount
   useEffect(() => {
-    const fetchInventoryItems = async () => {
+    const fetchData = async () => {
+      if (!token) {
+        setError('No authentication token available');
+        setLoading(false);
+        return;
+      }
       try {
-        const response = await fetch(API_BASE_URL, {
-          headers: { Authorization: `Bearer ${token}`, "x-tenant-subdomain": subdomain },
-        });
-        if (!response.ok) throw new Error("Failed to fetch inventory items");
-        const data: InventoryItem[] = await response.json();
-        setInventoryItems(data);
-      } catch (error) {
-        console.error("Error fetching inventory items:", error);
+        setLoading(true);
+        const [inventoryResponse, customFieldsResponse] = await Promise.all([
+          fetch(API_BASE_URL, {
+            headers: { Authorization: `Bearer ${token}`, 'x-tenant-subdomain': subdomain },
+          }),
+          fetch(CUSTOM_FIELDS_URL, {
+            headers: { Authorization: `Bearer ${token}`, 'x-tenant-subdomain': subdomain },
+          }),
+        ]);
+
+        if (!inventoryResponse.ok) {
+          const errorData: ApiResponse<never> = await inventoryResponse.json();
+          throw new Error(errorData.message || 'Failed to fetch inventory');
+        }
+        const inventoryData: ApiResponse<Inventory[]> = await inventoryResponse.json();
+        setInventoryItems(
+          inventoryData.data?.filter(
+            (i) => i && i._id && i.tenantId && i.fixedFields?.productName && i.fixedFields?.sku
+          ) || []
+        );
+
+        if (customFieldsResponse.ok) {
+          const customFieldsData: ApiResponse<CustomField[]> = await customFieldsResponse.json();
+          setCustomFields(
+            customFieldsData.data?.filter((f) => f && f._id && f.name && f.label) || []
+          );
+        } else {
+          console.error('Failed to fetch custom fields:', await customFieldsResponse.text());
+          setCustomFields([]);
+        }
+
+        setError(null);
+      } catch (error: any) {
+        console.error('Error fetching data:', error);
+        setError(error.message || 'Failed to load data');
+      } finally {
+        setLoading(false);
       }
     };
-    fetchInventoryItems();
-  }, []);
+    fetchData();
+  }, [token, subdomain]);
 
-  // Populate form when editing
   useEffect(() => {
     if (editingItem) {
-      setItemName(editingItem.name);
-      setItemSku(editingItem.sku);
-      setItemQuantity(editingItem.quantity.toString());
-      setItemLocation(editingItem.location);
-      setItemPrice(editingItem.price.toString());
-      setItemCategory(editingItem.category);
-      setItemDescription(editingItem.description || "");
+      setFixedFields({
+        productName: editingItem.fixedFields.productName || '',
+        sku: editingItem.fixedFields.sku || '',
+        quantity: editingItem.fixedFields.quantity || 0,
+        unitPrice: editingItem.fixedFields.unitPrice || 0,
+      });
+      setCustomFieldsState(editingItem.customFields || {});
       setShowForm(true);
     } else {
-      setItemName("");
-      setItemSku("");
-      setItemQuantity("");
-      setItemLocation("");
-      setItemPrice("");
-      setItemCategory("");
-      setItemDescription("");
+      setFixedFields({
+        productName: '',
+        sku: '',
+        quantity: 0,
+        unitPrice: 0,
+      });
+      setCustomFieldsState({});
     }
+    setFormError(null);
   }, [editingItem]);
 
   const handleCloseForm = () => {
     setEditingItem(null);
     setShowForm(false);
+    setFormError(null);
   };
 
-  const handleSubmitItem = useCallback(
+  const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (
-        !itemName.trim() ||
-        !itemSku.trim() ||
-        !itemQuantity.trim() ||
-        !itemLocation.trim() ||
-        !itemPrice.trim()
-      ) {
-        alert("Name, SKU, Quantity, Location, and Price are required.");
+      setFormError(null);
+
+      // Validate fixed fields
+      if (!fixedFields.productName.trim()) {
+        setFormError('Product Name is required.');
         return;
       }
-      const quantityNum = parseInt(itemQuantity, 10);
-      const priceNum = parseFloat(itemPrice);
-      if (isNaN(quantityNum) || quantityNum < 0) {
-        alert("Quantity must be a non-negative integer.");
+      if (!fixedFields.sku.trim()) {
+        setFormError('SKU is required.');
         return;
       }
-      if (isNaN(priceNum) || priceNum < 0) {
-        alert("Price must be a non-negative number.");
+      if (fixedFields.quantity < 0) {
+        setFormError('Quantity must be non-negative.');
         return;
       }
-      const itemData = {
-        name: itemName,
-        sku: itemSku,
-        quantity: quantityNum,
-        location: itemLocation,
-        price: priceNum,
-        category: itemCategory,
-        description: itemDescription,
+      if (fixedFields.unitPrice < 0) {
+        setFormError('Unit Price must be non-negative.');
+        return;
+      }
+
+      // Validate custom fields
+      const requiredFields = customFields.filter((field) => field.required);
+      for (const field of requiredFields) {
+        if (!customFieldsState[field.name] && customFieldsState[field.name] !== false) {
+          setFormError(`${field.label} is required.`);
+          return;
+        }
+      }
+
+      const payload = {
+        fixedFields,
+        customFields: customFieldsState,
       };
+
       try {
-        const url = editingItem
-          ? `${API_BASE_URL}/${editingItem.id}`
-          : API_BASE_URL;
-        const method = editingItem ? "PUT" : "POST";
+        const url = editingItem ? `${API_BASE_URL}/${editingItem._id}` : API_BASE_URL;
+        const method = editingItem ? 'PUT' : 'POST';
         const response = await fetch(url, {
           method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(itemData),
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+            'x-tenant-subdomain': subdomain,
+          },
+          body: JSON.stringify(payload),
         });
-        if (!response.ok) throw new Error("Failed to save item");
-        const savedItem: InventoryItem = await response.json();
+
+        if (!response.ok) {
+          const errorData: ApiResponse<never> = await response.json();
+          throw new Error(
+            errorData.error?.includes('duplicate key error')
+              ? 'This SKU already exists. Please use a unique SKU.'
+              : errorData.message || 'Failed to save inventory item'
+          );
+        }
+        const savedItem: ApiResponse<Inventory> = await response.json();
         if (editingItem) {
           setInventoryItems((prev) =>
-            prev.map((i) => (i.id === savedItem.id ? savedItem : i))
+            prev.map((i) => (i._id === savedItem.data!._id ? savedItem.data! : i))
           );
         } else {
-          setInventoryItems((prev) => [savedItem, ...prev]);
+          setInventoryItems((prev) => [savedItem.data!, ...prev]);
         }
         handleCloseForm();
-      } catch (error) {
-        console.error("Error saving item:", error);
-        alert("Failed to save item.");
+      } catch (error: any) {
+        console.error('Error saving inventory item:', error);
+        setFormError(error.message || 'Failed to save inventory item.');
       }
     },
-    [
-      editingItem,
-      itemName,
-      itemSku,
-      itemQuantity,
-      itemLocation,
-      itemPrice,
-      itemCategory,
-      itemDescription,
-    ]
+    [editingItem, fixedFields, customFieldsState, token, subdomain, customFields]
   );
 
-  const handleDeleteItem = useCallback(
+  const handleDelete = useCallback(
     async (id: string) => {
-      if (
-        window.confirm("Are you sure you want to delete this inventory item?")
-      ) {
-        try {
-          const response = await fetch(`${API_BASE_URL}/${id}`, {
-            method: "DELETE",
-          });
-          if (!response.ok) throw new Error("Failed to delete");
-          setInventoryItems((prev) => prev.filter((i) => i.id !== id));
-          if (editingItem?.id === id) {
-            handleCloseForm();
-          }
-        } catch (error) {
-          console.error("Error deleting item:", error);
-          alert("Failed to delete item.");
+      if (!window.confirm('Are you sure you want to delete this inventory item?')) return;
+      try {
+        const response = await fetch(`${API_BASE_URL}/${id}`, {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'x-tenant-subdomain': subdomain,
+          },
+        });
+        if (!response.ok) {
+          const errorData: ApiResponse<never> = await response.json();
+          throw new Error(errorData.message || 'Failed to delete inventory item');
         }
+        setInventoryItems((prev) => prev.filter((i) => i._id !== id));
+      } catch (error: any) {
+        console.error('Error deleting inventory item:', error);
+        setFormError(error.message || 'Failed to delete inventory item.');
       }
     },
-    [editingItem]
+    [token, subdomain]
   );
 
-  const filteredAndSearchedItems = useMemo(() => {
-    let result = inventoryItems;
+  const handleCustomFieldChange = (
+    fieldName: string,
+    value: string | number | boolean | string[]
+  ) => {
+    setCustomFieldsState((prev) => ({
+      ...prev,
+      [fieldName]: value,
+    }));
+  };
 
-    if (filterLocation !== "All") {
-      result = result.filter((item) => item.location === filterLocation);
+  const filteredItems = useMemo(() => {
+    let result = inventoryItems || [];
+    const lowerCaseSearchTerm = searchTerm.toLowerCase().trim();
+    if (lowerCaseSearchTerm) {
+      result = result.filter((item) => {
+        const productName = item.fixedFields.productName || '';
+        const sku = item.fixedFields.sku || '';
+        const customFieldValues = Object.values(item.customFields || {})
+          .join(' ')
+          .toLowerCase();
+        return (
+          productName.toLowerCase().includes(lowerCaseSearchTerm) ||
+          sku.toLowerCase().includes(lowerCaseSearchTerm) ||
+          customFieldValues.includes(lowerCaseSearchTerm)
+        );
+      });
     }
-    if (filterCategory !== "All") {
-      result = result.filter((item) => item.category === filterCategory);
-    }
-    if (searchTerm.trim()) {
-      const lowerCaseSearchTerm = searchTerm.toLowerCase();
-      result = result.filter(
-        (item) =>
-          item.name.toLowerCase().includes(lowerCaseSearchTerm) ||
-          item.sku.toLowerCase().includes(lowerCaseSearchTerm) ||
-          item.description?.toLowerCase().includes(lowerCaseSearchTerm)
-      );
-    }
+    return result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [inventoryItems, searchTerm]);
 
-    return result.sort((a, b) => {
-      if (a.quantity !== b.quantity) return a.quantity - b.quantity;
-      const nameCompare = a.name.localeCompare(b.name);
-      if (nameCompare !== 0) return nameCompare;
-      const lastUpdatedA = new Date(a.lastUpdated || a.createdAt).getTime();
-      const lastUpdatedB = new Date(b.lastUpdated || b.createdAt).getTime();
-      return lastUpdatedB - lastUpdatedA;
-    });
-  }, [inventoryItems, filterLocation, filterCategory, searchTerm]);
+  const paginatedItems = useMemo(() => {
+    const startIndex = (page - 1) * pageSize;
+    return filteredItems.slice(startIndex, startIndex + pageSize);
+  }, [filteredItems, page, pageSize]);
 
-  // Reusable styles
+  const totalPages = useMemo(() => Math.ceil(filteredItems.length / pageSize), [filteredItems, pageSize]);
+
+  const columns: ColumnDef<Inventory>[] = useMemo(
+    () => [
+      {
+        accessorKey: 'fixedFields.productName',
+        header: 'Product Name',
+        cell: ({ row }) => row.original.fixedFields.productName || 'N/A',
+      },
+      {
+        accessorKey: 'fixedFields.sku',
+        header: 'SKU',
+        cell: ({ row }) => row.original.fixedFields.sku || 'N/A',
+      },
+      {
+        accessorKey: 'fixedFields.quantity',
+        header: 'Quantity',
+        cell: ({ row }) => row.original.fixedFields.quantity ?? '0',
+      },
+      {
+        accessorKey: 'fixedFields.unitPrice',
+        header: 'Unit Price',
+        cell: ({ row }) => `$${row.original.fixedFields.unitPrice.toFixed(2)}`,
+      },
+      {
+        accessorKey: 'createdAt',
+        header: 'Created At',
+        cell: ({ row }) => new Date(row.original.createdAt).toLocaleDateString(),
+      },
+      {
+        id: 'actions',
+        header: 'Actions',
+        cell: ({ row }) => (
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setEditingItem(row.original)}>
+              <FilePenLine className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => handleDelete(row.original._id)}>
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [handleDelete]
+  );
+
+  const table = useReactTable({
+    data: paginatedItems,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+  });
+
   const inputStyle =
-    "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-gray-900";
-  const labelStyle = "block text-sm font-medium text-gray-700 mb-1";
-  const primaryButton =
-    "inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-6 bg-gray-900 text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2";
-  const secondaryButton =
-    "inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-4 bg-gray-200 text-gray-800 hover:bg-gray-300";
+    'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-gray-900';
+  const labelStyle = 'block text-sm font-medium text-gray-700 mb-1';
 
   return (
-    <div className="min-h-screen bg-white p-4 sm:p-6 lg:p-8 font-sans text-gray-900">
-      <header className="flex justify-between items-center mb-8 pb-4 border-b">
-        <h1 className="text-2xl font-bold text-gray-800">
-          Inventory Management
-        </h1>
-      </header>
-      <div className="max-w-full mx-auto">
-        {/* Filters and Actions */}
-        <div className="mb-8 flex flex-wrap gap-4 items-end">
-          <div className="flex-1 min-w-[200px]">
-            <label htmlFor="search" className={labelStyle}>
-              Search Items
-            </label>
-            <input
-              type="text"
-              id="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by name, SKU..."
-              className={inputStyle}
-            />
-          </div>
-          <div className="min-w-[160px]">
-            <label htmlFor="filterLocation" className={labelStyle}>
-              Location
-            </label>
-            <select
-              id="filterLocation"
-              value={filterLocation}
-              onChange={(e) =>
-                setFilterLocation(e.target.value as string | "All")
-              }
-              className={inputStyle}
-            >
-              <option value="All">All Locations</option>
-              {mockLocations.map((loc) => (
-                <option key={loc} value={loc}>
-                  {loc}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="min-w-[160px]">
-            <label htmlFor="filterCategory" className={labelStyle}>
-              Category
-            </label>
-            <select
-              id="filterCategory"
-              value={filterCategory}
-              onChange={(e) =>
-                setFilterCategory(e.target.value as string | "All")
-              }
-              className={inputStyle}
-            >
-              <option value="All">All Categories</option>
-              {mockCategories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => {
-                setFilterLocation("All");
-                setFilterCategory("All");
-                setSearchTerm("");
-              }}
-              className={secondaryButton}
-            >
-              Clear Filters
-            </button>
-            <button
-              onClick={() => {
-                setEditingItem(null);
-                setShowForm(true);
-              }}
-              className={primaryButton}
-            >
-              Add New Item
-            </button>
-          </div>
-        </div>
-
-        {/* Form Modal */}
-        {showForm && (
-          <div className="overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 flex justify-center items-center w-full md:inset-0 h-full max-h-full bg-gray-900/10">
-            <div className="relative p-4 w-full max-w-3xl max-h-full">
-              {/* Modal content */}
-              <div className="relative bg-white rounded-lg shadow-sm">
-                {/* Modal header */}
-                <div className="flex items-center justify-between p-4 md:p-5 border-b rounded-t">
-                  <h3 className="text-xl font-semibold text-gray-900">
-                    {editingItem ? "Edit Inventory Item" : "Add Inventory Item"}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={handleCloseForm}
-                    className="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 ms-auto inline-flex justify-center items-center"
-                  >
-                    <svg
-                      className="w-3 h-3"
-                      aria-hidden="true"
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 14 14"
-                    >
-                      <path
-                        stroke="currentColor"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"
-                      />
-                    </svg>
-                    <span className="sr-only">Close modal</span>
-                  </button>
+    <ErrorBoundary>
+      <div className="min-h-screen bg-white p-4 sm:p-6 lg:p-8 font-sans text-gray-900">
+        <header className="flex justify-between items-center mb-8 pb-4 border-b">
+          <h1 className="text-2xl font-bold text-gray-800">Inventory</h1>
+        </header>
+        <div className="max-w-full mx-auto">
+          {error && <div className="text-red-500 mb-4">{error}</div>}
+          {loading && <div className="text-gray-500 mb-4">Loading...</div>}
+          {!loading && (
+            <>
+              <div className="mb-8 flex flex-wrap gap-4 items-end">
+                <div className="flex-1 min-w-[200px]">
+                  <label htmlFor="search" className={labelStyle}>
+                    Search Inventory
+                  </label>
+                  <Input
+                    id="search"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Search by product name, SKU, or custom fields..."
+                    className={inputStyle}
+                  />
                 </div>
-                {/* Modal body */}
-                <form onSubmit={handleSubmitItem} className="p-4 md:p-5">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label htmlFor="itemName" className={labelStyle}>
-                        Item Name <span className="text-red-500">*</span>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => setSearchTerm('')}>
+                    Clear Search
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setEditingItem(null);
+                      setShowForm(true);
+                    }}
+                  >
+                    Add New Item
+                  </Button>
+                </div>
+              </div>
+
+              <div className="rounded-md border overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    {table.getHeaderGroups().map((headerGroup) => (
+                      <TableRow key={headerGroup.id}>
+                        {headerGroup.headers.map((header) => (
+                          <TableHead key={header.id}>
+                            {header.isPlaceholder
+                              ? null
+                              : flexRender(header.column.columnDef.header, header.getContext())}
+                          </TableHead>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableHeader>
+                  <TableBody>
+                    {table.getRowModel().rows.length ? (
+                      table.getRowModel().rows.map((row) => (
+                        <TableRow key={row.id}>
+                          {row.getVisibleCells().map((cell) => (
+                            <TableCell key={cell.id}>
+                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={columns.length} className="h-24 text-center">
+                          {error || 'No inventory items found!'}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              {totalPages > 1 && (
+                <div className="flex justify-between items-center mt-4">
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
+                    disabled={page === 1}
+                  >
+                    Previous
+                  </Button>
+                  <div className="flex gap-2">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+                      <Button
+                        key={pageNum}
+                        variant={page === pageNum ? 'default' : 'outline'}
+                        onClick={() => setPage(pageNum)}
+                      >
+                        {pageNum}
+                      </Button>
+                    ))}
+                  </div>
+                  <Button
+                    variant="outline"
+                    onClick={() => setPage((prev) => Math.min(prev + 1, totalPages))}
+                    disabled={page === totalPages}
+                  >
+                    Next
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* Inventory Form Dialog */}
+          <Dialog open={showForm} onOpenChange={setShowForm}>
+            <DialogContent className="max-w-6xl">
+              <DialogHeader>
+                <DialogTitle>{editingItem ? 'Edit Inventory Item' : 'Add Inventory Item'}</DialogTitle>
+                <DialogDescription>
+                  {editingItem
+                    ? 'Update the inventory item details below.'
+                    : 'Fill in the details to add a new inventory item.'}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="overflow-y-auto max-h-[70vh] pr-2">
+                {formError && <div className="text-red-500 mb-4">{formError}</div>}
+                <form onSubmit={handleSubmit} className="space-y-6">
+                  <div className="grid gap-6 mb-4 md:grid-cols-3">
+                    <div className="md:col-span-2">
+                      <label htmlFor="productName" className={labelStyle}>
+                        Product Name <span className="text-red-500">*</span>
                       </label>
-                      <input
-                        type="text"
-                        id="itemName"
-                        value={itemName}
-                        onChange={(e) => setItemName(e.target.value)}
-                        placeholder="e.g., Network Switch"
+                      <Input
+                        id="productName"
+                        value={fixedFields.productName}
+                        onChange={(e) => setFixedFields({ ...fixedFields, productName: e.target.value })}
+                        placeholder="e.g., Laptop Charger"
                         className={inputStyle}
                         required
                       />
                     </div>
                     <div>
-                      <label htmlFor="itemSku" className={labelStyle}>
+                      <label htmlFor="sku" className={labelStyle}>
                         SKU <span className="text-red-500">*</span>
                       </label>
-                      <input
-                        type="text"
-                        id="itemSku"
-                        value={itemSku}
-                        onChange={(e) => setItemSku(e.target.value)}
-                        placeholder="e.g., NET-SW-001"
+                      <Input
+                        id="sku"
+                        value={fixedFields.sku}
+                        onChange={(e) => setFixedFields({ ...fixedFields, sku: e.target.value })}
+                        placeholder="e.g., LC-001"
                         className={inputStyle}
                         required
                       />
                     </div>
                     <div>
-                      <label htmlFor="itemQuantity" className={labelStyle}>
+                      <label htmlFor="quantity" className={labelStyle}>
                         Quantity <span className="text-red-500">*</span>
                       </label>
-                      <input
+                      <Input
                         type="number"
-                        id="itemQuantity"
-                        value={itemQuantity}
-                        onChange={(e) => setItemQuantity(e.target.value)}
+                        id="quantity"
+                        value={fixedFields.quantity}
+                        onChange={(e) => setFixedFields({ ...fixedFields, quantity: Number(e.target.value) })}
                         placeholder="e.g., 100"
                         className={inputStyle}
+                        min={0}
                         required
-                        min="0"
                       />
                     </div>
                     <div>
-                      <label htmlFor="itemPrice" className={labelStyle}>
-                        Unit Price ($) <span className="text-red-500">*</span>
+                      <label htmlFor="unitPrice" className={labelStyle}>
+                        Unit Price <span className="text-red-500">*</span>
                       </label>
-                      <input
+                      <Input
                         type="number"
-                        id="itemPrice"
-                        value={itemPrice}
-                        onChange={(e) => setItemPrice(e.target.value)}
-                        placeholder="e.g., 250.00"
+                        id="unitPrice"
+                        value={fixedFields.unitPrice}
+                        onChange={(e) => setFixedFields({ ...fixedFields, unitPrice: Number(e.target.value) })}
+                        placeholder="e.g., 29.99"
                         className={inputStyle}
+                        min={0}
                         step="0.01"
                         required
-                        min="0"
                       />
                     </div>
-                    <div>
-                      <label htmlFor="itemLocation" className={labelStyle}>
-                        Location <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        id="itemLocation"
-                        value={itemLocation}
-                        onChange={(e) => setItemLocation(e.target.value)}
-                        className={inputStyle}
-                        required
-                      >
-                        <option value="">Select Location</option>
-                        {mockLocations.map((loc) => (
-                          <option key={loc} value={loc}>
-                            {loc}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label htmlFor="itemCategory" className={labelStyle}>
-                        Category
-                      </label>
-                      <select
-                        id="itemCategory"
-                        value={itemCategory}
-                        onChange={(e) => setItemCategory(e.target.value)}
-                        className={inputStyle}
-                      >
-                        <option value="">Select Category</option>
-                        {mockCategories.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {cat}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="md:col-span-2">
-                      <label htmlFor="itemDescription" className={labelStyle}>
-                        Description
-                      </label>
-                      <textarea
-                        id="itemDescription"
-                        value={itemDescription}
-                        onChange={(e) => setItemDescription(e.target.value)}
-                        placeholder="Provide a detailed description..."
-                        className={`${inputStyle} min-h-[80px]`}
-                      />
-                    </div>
+                    {customFields.map((field) => (
+                      <div key={field._id} className="flex flex-col gap-2">
+                        <label htmlFor={`custom-${field.name}`} className={labelStyle}>
+                          {field.label} {field.required && <span className="text-red-500">*</span>}
+                        </label>
+                        {field.type === 'string' && (
+                          <Input
+                            type="text"
+                            id={`custom-${field.name}`}
+                            value={customFieldsState[field.name] as string | undefined || ''}
+                            onChange={(e) => handleCustomFieldChange(field.name, e.target.value)}
+                            placeholder={`Enter ${field.label}`}
+                            className={inputStyle}
+                            required={field.required}
+                          />
+                        )}
+                        {field.type === 'number' && (
+                          <Input
+                            type="number"
+                            id={`custom-${field.name}`}
+                            value={customFieldsState[field.name] as number | undefined || ''}
+                            onChange={(e) => handleCustomFieldChange(field.name, Number(e.target.value))}
+                            placeholder={`Enter ${field.label}`}
+                            className={inputStyle}
+                            required={field.required}
+                          />
+                        )}
+                        {field.type === 'date' && (
+                          <Input
+                            type="date"
+                            id={`custom-${field.name}`}
+                            value={
+                              customFieldsState[field.name]
+                                ? new Date(customFieldsState[field.name] as string)
+                                    .toISOString()
+                                    .split('T')[0]
+                                : ''
+                            }
+                            onChange={(e) => handleCustomFieldChange(field.name, e.target.value)}
+                            className={inputStyle}
+                            required={field.required}
+                          />
+                        )}
+                        {field.type === 'dropdown' && field.options && (
+                          <Select
+                            value={customFieldsState[field.name] as string | undefined || ''}
+                            onValueChange={(value) => handleCustomFieldChange(field.name, value)}
+                            required={field.required}
+                          >
+                            <SelectTrigger className={inputStyle}>
+                              <SelectValue placeholder={`Select ${field.label}`} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {field.options.map((opt) => (
+                                <SelectItem key={opt} value={opt}>
+                                  {opt}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                        {field.type === 'boolean' && (
+                          <Select
+                            value={customFieldsState[field.name]?.toString() || 'false'}
+                            onValueChange={(value) => handleCustomFieldChange(field.name, value === 'true')}
+                            required={field.required}
+                          >
+                            <SelectTrigger className={inputStyle}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="true">Yes</SelectItem>
+                              <SelectItem value="false">No</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        )}
+                        {field.type === 'file' && (
+                          <Input
+                            type="text"
+                            id={`custom-${field.name}`}
+                            value={customFieldsState[field.name] as string | undefined || ''}
+                            onChange={(e) => handleCustomFieldChange(field.name, e.target.value)}
+                            placeholder={`Enter file path for ${field.label}`}
+                            className={inputStyle}
+                            required={field.required}
+                          />
+                        )}
+                      </div>
+                    ))}
                   </div>
-                  <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
-                    <button
-                      type="button"
-                      onClick={handleCloseForm}
-                      className={secondaryButton}
-                    >
+                  <DialogFooter>
+                    <Button type="button" variant="outline" onClick={handleCloseForm}>
                       Cancel
-                    </button>
-                    <button type="submit" className={primaryButton}>
-                      {editingItem ? "Update Item" : "Add Item"}
-                    </button>
-                  </div>
+                    </Button>
+                    <Button type="submit">{editingItem ? 'Update Item' : 'Add Item'}</Button>
+                  </DialogFooter>
                 </form>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* List */}
-        <h2 className="text-xl font-bold text-gray-800 mb-4">Inventory List</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {filteredAndSearchedItems.length === 0 ? (
-            <div className="col-span-full text-center text-gray-500 py-16 border-2 border-dashed border-gray-200 rounded-lg">
-              <p className="text-xl font-semibold mb-2">
-                No inventory items found!
-              </p>
-              <p>Adjust your filters or add a new item.</p>
-            </div>
-          ) : (
-            filteredAndSearchedItems.map((item) => (
-              <div
-                key={item.id}
-                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${editingItem?.id === item.id ? "ring-2 ring-gray-900" : ""
-                  }`}
-              >
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="text-md font-bold text-gray-900 pr-2">
-                    {item.name}
-                  </h3>
-                  <span
-                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${item.quantity <= 5
-                        ? "bg-red-100 text-red-800"
-                        : item.quantity <= 20
-                          ? "bg-orange-100 text-orange-800"
-                          : "bg-green-100 text-green-800"
-                      }`}
-                  >
-                    Qty: {item.quantity}
-                  </span>
-                </div>
-                <p className="text-gray-600 mb-2 text-sm">
-                  SKU: <strong>{item.sku}</strong>
-                </p>
-                <p className="text-gray-600 mb-2 text-sm flex-grow">
-                  {item.description || "No description provided."}
-                </p>
-                <div className="text-xs text-gray-500 mb-4">
-                  <p>
-                    <strong>Location:</strong> {item.location}
-                  </p>
-                  <p>
-                    <strong>Category:</strong> {item.category || "N/A"}
-                  </p>
-                  <p>
-                    <strong>Last Updated:</strong>{" "}
-                    {new Date(
-                      item.lastUpdated || item.createdAt
-                    ).toLocaleDateString("en-US", { timeZone: "UTC" })}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2 justify-between items-center mt-auto pt-3 border-t">
-                  <span className="text-lg font-bold text-gray-900">
-                    ${item.price.toFixed(2)}
-                  </span>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setEditingItem(item)}
-                      className="h-8 px-3 text-xs bg-gray-100 hover:bg-gray-200 rounded-md"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => handleDeleteItem(item.id)}
-                      className="h-8 px-3 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
-    </div>
+    </ErrorBoundary>
   );
 }

@@ -1,4 +1,3 @@
-// tenant.route.ts
 import { Router } from 'express';
 import {
   getTenants,
@@ -19,17 +18,17 @@ const router = Router();
 router.post('/register-tenant', registerTenant);
 
 // Specific route for current tenant (prioritized)
-router.get('/me', tenantMiddleware, authMiddleware, roleMiddleware(['superadmin', 'admin']), (req, res, next) => {
+router.get('/me', authMiddleware, tenantMiddleware, roleMiddleware(['superadmin', 'admin']), (req, res, next) => {
   logger.info(`Routing /me to getCurrentTenant`);
   getCurrentTenant(req, res, next);
 });
 
 // Tenant-specific routes (accessible by tenant admins or SuperAdmin) with parameter
-router.get('/:id', authMiddleware, roleMiddleware(['superadmin', 'admin']), getTenantById);
-router.put('/:id', authMiddleware, roleMiddleware(['superadmin', 'admin']), updateTenant);
-router.delete('/:id', authMiddleware, roleMiddleware(['superadmin']), deleteTenant);
+router.get('/:id', authMiddleware, tenantMiddleware, roleMiddleware(['superadmin', 'admin']), getTenantById);
+router.put('/:id', authMiddleware, tenantMiddleware, roleMiddleware(['superadmin', 'admin']), updateTenant);
+router.delete('/:id', authMiddleware, tenantMiddleware, roleMiddleware(['superadmin']), deleteTenant);
 
 // SuperAdmin-only routes
-router.get('/', authMiddleware, roleMiddleware(['superadmin']), getTenants);
+router.get('/', authMiddleware, tenantMiddleware, roleMiddleware(['superadmin']), getTenants);
 
 export default router;

@@ -37,7 +37,7 @@ export const createAMC = async (req: Request, res: Response) => {
     await sendEmail(
       'user@example.com', // Replace with dynamic recipient, e.g., customer email
       `New AMC Created: ${data.contractNumber}`,
-      `AMC ${data.contractNumber} has been created for tenant ${req.tenant?.subdomain || 'unknown'}.`
+      `AMC ${data.contractNumber} has been created.`
     );
 
     logger.info(`AMC created: ${data.contractNumber} for tenant ${tenantId}`);

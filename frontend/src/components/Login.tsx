@@ -1,42 +1,38 @@
-// LoginPage.tsx
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext } from 'react';
 import { FcGoogle } from 'react-icons/fc';
 import { FaGithub } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { AuthContext } from '../contexts/AuthContext'; // Adjust path as needed
+import { AuthContext } from '../contexts/AuthContext';
+import { useDispatch } from 'react-redux';
+import { setAuth } from '../redux/authSlice';
 
 interface LoginPayload {
   email: string;
   password: string;
-  subdomain: string;
+}
+
+interface Tenant {
+  id: string;
+  companyName: string;
+  logoUrl: string;
+  status: string;
+  modules: string[];
 }
 
 interface LoginResponse {
   success: boolean;
   message: string;
   data: {
-    success: boolean;
-    message: string;
-    data: {
-      token: string;
-      user: {
-        id: string;
-        name: string;
-        email: string;
-        role: string;
-      };
-      tenant: {
-        id: string;
-        companyName: string;
-        subdomain: string;
-        logoUrl: string;
-        status: string;
-        modules: string[];
-      };
-    } | null;
-    error: string | null;
-  } | null;
+    token: string;
+    user: {
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+    };
+    tenant: Tenant;
+  };
   error: string | null;
 }
 
@@ -44,20 +40,12 @@ const LoginPage: React.FC = () => {
   const [formData, setFormData] = useState<LoginPayload>({
     email: '',
     password: '',
-    subdomain: '',
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const navigate = useNavigate();
-  const { setToken, setTenant } = useContext(AuthContext); // Assume AuthContext has setters
-
-  // Prefill subdomain if available from AuthContext
-  const { subdomain: contextSubdomain } = useContext(AuthContext);
-  useEffect(() => {
-    if (contextSubdomain) {
-      setFormData((prev) => ({ ...prev, subdomain: contextSubdomain }));
-    }
-  }, [contextSubdomain]);
+  const { setToken, setTenant } = useContext(AuthContext);
+  const dispatch = useDispatch();
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -69,38 +57,33 @@ const LoginPage: React.FC = () => {
     setLoading(true);
     setError(null);
 
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000'; // Vite-specific
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
     console.log('Form Data:', formData);
-    console.log('API URL:', apiUrl);
 
     try {
-      const response = await axios.post<LoginResponse>(
-        `${apiUrl}/api/auth/login`,
-        formData,
-        { headers: { 'x-tenant-subdomain': formData.subdomain } } // Optional header
-      );
-      console.log('Response:', response.data);
+      const response = await axios.post<LoginResponse>(`${apiUrl}/api/auth/login`, formData);
+      console.log('Login Response:', response.data);
 
-      if (response.data.success && response.data.data?.success) {
-        const innerData = response.data.data.data;
-        if (innerData) {
-          const { token, user, tenant } = innerData;
-          localStorage.setItem('token', token);
-          localStorage.setItem('tenantId', tenant.id);
-          localStorage.setItem('userRole', user.role);
-          // Update AuthContext if setters are available
-          if (setToken) setToken(token);
-          if (setTenant) setTenant(tenant);
-          navigate('/dashboard');
-        } else {
-          setError('Invalid response data structure');
-        }
+      if (response.data.success && response.data.data) {
+        const { token, user, tenant } = response.data.data;
+        localStorage.setItem('token', token);
+        localStorage.setItem('tenantId', tenant.id);
+        localStorage.setItem('tenant', JSON.stringify(tenant));
+        localStorage.setItem('userRole', user.role);
+        setToken(token);
+        setTenant(tenant);
+        dispatch(setAuth({ token, tenantId: tenant.id }));
+        console.log('Stored token:', token);
+        console.log('Stored tenantId:', tenant.id);
+        console.log('Set tenant:', tenant);
+        console.log('User Data:', user);
+        navigate('/dashboard');
       } else {
-        setError(response.data.data?.error || response.data.error || 'Login failed');
+        setError(response.data.message || 'Login failed');
       }
     } catch (err: any) {
-      console.error('Login Error:', err.response?.data || err.message);
-      setError(err.response?.data?.error || 'An error occurred during login');
+      console.error('Login error:', err);
+      setError(err.response?.data?.message || 'An error occurred during login');
     } finally {
       setLoading(false);
     }
@@ -121,15 +104,6 @@ const LoginPage: React.FC = () => {
           <p className="text-center mb-5 text-sm">Please sign in to your account</p>
           {error && <p className="text-red-500 text-center text-sm mb-4">{error}</p>}
           <form className="space-y-4" onSubmit={handleSubmit}>
-            <input
-              type="text"
-              name="subdomain"
-              placeholder="Subdomain (e.g., newcompany)"
-              value={formData.subdomain}
-              onChange={handleInputChange}
-              className="w-full px-6 py-1.5 border rounded focus:outline-none focus:ring-2 focus:ring-black"
-              required
-            />
             <input
               type="email"
               name="email"

@@ -36,7 +36,7 @@ export const roleMiddleware = (allowedRoles: string[]) => {
 
       const module = req.baseUrl.split('/api/')[1]?.split('/')[0];
       if (module && (!tenant.modules || !tenant.modules.includes(module))) {
-        logger.error(`Module "${module}" not allowed for tenant "${tenant.subdomain}"`);
+        logger.error(`Module "${module}" not allowed for tenant "${tenant._id}"`);
         return errorResponse(res, null, `Module "${module}" not available`, 403);
       }
 

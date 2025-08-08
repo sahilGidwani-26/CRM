@@ -1,72 +1,223 @@
+// import { Request, Response } from 'express';
+// import z from 'zod';
+// import Lead from '../models/Lead.model';
+// import { Tenant } from '../models/Tenant.model';
+// import { logger } from '../utils/logger';
+// import { sendTestMail } from '../utils/sendmail';
+// import { RequestHandler } from 'express'
+
+// interface CustomRequest extends Request {
+//   tenant?: Tenant;
+// }
+
+// const leadSchema = z.object({
+//   name: z.string().min(1),
+//   email: z.string().email().optional(),
+//   phone: z.string().optional(),
+//   status: z.enum(['new', 'contacted', 'qualified', 'lost']).optional(),
+//   source: z.string().optional(),
+//   followUpDate: z.string().optional(),
+// });
+
+// export const createLead: RequestHandler = async (req: CustomRequest, res: Response): Promise<void> => {
+//   try {
+//     const data = leadSchema.parse(req.body);
+//     logger.info('Lead validation passed, proceeding to save...');
+
+//     const lead = new Lead({
+//       ...data,
+//       tenantId: req.tenant?._id,
+//       followUpDate: data.followUpDate ? new Date(data.followUpDate) : undefined,
+//     });
+
+//     await lead.save();
+//     logger.info('Lead saved. Sending notification email...');
+
+//     await sendTestMail({
+//       to: process.env.EMAIL_USER || '',
+//       subject: `New Lead Created - ${data.name}`,
+//       text: `Dear Team,
+
+// A new lead has been created in the system.
+
+// Details:
+// - Name: ${data.name}
+// - Email: ${data.email || 'N/A'}
+// - Phone: ${data.phone || 'N/A'}
+// - Source: ${data.source || 'N/A'}
+// - Status: ${data.status || 'new'}
+// - Follow-Up Date: ${data.followUpDate || 'Not Scheduled'}
+
+// Regards,
+// InduxCRM Notification Service`,
+//     });
+
+//     logger.info(`Lead created: ${data.name} for tenant ${req.tenant?._id}`);
+//     res.status(201).json({ message: 'Lead created successfully', lead });
+
+//   } catch (error: any) {
+//     logger.error(`Create lead error: ${error.message}`);
+//     res.status(500).json({ message: 'Error creating lead', error: error.message });
+//   }
+// };
+
+// export const getLeads: RequestHandler = async (req: CustomRequest, res: Response): Promise<void> => {
+//   try {
+//     const leads = await Lead.find({ tenantId: req.tenant?._id });
+//     res.status(200).json({ message: 'Leads fetched successfully', leads });
+//   } catch (error: any) {
+//     logger.error(`Get leads error: ${error.message}`);
+//     res.status(500).json({ message: 'Error fetching leads', error: error.message });
+//   }
+// };
+
 import { Request, Response } from 'express';
 import z from 'zod';
 import Lead from '../models/Lead.model';
-import { Tenant } from '../models/Tenant.model';
 import { logger } from '../utils/logger';
-import { sendTestMail } from '../utils/sendmail';
-import { RequestHandler } from 'express'
-
-interface CustomRequest extends Request {
-  tenant?: Tenant;
-}
+import { successResponse, errorResponse } from '../utils/response';
+import { validateCustomFields } from '../utils/customFieldValidation';
 
 const leadSchema = z.object({
-  name: z.string().min(1),
-  email: z.string().email().optional(),
-  phone: z.string().optional(),
-  status: z.enum(['new', 'contacted', 'qualified', 'lost']).optional(),
-  source: z.string().optional(),
-  followUpDate: z.string().optional(),
+  fixedFields: z.object({
+    name: z.string().min(1, 'Name is required'),
+    email: z.string().email().optional(),
+    phone: z.string().optional(),
+    status: z.enum(['new', 'contacted', 'qualified', 'lost']).optional(),
+    source: z.string().optional(),
+    followUpDate: z.string().optional(),
+    leadType: z.string().optional(),
+    leadName: z.string().optional(),
+    leadSource: z.string().optional(),
+    referredBy: z.string().optional(),
+    mobile: z.string().optional(),
+    contactPerson: z.string().optional(),
+    nextFollowUp: z.string().optional(),
+    assignee: z.string().optional(),
+  }),
+  customFields: z.record(z.any()).optional(),
 });
 
-export const createLead: RequestHandler = async (req: CustomRequest, res: Response): Promise<void> => {
+
+const updateLeadSchema = z.object({
+  fixedFields: z.object({
+    name: z.string().min(1, 'Name is required').optional(),
+    email: z.string().email().optional(),
+    phone: z.string().optional(),
+    status: z.enum(['new', 'contacted', 'qualified', 'lost']).optional(),
+    source: z.string().optional(),
+    followUpDate: z.string().optional(),
+    leadType: z.string().optional(),
+    leadName: z.string().optional(),
+    leadSource: z.string().optional(),
+    referredBy: z.string().optional(),
+    mobile: z.string().optional(),
+    contactPerson: z.string().optional(),
+    nextFollowUp: z.string().optional(),
+    assignee: z.string().optional(),
+  }).optional(),
+  customFields: z.record(z.any()).optional(),
+});
+
+
+export const createLead = async (req: Request, res: Response) => {
   try {
-    const data = leadSchema.parse(req.body);
-    logger.info('Lead validation passed, proceeding to save...');
+    const tenantId = req.tenant?._id;
+    if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
+
+    const { fixedFields, customFields } = leadSchema.parse(req.body);
+
+    // Validate custom fields
+    const { isValid, errors } = await validateCustomFields(tenantId.toString(), 'leads', customFields);
+    if (!isValid) {
+      return errorResponse(res, null, `Custom field validation failed: ${errors.join('; ')}`, 400);
+    }
 
     const lead = new Lead({
-      ...data,
-      tenantId: req.tenant?._id,
-      followUpDate: data.followUpDate ? new Date(data.followUpDate) : undefined,
+      tenantId,
+      fixedFields: {
+        ...fixedFields,
+        followUpDate: fixedFields.followUpDate ? new Date(fixedFields.followUpDate) : undefined,
+        nextFollowUp: fixedFields.nextFollowUp ? new Date(fixedFields.nextFollowUp) : undefined,
+      },
+      customFields: customFields || {},
     });
 
     await lead.save();
-    logger.info('Lead saved. Sending notification email...');
 
-    await sendTestMail({
-      to: process.env.EMAIL_USER || '',
-      subject: `New Lead Created - ${data.name}`,
-      text: `Dear Team,
-
-A new lead has been created in the system.
-
-Details:
-- Name: ${data.name}
-- Email: ${data.email || 'N/A'}
-- Phone: ${data.phone || 'N/A'}
-- Source: ${data.source || 'N/A'}
-- Status: ${data.status || 'new'}
-- Follow-Up Date: ${data.followUpDate || 'Not Scheduled'}
-
-Regards,
-InduxCRM Notification Service`,
-    });
-
-    logger.info(`Lead created: ${data.name} for tenant ${req.tenant?._id}`);
-    res.status(201).json({ message: 'Lead created successfully', lead });
-
-  } catch (error: any) {
-    logger.error(`Create lead error: ${error.message}`);
-    res.status(500).json({ message: 'Error creating lead', error: error.message });
+    logger.info(`Lead created: ${fixedFields.name} for tenant ${tenantId}`);
+    return successResponse(
+      res,
+      {
+        id: lead._id,
+        tenantId: lead.tenantId,
+        fixedFields: lead.fixedFields,
+        customFields: lead.customFields,
+        createdAt: lead.createdAt,
+      },
+      'Lead created successfully',
+      201
+    );
+  } catch (error) {
+    logger.error(`Create lead error: ${error}`);
+    return errorResponse(res, error, 'Failed to create lead', 400);
   }
 };
 
-export const getLeads: RequestHandler = async (req: CustomRequest, res: Response): Promise<void> => {
+
+
+export const getLeads = async (req: Request, res: Response) => {
   try {
-    const leads = await Lead.find({ tenantId: req.tenant?._id });
-    res.status(200).json({ message: 'Leads fetched successfully', leads });
-  } catch (error: any) {
-    logger.error(`Get leads error: ${error.message}`);
-    res.status(500).json({ message: 'Error fetching leads', error: error.message });
+    const tenantId = req.tenant?._id;
+    if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
+
+    const leads = await Lead.find({ tenantId });
+
+    return successResponse(res, leads, 'Leads retrieved successfully', 200);
+  } catch (error) {
+    logger.error(`Get leads error: ${error}`);
+    return errorResponse(res, error, 'Failed to retrieve leads', 400);
+  }
+};
+
+
+export const updateLead = async (req: Request, res: Response) => {
+  try {
+    const tenantId = req.tenant?._id;
+    if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
+
+    const leadId = req.params.id;
+    if (!leadId) return errorResponse(res, null, 'Lead ID is required', 400);
+
+    const { fixedFields, customFields } = updateLeadSchema.parse(req.body);
+
+    // Validate custom fields
+    const { isValid, errors } = await validateCustomFields(tenantId.toString(), 'leads', customFields);
+    if (!isValid) {
+      return errorResponse(res, null, `Custom field validation failed: ${errors.join('; ')}`, 400);
+    }
+
+    const lead = await Lead.findOne({ _id: leadId, tenantId });
+    if (!lead) return errorResponse(res, null, 'Lead not found', 404);
+
+    if (fixedFields) {
+      Object.assign(lead.fixedFields, {
+        ...fixedFields,
+        followUpDate: fixedFields.followUpDate ? new Date(fixedFields.followUpDate) : lead.fixedFields.followUpDate,
+        nextFollowUp: fixedFields.nextFollowUp ? new Date(fixedFields.nextFollowUp) : lead.fixedFields.nextFollowUp,
+      });
+    }
+
+    if (customFields) {
+      lead.customFields = { ...lead.customFields, ...customFields };
+    }
+
+    await lead.save();
+
+    logger.info(`Lead updated: ${lead._id} for tenant ${tenantId}`);
+    return successResponse(res, lead, 'Lead updated successfully', 200);
+  } catch (error) {
+    logger.error(`Update lead error: ${error}`);
+    return errorResponse(res, error, 'Failed to update lead', 400);
   }
 };

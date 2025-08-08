@@ -147,32 +147,31 @@ export const createSubscription = async (req: Request, res: Response) => {
 
 export const updateSubscription = async (req: Request, res: Response) => {
   try {
-    const { tenantId, plan, billingCycle, startDate, endDate } = subscriptionSchema.parse(req.body);
-
-    const tenant = await Tenant.findByIdAndUpdate(
-      tenantId,
-      {
-        subscriptionPlan: plan,
-        billingCycle,
-        subscriptionStart: new Date(startDate),
-        subscriptionEnd: endDate ? new Date(endDate) : undefined,
-      },
-      { new: true }
-    );
-
+    const { id } = req.params;
+    const data = req.body;
+    const tenant = await Tenant.findById(id).populate('subscriptionPlan');
     if (!tenant) {
-      // return res.status(404).json({ message: 'Tenant not found' });
-      return errorResponse(res, "", 'Tenant not found', 404);
+      return errorResponse(res, null, 'Tenant not found', 404);
     }
-
-    logger.info(`Subscription updated for tenant ${tenantId}: ${plan}`);
-    res.json(tenant);
+    if (data.modules) {
+      const plan = tenant.subscriptionPlan as any;
+      const invalidModules = data.modules.filter((module: string) => !plan.modules.includes(module));
+      if (invalidModules.length > 0) {
+        return errorResponse(res, null, `Invalid modules: ${invalidModules.join(', ')}`, 400);
+      }
+    }
+    const updatedTenant = await Tenant.findByIdAndUpdate(id, data, { new: true, runValidators: true });
+    if (!updatedTenant) {
+      return errorResponse(res, null, 'Tenant not found', 404);
+    }
+    logger.info(`Subscription updated: ${id}`);
+    return successResponse(res, updatedTenant, 'Subscription updated successfully');
   } catch (error) {
     logger.error(`Update subscription error: ${error}`);
-    // res.status(500).json({ message: 'Error updating subscription', error });
-    return errorResponse(res, "", 'error updating subscription', 400);
+    return errorResponse(res, error, 'Failed to update subscription', 500);
   }
 };
+
 // Only Superadmin can call this
 export const createSubscriptionPlan = async (req: Request, res: Response) => {
   try {
@@ -226,32 +225,22 @@ export const getSubscriptionPlans = async (_: Request, res: Response) => {
 
 // Tenant Management
 export const createTenant = async (req: Request, res: Response) => {
-  console.log("tenat data from create tenant controller", req.body);
   try {
-    const data = createTenantSchema.parse(req.body);
+    const data = createSubscriptionSchema.parse(req.body);
 
-    if (await Tenant.findOne({ subdomain: data.subdomain })) {
-      return res.status(409).json({ message: 'Subdomain already taken' });
-    }
-
-    const subscriptionPlan = await SubscriptionPlan.findById(data.subscriptionPlanId);
-    if (!subscriptionPlan || subscriptionPlan.status !== 'active') {
-      // return res.status(400).json({ message: 'Invalid or inactive subscription plan' });
-      return errorResponse(res, "", 'invalidl or inactive subscription plan', 400);
-    }
+    const plan = await SubscriptionPlan.findOne({ _id: data.plan });
+    if (!plan) return errorResponse(res, null, 'Invalid subscription plan', 400);
 
     const tenant = new Tenant({
       companyName: data.companyName,
-      subdomain: data.subdomain,
-      subscriptionPlan: data.subscriptionPlanId,
-      billingCycle: subscriptionPlan.billingCycle,
-      subscriptionStart: new Date(),
-      subscriptionEnd: new Date(new Date().setFullYear(new Date().getFullYear() + 1)),
+      subscriptionPlan: data.plan,
       status: 'active',
-      modules: data.modules || ['customers', 'leads', 'quotations', 'sales-orders', 'inventory', 'amc', 'tasks'],
-      logoUrl: data.logoUrl || '',
-      primaryColor: data.primaryColor || '#000000',
-      secondaryColor: data.secondaryColor || '#FFFFFF',
+      billingCycle: data.billingCycle,
+      subscriptionStart: new Date(data.startDate),
+      subscriptionEnd: data.endDate ? new Date(data.endDate) : undefined,
+      modules: plan.modules,
+      primaryColor: '#000000',
+      secondaryColor: '#FFFFFF',
     });
 
     await tenant.save();
@@ -268,28 +257,20 @@ export const createTenant = async (req: Request, res: Response) => {
     await user.save();
 
     logger.info(`Tenant created: ${data.companyName}`);
-    // res.status(201).json({
-    //   message: 'Tenant created',
-    //   tenantId: tenant._id,
-    //   subdomain: data.subdomain,
-    //   admin: { name: data.adminName, email: data.adminEmail },
-    // });
-    return successResponse(res, "", 'tenant created', 200);
+    return successResponse(res, { tenantId: tenant._id, admin: { name: data.adminName, email: data.adminEmail } }, 'Tenant created successfully');
   } catch (error) {
     logger.error(`Create tenant error: ${error}`);
-    // res.status(500).json({ message: 'Error creating tenant', error });
-    return errorResponse(res, "", ' error creating tenant', 500);
+    return errorResponse(res, error, 'Error creating tenant', 500);
   }
 };
 
 export const getTenants = async (_: Request, res: Response) => {
   try {
     const tenants = await Tenant.find().populate('subscriptionPlan');
-    res.json(tenants);
+    return successResponse(res, tenants, 'Tenants fetched successfully');
   } catch (error) {
     logger.error(`Get tenants error: ${error}`);
-    // res.status(500).json({ message: 'Error fetching tenants', error });
-    return errorResponse(res, "", 'error fetching tenants', 500);
+    return errorResponse(res, error, 'Error fetching tenants', 500);
   }
 };
 
