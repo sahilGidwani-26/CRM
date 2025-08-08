@@ -7,7 +7,6 @@ import axios from 'axios';
 
 interface RegisterPayload {
   companyName: string;
-  subdomain: string;
   subscriptionPlanId: string;
   adminName: string;
   adminEmail: string;
@@ -36,7 +35,6 @@ interface RegisterResponse {
     tenant: {
       id: string;
       companyName: string;
-      subdomain: string;
       logoUrl: string;
       modules: string[];
     };
@@ -47,7 +45,6 @@ interface RegisterResponse {
 const Register: React.FC = () => {
   const [formData, setFormData] = useState<RegisterPayload>({
     companyName: '',
-    subdomain: '',
     subscriptionPlanId: '',
     adminName: '',
     adminEmail: '',
@@ -113,9 +110,7 @@ const Register: React.FC = () => {
         setError(response.data.error || 'Registration failed');
       }
     } catch (err: any) {
-      if (err.response?.status === 409) {
-        setError('Subdomain already taken. Please choose another.');
-      } else if (err.response?.status === 400) {
+      if (err.response?.status === 400) {
         setError('Invalid input data. Please check your details.');
       } else {
         setError('An error occurred. Please try again.');
@@ -145,15 +140,6 @@ const Register: React.FC = () => {
               name="companyName"
               placeholder="Company Name"
               value={formData.companyName}
-              onChange={handleInputChange}
-              className="w-full px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-black"
-              required
-            />
-            <input
-              type="text"
-              name="subdomain"
-              placeholder="Subdomain (e.g., induxit)"
-              value={formData.subdomain}
               onChange={handleInputChange}
               className="w-full px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-black"
               required

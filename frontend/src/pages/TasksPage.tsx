@@ -87,8 +87,14 @@ const TasksPage: React.FC = () => {
   const [taskStatus, setTaskStatus] = useState<Task["status"]>("open");
   const [taskPriority, setTaskPriority] = useState<Task["priority"]>("low");
 
+  // useEffect(() => {
+  //   setTasks(tasksData);
+  // }, [tasksData]);
+
   useEffect(() => {
-    setTasks(tasksData);
+    if (JSON.stringify(tasksData) !== JSON.stringify(tasks)) {
+      setTasks(tasksData);
+    }
   }, [tasksData]);
 
   useEffect(() => {
@@ -358,14 +364,15 @@ const TasksPage: React.FC = () => {
                     </label>
                     <Input
                       id="taskDescription"
-                      
                     >
                       <textarea
+                        id="taskDescription"
                         value={taskDescription}
                         onChange={(e) => setTaskDescription(e.target.value)}
                         className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-gray-900 min-h-[100px]"
                         placeholder="Enter task description..."
                       />
+
                     </Input>
                   </div>
                   <div>
@@ -410,20 +417,18 @@ const TasksPage: React.FC = () => {
             filteredAndSearchedTasks.map((task) => (
               <div
                 key={task._id}
-                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-4 flex flex-col transition-all hover:shadow-md ${
-                  editingTask?._id === task._id ? "ring-2 ring-gray-900" : ""
-                }`}
+                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-4 flex flex-col transition-all hover:shadow-md ${editingTask?._id === task._id ? "ring-2 ring-gray-900" : ""
+                  }`}
               >
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="text-md font-bold text-gray-900">{task.title}</h3>
                   <span
-                    className={`px-2 py-1 text-xs font-semibold rounded-full ${
-                      task.status === "completed"
-                        ? "bg-green-100 text-green-800"
-                        : task.status === "in-progress"
+                    className={`px-2 py-1 text-xs font-semibold rounded-full ${task.status === "completed"
+                      ? "bg-green-100 text-green-800"
+                      : task.status === "in-progress"
                         ? "bg-yellow-100 text-yellow-800"
                         : "bg-gray-100 text-gray-800"
-                    }`}
+                      }`}
                   >
                     {task.status}
                   </span>
@@ -441,8 +446,8 @@ const TasksPage: React.FC = () => {
                     <strong>Due:</strong>{" "}
                     {task.dueDate
                       ? new Date(task.dueDate).toLocaleDateString("en-IN", {
-                          timeZone: "Asia/Kolkata",
-                        })
+                        timeZone: "Asia/Kolkata",
+                      })
                       : "No due date"}
                   </p>
                   <p>

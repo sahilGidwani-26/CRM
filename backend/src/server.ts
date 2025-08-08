@@ -17,6 +17,7 @@ import superadminRoutes from './routes/superadmin.route';
 import expensesRoutes from './routes/expenses.routes';
 import employeeRoutes from './routes/employee.route'
 import jobRoutes from './routes/job.route'
+import customFieldRoutes from './routes/customField.routes'
 import { errorMiddleware } from './middleware/error.middleware';
 import { setupCronJobs } from './utils/cron';
 
@@ -27,6 +28,7 @@ const app = express();
 
 
 connectDB();
+
 
 app.use(helmet());
 app.use(cors());
@@ -46,6 +48,7 @@ app.use('/api/superadmin', superadminRoutes);
 app.use('/api/expenses', expensesRoutes);
 app.use('/api/employee', employeeRoutes)
 app.use('/api/jobs', jobRoutes);
+app.use('/api/custom-fields', customFieldRoutes)
 app.use(errorMiddleware);
 
 app.get('/', (_: Request, res: Response) => {

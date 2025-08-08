@@ -3,14 +3,13 @@ import { Schema, model, Document } from 'mongoose';
 export interface Tenant extends Document {
   _id: string;
   companyName: string;
-  subdomain: string;
   status: 'active' | 'inactive' | 'suspended';
-  logoUrl: string;
-  primaryColor: string;
-  secondaryColor: string;
+  logoUrl?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
   modules: string[];
   subscriptionPlan: string;
-  billingCycle: 'monthly' | 'yearly' | undefined;
+  billingCycle?: 'monthly' | 'yearly';
   subscriptionStart: Date;
   subscriptionEnd: Date;
   createdAt: Date;
@@ -20,16 +19,15 @@ export interface Tenant extends Document {
 const TenantSchema = new Schema<Tenant>(
   {
     companyName: { type: String, required: true },
-    subdomain: { type: String, required: true, unique: true },
-    logoUrl: { type: String },
-    primaryColor: { type: String },
-    secondaryColor: { type: String },
     status: { type: String, enum: ['active', 'inactive', 'suspended'], default: 'active' },
+    logoUrl: { type: String, optional: true },
+    primaryColor: { type: String, optional: true },
+    secondaryColor: { type: String, optional: true },
+    modules: { type: [String], required: true },
     subscriptionPlan: { type: String },
-    billingCycle: { type: String, enum: ['monthly', 'yearly'] },
+    billingCycle: { type: String, enum: ['monthly', 'yearly'], optional: true },
     subscriptionStart: { type: Date },
     subscriptionEnd: { type: Date },
-    modules: { type: [String], required: true },
   },
   { timestamps: true }
 );
