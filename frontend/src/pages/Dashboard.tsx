@@ -126,6 +126,7 @@ const recentLeadsData = [
 ];
 
 import type { RevenueOverview } from '../types/dashboard';
+import axios from "axios";
 
 type RevenueChartProps = {
   data: RevenueOverview[];
@@ -725,9 +726,41 @@ export default function Dashboard() {
       .catch(err => console.error(err));
 
   }, []);
+
+
+
   console.log(dashboard?.revenueOverview)
   console.log(dashboard)
   console.log(crmDashboard)
+
+  const [searchOrderTerms, setSearchOrderTerms] = useState("");
+
+  const lowerTerm = searchOrderTerms.toLowerCase();
+
+  const filteredOrders = dashboard?.recentOrders?.filter(order =>
+    order.id.toLowerCase().includes(lowerTerm) ||
+    order.customer.toLowerCase().includes(lowerTerm) ||
+    order.status.toLowerCase().includes(lowerTerm) ||
+    order.paymentMethod.toLowerCase().includes(lowerTerm) ||
+    order.amount.toString().includes(lowerTerm)
+  )
+
+
+
+
+  const [searchLeadsTerms, setLeadsOrderTerms] = useState("");
+
+  const lowerTermLeads = searchLeadsTerms.toLowerCase();
+
+  const filteredLeads = crmDashboard?.recentLeads?.filter(item =>
+    Object.values(item).some(value =>
+      String(value).toLowerCase().includes(lowerTermLeads)
+    )
+  );
+
+
+
+
 
   const [orders, setOrders] = useState(orderStatusData);
   const [leads, setLeads] = useState(recentLeadsData);
@@ -832,10 +865,32 @@ export default function Dashboard() {
     setSelectedLeads([]);
   };
 
-  const addTask = (newTask: any) => {
-    setTasks([...tasks, { ...newTask, id: Date.now(), completed: false }]);
-    setShowAddTaskModal(false);
+  const addTask = async (newTask: any) => {
+    try {
+      // Send POST request to backend
+      const token = localStorage.getItem("token"); // or however you store it
+      console.log(token)
+      const response = await axios.post(`${API_BASE_URL}/api/tasks/create-task`, newTask, {
+        // headers: {
+        //   Authorization: `Bearer ${token}`,
+        // },
+      });
+
+      // Assuming backend returns task data in response.data.data
+      const createdTask = response.data.data;
+
+      // Update local state
+
+      // Close modal
+      setShowAddTaskModal(false);
+
+      console.log("Task added successfully:", createdTask);
+    } catch (error: any) {
+      console.error("Error adding task:", error.response?.data || error.message);
+    }
   };
+
+
 
   const deleteTask = (taskId: any) => {
     setTasks(tasks.filter((task) => task.id !== taskId));
@@ -884,6 +939,9 @@ export default function Dashboard() {
   };
 
 
+
+
+
   return (
     <div className="min-h-screen bg-background p-6">
       <div className="container mx-auto space-y-10">
@@ -900,7 +958,7 @@ export default function Dashboard() {
                 <WalletMinimal className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">Rs.{dashboard?.stats.totalBalance}</div>
+                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalBalance}</div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
                   +3.6% from last month
@@ -913,7 +971,7 @@ export default function Dashboard() {
                 <Activity className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">Rs.{dashboard?.stats.totalIncome}</div>
+                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalIncome}</div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
                   +2.5% from last month
@@ -926,7 +984,7 @@ export default function Dashboard() {
                 <BriefcaseBusiness className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">Rs.{dashboard?.stats.totalExpense}</div>
+                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalExpense}</div>
                 <p className="text-xs text-red-600 flex items-center mt-1">
                   <ArrowUpRight className="mr-1 h-3.5 w-3.5 rotate-45" />
                   -6.0% from last month
@@ -939,7 +997,7 @@ export default function Dashboard() {
                 <UsersRound className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">Rs.{dashboard?.stats.totalSalesTax}</div>
+                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalSalesTax}</div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
                   +5.0% from last month
@@ -1016,7 +1074,7 @@ export default function Dashboard() {
                 <div className="flex items-center gap-3 mt-3 sm:mt-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input className="pl-9 w-full sm:w-[250px]" placeholder="Search orders..." />
+                    <Input value={searchOrderTerms} onChange={(e) => { setSearchOrderTerms(e.target.value) }} className="pl-9 w-full sm:w-[250px]" placeholder="Search orders..." />
                   </div>
                   <Button
                     variant="outline"
@@ -1084,7 +1142,7 @@ export default function Dashboard() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {dashboard?.recentOrders.map((order) => (
+                  {filteredOrders?.map((order) => (
                     <TableRow key={order.id}>
                       <TableCell>
                         <Checkbox
@@ -1254,9 +1312,9 @@ export default function Dashboard() {
                     data={
                       (crmDashboard?.salesPipeline
                         ? crmDashboard.salesPipeline.map(stage => ({
-                            ...stage,
-                            amount: typeof stage.amount === "string" ? Number(stage.amount.replace(/[^0-9.-]+/g, "")) : stage.amount
-                          }))
+                          ...stage,
+                          amount: typeof stage.amount === "string" ? Number(stage.amount.replace(/[^0-9.-]+/g, "")) : stage.amount
+                        }))
                         : salesPipelineEmptyData)
                     }
                   />
@@ -1336,16 +1394,16 @@ export default function Dashboard() {
                 <div className="flex items-center gap-3 mt-3 sm:mt-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input className="pl-9 w-full sm:w-[250px]" placeholder="Filter leads..." />
+                    <Input value={searchLeadsTerms} onChange={(e) => { setLeadsOrderTerms(e.target.value) }} className="pl-9 w-full sm:w-[250px]" placeholder="Filter leads..." />
                   </div>
-                  <Button
+                  {/* <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setShowAddLeadModal(true)}
                   >
                     <CirclePlus className="h-4 w-4 mr-1" />
                     Add Lead
-                  </Button>
+                  </Button> */}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline" size="sm">
@@ -1395,7 +1453,7 @@ export default function Dashboard() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {crmDashboard?.recentLeads?.map((lead) => (
+                  {filteredLeads?.map((lead) => (
                     <TableRow key={lead.id}>
                       <TableCell>
                         <Checkbox

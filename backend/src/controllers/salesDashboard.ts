@@ -85,7 +85,7 @@ export const getSalesDashboard = async (req: Request, res: Response, next: NextF
       SalesOrder.find({ tenantId })
         .sort({ createdAt: -1 })
         .limit(5)
-        // .populate('customerId', 'name email')
+        .populate('customerId', 'fixedFields.name fixedFields.email')
     ]);
 
     res.json({
@@ -106,13 +106,13 @@ export const getSalesDashboard = async (req: Request, res: Response, next: NextF
         image: p.image || '/placeholder.png'
       })),
       recentOrders: recentOrders.map(o => ({
-        id: o.orderNumber,
-        customer: (o.customerId as any)?.name || 'Unknown',
-        items: o.items.length,
-        amount: o.totalAmount,
-        status: o.status,
-        paymentMethod: 'Cash' // static; replace with dynamic if available
-      })),
+          id: o.orderNumber,
+          customer: (o.customerId as any)?.fixedFields?.name || 'Unknown',
+          items: o.items.length,
+          amount: o.totalAmount,
+          status: o.status,
+          paymentMethod: 'Cash'
+        }))
       // recentOrdersFull:recentOrders
     });
 
@@ -191,8 +191,8 @@ export const getCRMDashboard = async (req: Request, res: Response) => {
         value:
           totalDealsCount > 0
             ? parseFloat(
-                ((stageData.deals / totalDealsCount) * 100).toFixed(1)
-              )
+              ((stageData.deals / totalDealsCount) * 100).toFixed(1)
+            )
             : 0,
         deals: stageData.deals,
         amount: formatCurrency(stageData.amount),
