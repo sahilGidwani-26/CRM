@@ -21,6 +21,8 @@ import customFieldRoutes from './routes/customField.routes'
 import { errorMiddleware } from './middleware/error.middleware';
 import { setupCronJobs } from './utils/cron';
 
+import dashboardRoutes from './routes/dashboard';
+
 
 dotenv.config();
 
@@ -49,6 +51,9 @@ app.use('/api/expenses', expensesRoutes);
 app.use('/api/employee', employeeRoutes)
 app.use('/api/jobs', jobRoutes);
 app.use('/api/custom-fields', customFieldRoutes)
+app.use('/api/dashboard', dashboardRoutes);
+
+
 app.use(errorMiddleware);
 
 app.get('/', (_: Request, res: Response) => {
