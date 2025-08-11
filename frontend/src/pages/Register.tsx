@@ -1,5 +1,4 @@
-// Register.tsx
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FcGoogle } from 'react-icons/fc';
 import { FaGithub } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';

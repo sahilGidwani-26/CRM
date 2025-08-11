@@ -9,11 +9,8 @@ export interface Lead {
     source?: string;
     followUpDate?: string;
     leadType?: string;
-    leadName?: string;
     leadSource?: string;
     referredBy?: string;
-    mobile?: string;
-    contactPerson?: string;
     nextFollowUp?: string;
     assignee?: string;
   };

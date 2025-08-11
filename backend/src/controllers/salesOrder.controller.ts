@@ -40,13 +40,13 @@ export const getSalesOrders = async (req: Request, res: Response) => {
       const orderObj = order.toObject() as PopulatedSalesOrder;
       return {
         ...orderObj,
-        customerName: orderObj.customerId.customerName,
-        email: orderObj.customerId.email,
-        phone: orderObj.customerId.phone,
+        customerName: orderObj.customerId.fixedFields.name,
+        email: orderObj.customerId.fixedFields.email,
+        phone: orderObj.customerId.fixedFields.phone,
       };
     });
 
-    res.status(200).json({ data: transformedOrders });
+    return successResponse(res, transformedOrders, 'Sales orders fetched successfully', 200);
   } catch (error) {
     logger.error(`Get sales orders error: ${error}`);
     return errorResponse(res, error, 'Failed to fetch sales orders', 500);

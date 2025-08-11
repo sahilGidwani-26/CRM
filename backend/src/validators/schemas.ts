@@ -1,6 +1,5 @@
 import z from 'zod';
 
-
 export const subscriptionPlanSchema = z.object({
   name: z.string().min(1, 'Plan name is required'),
   description: z.string().min(1, 'Description is required'),
@@ -95,38 +94,6 @@ export const salesOrderSchema = z.object({
   totalAmount: z.number().min(0),
   status: z.enum(['pending', 'confirmed', 'shipped', 'delivered']).optional(),
 });
-
-
-const jobSchema = z.object({
-  customer: z.string().min(1, "Customer ID is required"),
-  source: z.string().min(1, "Source is required"),
-  referredBy: z.string().optional(),
-  serviceType: z.enum(["Carried by User", "Courier", "On Site", "Pickup"], { message: "Invalid service type" }),
-  jobType: z.enum(["AMC", "Free", "No Warranty", "Return", "Warranty"], { message: "Invalid job type" }),
-  assignee: z.string().min(1, "Assignee ID is required"),
-  deviceInfo: z.object({
-    deviceType: z.enum(["Laptop", "Desktop", "All in One", "Monitor", "Projector", "CCTV", "Motherboard", "Printer"], {
-      message: "Invalid device type",
-    }),
-    deviceBrand: z.string().min(1, "Device brand is required"),
-    deviceModel: z.string().min(1, "Device model is required"),
-    serialNumber: z.string().min(1, "Serial number is required"),
-    accessories: z.string().optional(),
-    storageLocation: z.string().optional(),
-    devicePassword: z.string().optional(),
-  }),
-  serviceInfo: z.object({
-    service: z.string().optional(),
-    tags: z.array(z.string()).optional(),
-    remarks: z.string().optional(),
-  }),
-  title: z.string().min(1, "Title is required"),
-  description: z.string().optional(),
-  priority: z.enum(["low", "medium", "high"]).optional(),
-  dueDate: z.string().optional(),
-  comments: z.array(z.string()).optional(),
-});
-
 
 export const customFieldSchema = z.object({
   module: z.enum(['leads', 'inventory', 'jobs', 'customers', 'tasks', 'sales_orders']),

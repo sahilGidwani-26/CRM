@@ -45,16 +45,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       if (!tenant) {
         const fetchTenant = async () => {
           try {
-            const tenantId = localStorage.getItem('tenantId');
-            if (!tenantId) {
-              throw new Error('No tenantId found in localStorage');
-            }
             const response = await axios.get<{ success: boolean; data: Tenant } | { tenant: Tenant }>(
               `${apiUrl}/api/tenants/me`,
               {
                 headers: {
                   Authorization: `Bearer ${token}`,
-                  'x-tenant-id': tenantId,
                 },
               }
             );
@@ -75,7 +70,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
               setToken(null);
               setTenant(null);
               localStorage.removeItem('token');
-              localStorage.removeItem('tenantId');
               localStorage.removeItem('tenant');
             }
           }
@@ -85,7 +79,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     } else {
       setTenant(null);
       localStorage.removeItem('token');
-      localStorage.removeItem('tenantId');
       localStorage.removeItem('tenant');
     }
   }, [token, apiUrl]);

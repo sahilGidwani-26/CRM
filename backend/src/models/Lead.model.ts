@@ -1,35 +1,3 @@
-
-// import mongoose, { Schema } from 'mongoose';
-
-// const LeadSchema = new Schema(
-//   {
-//     tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
-//     name: { type: String, required: true },
-    
-//     // Existing fields
-//     email: String,
-//     phone: String,
-//     status: { type: String, enum: ['new', 'contacted', 'qualified', 'lost'], default: 'new' },
-//     source: String,
-//     followUpDate: Date,
-//     createdAt: { type: Date, default: Date.now },
-
-//     // New fields added
-//     leadType: { type: String, default: '' },
-//     leadName: { type: String, default: '' },
-//     leadSource: { type: String, default: '' },
-//     referredBy: { type: String, default: '' },
-//     mobile: { type: String, default: '' },
-//     contactPerson: { type: String, default: '' },
-//     nextFollowUp: { type: Date, default: null },
-//     assignee: { type: String, default: '' },
-//   },
-//   { timestamps: true }
-// );
-
-// export default mongoose.model('Lead', LeadSchema);
-
-
 import mongoose, { Schema, model, Document, Types } from 'mongoose';
 
 export interface ILead extends Document {
@@ -42,11 +10,8 @@ export interface ILead extends Document {
     source?: string;
     followUpDate?: Date;
     leadType?: string;
-    leadName?: string;
     leadSource?: string;
     referredBy?: string;
-    mobile?: string;
-    contactPerson?: string;
     nextFollowUp?: Date;
     assignee?: string;
   };
@@ -66,11 +31,8 @@ const LeadSchema = new Schema<ILead>(
       source: { type: String },
       followUpDate: { type: Date },
       leadType: { type: String, default: '' },
-      leadName: { type: String, default: '' },
       leadSource: { type: String, default: '' },
       referredBy: { type: String, default: '' },
-      mobile: { type: String, default: '' },
-      contactPerson: { type: String, default: '' },
       nextFollowUp: { type: Date, default: null },
       assignee: { type: String, default: '' },
     },

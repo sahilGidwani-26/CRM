@@ -53,7 +53,7 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    setAuth(state, action: PayloadAction<AuthState>) {
+    setAuth(state:any, action: PayloadAction<AuthState>) {
       state.token = action.payload.token;
       state.tenantId = action.payload.tenantId;
       if (action.payload.tenantId) {
@@ -62,7 +62,7 @@ const authSlice = createSlice({
         localStorage.removeItem('tenantId');
       }
     },
-    logout(state) {
+    logout(state:any) {
       state.token = null;
       state.tenantId = null;
       localStorage.removeItem('token');

@@ -66,11 +66,8 @@ const fixedFieldsConfig: Record<string, any[]> = {
     { name: 'source', label: 'Source', type: 'string', required: false },
     { name: 'followUpDate', label: 'Follow-Up Date', type: 'date', required: false },
     { name: 'leadType', label: 'Lead Type', type: 'string', required: false },
-    { name: 'leadName', label: 'Lead Name', type: 'string', required: false },
     { name: 'leadSource', label: 'Lead Source', type: 'string', required: false },
     { name: 'referredBy', label: 'Referred By', type: 'string', required: false },
-    { name: 'mobile', label: 'Mobile', type: 'string', required: false },
-    { name: 'contactPerson', label: 'Contact Person', type: 'string', required: false },
     { name: 'nextFollowUp', label: 'Next Follow-Up', type: 'date', required: false },
     { name: 'assignee', label: 'Assignee', type: 'string', required: false },
   ],
@@ -97,7 +94,6 @@ const fixedFieldsConfig: Record<string, any[]> = {
     { name: 'dueDate', label: 'Due Date', type: 'date', required: false },
     { name: 'comments', label: 'Comments', type: 'array', required: false },
   ],
-  // Add for customers, sales_orders, etc.
 };
 
 

@@ -130,7 +130,7 @@ const USERS_API_URL = 'http://localhost:5000/api/employee/getemployee';
 const CLIENTS_API_URL = 'http://localhost:5000/api/customers';
 
 export default function JobsPage() {
-  const { token, subdomain } = useContext(AuthContext);
+  const { token } = useContext(AuthContext);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [showForm, setShowForm] = useState<boolean>(false);
@@ -185,19 +185,19 @@ export default function JobsPage() {
       try {
         const [jobsResponse, usersResponse, clientsResponse, customFieldsResponse, customerCustomFieldsResponse] = await Promise.all([
           fetch(API_BASE_URL, {
-            headers: { Authorization: `Bearer ${token}`, 'x-tenant-subdomain': subdomain },
+            headers: { Authorization: `Bearer ${token}` },
           }),
           fetch(USERS_API_URL, {
-            headers: { Authorization: `Bearer ${token}`, 'x-tenant-subdomain': subdomain },
+            headers: { Authorization: `Bearer ${token}` },
           }),
           fetch(CLIENTS_API_URL, {
-            headers: { Authorization: `Bearer ${token}`, 'x-tenant-subdomain': subdomain },
+            headers: { Authorization: `Bearer ${token}` },
           }),
           fetch(CUSTOM_FIELDS_URL, {
-            headers: { Authorization: `Bearer ${token}`, 'x-tenant-subdomain': subdomain },
+            headers: { Authorization: `Bearer ${token}` },
           }),
           fetch('http://localhost:5000/api/custom-fields?module=customers', {
-            headers: { Authorization: `Bearer ${token}`, 'x-tenant-subdomain': subdomain },
+            headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
 
@@ -247,7 +247,7 @@ export default function JobsPage() {
       }
     };
     fetchData();
-  }, [token, subdomain]);
+  }, [token]);
 
   useEffect(() => {
     if (editingJob) {
@@ -342,13 +342,11 @@ export default function JobsPage() {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-              'x-tenant-subdomain': subdomain,
+              Authorization: `Bearer ${token}`
             },
             body: JSON.stringify({
               module: 'jobs',
-              fields: tempCustomFields.map(f => ({ ...f, label: f.label || f.name })),
-              tenantId: subdomain,
+              fields: tempCustomFields.map(f => ({ ...f, label: f.label || f.name }))
             }),
           });
           if (!customFieldsResponse.ok) throw new Error('Failed to update custom fields');
@@ -363,8 +361,7 @@ export default function JobsPage() {
           method,
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-            'x-tenant-subdomain': subdomain,
+            Authorization: `Bearer ${token}`
           },
           body: JSON.stringify(jobData),
         });
@@ -387,7 +384,7 @@ export default function JobsPage() {
         alert(error.message || 'Failed to save job.');
       }
     },
-    [editingJob, fixedFields, customFieldsState, token, subdomain, customFields, tempCustomFields]
+    [editingJob, fixedFields, customFieldsState, token, customFields, tempCustomFields]
   );
 
   const handleSubmitCustomer = useCallback(
@@ -423,13 +420,11 @@ export default function JobsPage() {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-              'x-tenant-subdomain': subdomain,
+              Authorization: `Bearer ${token}`
             },
             body: JSON.stringify({
               module: 'customers',
-              fields: customerTempCustomFields.map(f => ({ ...f, label: f.label || f.name })),
-              tenantId: subdomain,
+              fields: customerTempCustomFields.map(f => ({ ...f, label: f.label || f.name }))
             }),
           });
           if (!customFieldsResponse.ok) throw new Error('Failed to update custom fields');
@@ -442,8 +437,7 @@ export default function JobsPage() {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-            'x-tenant-subdomain': subdomain,
+            Authorization: `Bearer ${token}`
           },
           body: JSON.stringify(customerData),
         });
@@ -463,7 +457,7 @@ export default function JobsPage() {
         alert(error.message || 'Failed to save customer.');
       }
     },
-    [customerFixedFields, customerCustomFieldsState, customerTempCustomFields, token, subdomain, customerCustomFields]
+    [customerFixedFields, customerCustomFieldsState, customerTempCustomFields, token, customerCustomFields]
   );
 
   const handleCustomFieldChange = (fieldName: string, value: string | number | boolean | string[]) => {
@@ -513,9 +507,9 @@ export default function JobsPage() {
       prev.map((f) =>
         f.id === id
           ? {
-              ...f,
-              [field]: field === 'required' ? value === 'true' : field === 'options' ? (value as string[]).filter(Boolean) : value,
-            }
+            ...f,
+            [field]: field === 'required' ? value === 'true' : field === 'options' ? (value as string[]).filter(Boolean) : value,
+          }
           : f
       )
     );
@@ -601,13 +595,12 @@ export default function JobsPage() {
         header: 'Priority',
         cell: ({ row }) => (
           <span
-            className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-              row.original.fixedFields.priority === 'high'
+            className={`px-2 py-0.5 text-xs font-semibold rounded-full ${row.original.fixedFields.priority === 'high'
                 ? 'bg-red-100 text-red-600'
                 : row.original.fixedFields.priority === 'medium'
-                ? 'bg-yellow-100 text-yellow-600'
-                : 'bg-gray-100 text-gray-600'
-            }`}
+                  ? 'bg-yellow-100 text-yellow-600'
+                  : 'bg-gray-100 text-gray-600'
+              }`}
           >
             {row.original.fixedFields.priority || 'N/A'}
           </span>
@@ -618,13 +611,12 @@ export default function JobsPage() {
         header: 'Status',
         cell: ({ row }) => (
           <span
-            className={`px-2 py-1 text-xs font-semibold rounded-sm ${
-              row.original.fixedFields.status === 'completed'
+            className={`px-2 py-1 text-xs font-semibold rounded-sm ${row.original.fixedFields.status === 'completed'
                 ? 'bg-green-100 text-green-600'
                 : row.original.fixedFields.status === 'in-progress'
-                ? 'bg-yellow-100 text-yellow-600'
-                : 'bg-gray-100 text-gray-600'
-            }`}
+                  ? 'bg-yellow-100 text-yellow-600'
+                  : 'bg-gray-100 text-gray-600'
+              }`}
           >
             {row.original.fixedFields.status || 'N/A'}
           </span>

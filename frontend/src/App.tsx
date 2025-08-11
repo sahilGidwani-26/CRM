@@ -8,7 +8,6 @@ import { SidebarProvider, useSidebar } from './components/ui/sidebar';
 import { AppSidebar } from './components/AppSidebar';
 import NavBar from './components/NavBar';
 import { cn } from '@/lib/utils';
-import Cookies from 'js-cookie';
 import JobsPage from './pages/JobsPage';
 import CustomersPage from './pages/CustomersPage';
 import SalesPage from './pages/SalesPage';
@@ -20,10 +19,11 @@ import InventoryPage from './pages/InventoryPage';
 import AmcPage from './pages/AMCPage';
 import LeadsPage from './pages/LeadsPage';
 import QuotationPrint from './pages/QuotationPrint';
+// import * as Cookies from 'js-cookie';
+import Cookies from 'js-cookie';
+import QuotationDetail from './pages/QuotationDetail';
 export default function App() {
   const defaultOpen = Cookies.get('sidebar_state') === 'true';
-
-
   return (
     <AuthProvider>
       <SidebarProvider defaultOpen={defaultOpen}>
@@ -89,6 +89,7 @@ function AppRoutes() {
       <Route path="/tasks" element={token ? <TasksPage /> : <Navigate to="/" />} />
       <Route path="/leads" element={token ? <LeadsPage /> : <Navigate to="/" />} />
       <Route path="/expenses" element={token ? <ExpensesPage /> : <Navigate to="/" />} />
+      <Route path="/quotation/:id" element={<QuotationDetail />} /> {/* New dynamic route */}
       <Route
         path="/logout"
         element={<Navigate to="/" replace state={{ logout: true }} />}

@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import { useState, useContext } from 'react';
 import { FcGoogle } from 'react-icons/fc';
 import { FaGithub } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
@@ -58,25 +58,17 @@ const LoginPage: React.FC = () => {
     setError(null);
 
     const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-    console.log('Form Data:', formData);
 
     try {
       const response = await axios.post<LoginResponse>(`${apiUrl}/api/auth/login`, formData);
-      console.log('Login Response:', response.data);
-
       if (response.data.success && response.data.data) {
         const { token, user, tenant } = response.data.data;
         localStorage.setItem('token', token);
-        localStorage.setItem('tenantId', tenant.id);
         localStorage.setItem('tenant', JSON.stringify(tenant));
         localStorage.setItem('userRole', user.role);
         setToken(token);
         setTenant(tenant);
         dispatch(setAuth({ token, tenantId: tenant.id }));
-        console.log('Stored token:', token);
-        console.log('Stored tenantId:', tenant.id);
-        console.log('Set tenant:', tenant);
-        console.log('User Data:', user);
         navigate('/dashboard');
       } else {
         setError(response.data.message || 'Login failed');
