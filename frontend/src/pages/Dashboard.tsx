@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Activity,
   ArrowUpRight,
@@ -63,18 +63,23 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import type { CRMDashboardResponse, DashboardResponse } from "@/types/dashboard";
+
+const MockData = import.meta.env.VITE_MOCK_DATA || false;
+
+
 
 // Mock Data
 const revenueChartData = [
-  { date: "Apr 3", revenue: 2200 },
-  { date: "Apr 6", revenue: 3000 },
-  { date: "Apr 9", revenue: 2000 },
-  { date: "Apr 15", revenue: 2780 },
-  { date: "Apr 22", revenue: 1890 },
-  { date: "Apr 29", revenue: 2390 },
-  { date: "May 6", revenue: 4200 },
-  { date: "May 13", revenue: 3100 },
-  { date: "May 21", revenue: 4800 },
+  { date: "025-07-24", total: 2200 },
+  { date: "Apr 6", total: 3000 },
+  { date: "Apr 9", total: 2000 },
+  { date: "025-07-24", total: 2780 },
+  { date: "Apr 22", total: 1890 },
+  { date: "Apr 29", total: 2390 },
+  { date: "May 6", total: 4200 },
+  { date: "May 13", total: 3100 },
+  { date: "May 21", total: 4800 },
 ];
 
 const bestSellingProducts = [
@@ -120,18 +125,16 @@ const recentLeadsData = [
   { id: "carmella", status: "failed", email: "carmella@hotmail.com", amount: "$721.00" },
 ];
 
-type RevenueData = {
-  date: string;
-  revenue: number;
-};
+import type { RevenueOverview } from '../types/dashboard';
+import axios from "axios";
 
 type RevenueChartProps = {
-  data: RevenueData[];
+  data: RevenueOverview[];
 };
 
 const RevenueChart: React.FC<RevenueChartProps> = ({ data }) => (
   <ResponsiveContainer width="100%" height={280}>
-    <BarChart data={data} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
+    <BarChart data={data} barSize={50} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
       <CartesianGrid strokeDasharray="3 3" vertical={false} />
       <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={10} />
       <YAxis tickLine={false} axisLine={false} tickMargin={10} />
@@ -144,7 +147,7 @@ const RevenueChart: React.FC<RevenueChartProps> = ({ data }) => (
         formatter={(value: number) => [`$${value.toLocaleString()}`, "Revenue"]}
         labelFormatter={(label: string) => `Date: ${label}`}
       />
-      <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+      <Bar dataKey="total" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
     </BarChart>
   </ResponsiveContainer>
 );
@@ -170,10 +173,10 @@ const StatusProgress: React.FC<StatusProgressProps> = ({ status, value, percenta
     status === "New Order" || status === "Completed"
       ? "text-green-500"
       : status === "In Progress"
-      ? "text-amber-500"
-      : status === "On Hold"
-      ? "text-orange-500"
-      : "text-rose-500";
+        ? "text-amber-500"
+        : status === "On Hold"
+          ? "text-orange-500"
+          : "text-rose-500";
 
   return (
     <div className="space-y-2">
@@ -189,24 +192,98 @@ const StatusProgress: React.FC<StatusProgressProps> = ({ status, value, percenta
   );
 };
 
-type LeadSourceData = {
-  name: string;
-  value: number;
-};
+// type LeadSourceData = {
+//   name: string;
+//   value: number;
+// };
 
-type LeadSourceChartProps = {
-  data: LeadSourceData[];
-};
+// type LeadSourceChartProps = {
+//   data: LeadSourceData[];
+// };
+
+// const LeadSourceChart: React.FC<LeadSourceChartProps> = ({ data }) => {
+//   const COLORS = ["#3b82f6", "#8b5cf6", "#14b8a6", "#f43f5e"];
+
+//   return (
+//     <div className="space-y-4">
+//       <ResponsiveContainer width="100%" height={200}>
+//         <PieChart>
+//           <Pie
+//             data={data}
+//             cx="50%"
+//             cy="50%"
+//             innerRadius={60}
+//             outerRadius={80}
+//             paddingAngle={2}
+//             dataKey="value"
+//             nameKey="name"
+//             stroke="none"
+//           >
+//             {data.map((index: any) => (
+//               <Cell
+//                 key={`cell-${index}`}
+//                 fill={COLORS[index % COLORS.length]}
+//                 className="hover:opacity-80 cursor-pointer"
+//               />
+//             ))}
+//           </Pie>
+//           <Legend
+//             layout="horizontal"
+//             verticalAlign="bottom"
+//             align="center"
+//             iconSize={12}
+//             wrapperStyle={{ paddingTop: 10 }}
+//           />
+//         </PieChart>
+//       </ResponsiveContainer>
+
+//       <div className="grid grid-cols-2 gap-4">
+//         {data.map((entry, index) => (
+//           <div key={entry.name} className="flex items-center gap-2">
+//             <div
+//               className="w-3 h-3 rounded-full"
+//               style={{ backgroundColor: COLORS[index] }}
+//             />
+//             <span className="text-sm font-medium">{entry.name}</span>
+//             <span className="ml-auto text-sm text-muted-foreground">
+//               {Math.round(
+//                 (entry.value /
+//                   data.reduce((sum, item) => sum + item.value, 0)) *
+//                 100
+//               )}
+//               %
+//             </span>
+//           </div>
+//         ))}
+//       </div>
+//     </div>
+//   );
+// };
+
+
+
+
+interface LeadSourceChartProps {
+  data: {
+    [key: string]: number;
+  };
+}
 
 const LeadSourceChart: React.FC<LeadSourceChartProps> = ({ data }) => {
-  const COLORS = ["#3b82f6", "#8b5cf6", "#14b8a6", "#f43f5e"];
+  const COLORS = ["#3b82f6", "#8b5cf6", "#14b8a6", "#f43f5e", "#f59e0b", "#64748b"];
+
+  // Convert object into same array format as before
+  const chartData = Object?.entries(data)?.map(([key, value]) => ({
+    name: key.charAt(0).toUpperCase() + key.slice(1),
+    value
+  }));
 
   return (
     <div className="space-y-4">
       <ResponsiveContainer width="100%" height={200}>
         <PieChart>
           <Pie
-            data={data}
+            data={chartData}
             cx="50%"
             cy="50%"
             innerRadius={60}
@@ -216,7 +293,7 @@ const LeadSourceChart: React.FC<LeadSourceChartProps> = ({ data }) => {
             nameKey="name"
             stroke="none"
           >
-            {data.map((index:any) => (
+            {chartData.map((_, index) => (
               <Cell
                 key={`cell-${index}`}
                 fill={COLORS[index % COLORS.length]}
@@ -235,18 +312,18 @@ const LeadSourceChart: React.FC<LeadSourceChartProps> = ({ data }) => {
       </ResponsiveContainer>
 
       <div className="grid grid-cols-2 gap-4">
-        {data.map((entry, index) => (
+        {chartData.map((entry, index) => (
           <div key={entry.name} className="flex items-center gap-2">
             <div
               className="w-3 h-3 rounded-full"
-              style={{ backgroundColor: COLORS[index] }}
+              style={{ backgroundColor: COLORS[index % COLORS.length] }}
             />
             <span className="text-sm font-medium">{entry.name}</span>
             <span className="ml-auto text-sm text-muted-foreground">
               {Math.round(
                 (entry.value /
-                  data.reduce((sum, item) => sum + item.value, 0)) *
-                  100
+                  chartData.reduce((sum, item) => sum + item.value, 0)) *
+                100
               )}
               %
             </span>
@@ -256,6 +333,8 @@ const LeadSourceChart: React.FC<LeadSourceChartProps> = ({ data }) => {
     </div>
   );
 };
+
+
 
 type PipelineStage = {
   name: string;
@@ -467,7 +546,7 @@ const AddLeadModal: React.FC<AddLeadModalProps> = ({ isOpen, onClose, onAdd }) =
             <label className="block text-sm font-medium mb-1">Status</label>
             <select
               value={formData.status}
-              onChange={(e:any) => setFormData({ ...formData, status: e.target.value })}
+              onChange={(e: any) => setFormData({ ...formData, status: e.target.value })}
               className="w-full p-2 border rounded-md"
             >
               <option value="success">Success</option>
@@ -539,7 +618,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({ isOpen, onClose, onAdd }) =
             <label className="block text-sm font-medium mb-1">Due Date</label>
             <select
               value={formData.dueDate}
-              onChange={(e:any) => setFormData({ ...formData, dueDate: e.target.value })}
+              onChange={(e: any) => setFormData({ ...formData, dueDate: e.target.value })}
               className="w-full p-2 border rounded-md"
             >
               <option value="Today">Today</option>
@@ -631,6 +710,58 @@ const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClose, onAd
 
 // Main Dashboard Component
 export default function Dashboard() {
+  const API_BASE_URL = import.meta.env.VITE_BASE_URL || "http://localhost:5000";
+
+  const [dashboard, setDashboard] = useState<DashboardResponse>();
+  const [crmDashboard, setCrmDashboard] = useState<CRMDashboardResponse>();
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/dashboard/sales?tenantId=687e22457d7e94b99a86c566`)
+      .then(res => res.json())
+      .then(data => setDashboard(data))
+      .catch(err => console.error(err));
+    fetch(`${API_BASE_URL}/api/dashboard/crm?tenantId=687e22457d7e94b99a86c566`)
+      .then(res => res.json())
+      .then(data => setCrmDashboard(data))
+      .catch(err => console.error(err));
+
+  }, []);
+
+
+
+  console.log(dashboard?.revenueOverview)
+  console.log(dashboard)
+  console.log(crmDashboard)
+
+  const [searchOrderTerms, setSearchOrderTerms] = useState("");
+
+  const lowerTerm = searchOrderTerms.toLowerCase();
+
+  const filteredOrders = dashboard?.recentOrders?.filter(order =>
+    order.id.toLowerCase().includes(lowerTerm) ||
+    order.customer.toLowerCase().includes(lowerTerm) ||
+    order.status.toLowerCase().includes(lowerTerm) ||
+    order.paymentMethod.toLowerCase().includes(lowerTerm) ||
+    order.amount.toString().includes(lowerTerm)
+  )
+
+
+
+
+  const [searchLeadsTerms, setLeadsOrderTerms] = useState("");
+
+  const lowerTermLeads = searchLeadsTerms.toLowerCase();
+
+  const filteredLeads = crmDashboard?.recentLeads?.filter(item =>
+    Object.values(item).some(value =>
+      String(value).toLowerCase().includes(lowerTermLeads)
+    )
+  );
+
+
+
+
+
   const [orders, setOrders] = useState(orderStatusData);
   const [leads, setLeads] = useState(recentLeadsData);
   const [tasks, setTasks] = useState([
@@ -657,20 +788,59 @@ export default function Dashboard() {
     },
   ]);
   const [products, setProducts] = useState(bestSellingProducts);
-  const [selectedOrders, setSelectedOrders] = useState([]);
+  const [selectedOrders, setSelectedOrders] = useState<(string | number)[]>([]);
   const [selectedLeads, setSelectedLeads] = useState([]);
   const [showAddOrderModal, setShowAddOrderModal] = useState(false);
   const [showAddLeadModal, setShowAddLeadModal] = useState(false);
   const [showAddTaskModal, setShowAddTaskModal] = useState(false);
   const [showAddProductModal, setShowAddProductModal] = useState(false);
 
+  const salesPipelineEmptyData = [
+    {
+      "name": "Lead",
+      "value": 0,
+      "deals": 0,
+      "amount": 0,
+      "fill": "#3b82f6"
+    },
+    {
+      "name": "Qualified",
+      "value": 0,
+      "deals": 0,
+      "amount": 0,
+      "fill": "#8b5cf6"
+    },
+    {
+      "name": "Proposal",
+      "value": 0,
+      "deals": 0,
+      "amount": 0,
+      "fill": "#14b8a6"
+    },
+    {
+      "name": "Negotiation",
+      "value": 0,
+      "deals": 0,
+      "amount": 0,
+      "fill": "#f43f5e"
+    },
+    {
+      "name": "Closed Won",
+      "value": 0,
+      "deals": 0,
+      "amount": 0,
+      "fill": "#22c55e"
+    }
+  ]
+
+
   // CRUD Operations
-  const addOrder = (newOrder:any) => {
+  const addOrder = (newOrder: any) => {
     setOrders([...orders, { ...newOrder, id: Date.now() }]);
     setShowAddOrderModal(false);
   };
 
-  const deleteOrder = (orderId:any) => {
+  const deleteOrder = (orderId: any) => {
     setOrders(orders.filter((order) => order.id !== orderId));
     setSelectedOrders(selectedOrders.filter((id) => id !== orderId));
   };
@@ -680,13 +850,13 @@ export default function Dashboard() {
     setSelectedOrders([]);
   };
 
-  const addLead = (newLead:any) => {
+  const addLead = (newLead: any) => {
     setLeads([...leads, { ...newLead, id: `lead_${Date.now()}` }]);
     setShowAddLeadModal(false);
   };
 
-  const deleteLead = (leadId:any) => {
-    setLeads(leads.filter((lead) => lead.id !== leadId));
+  const deleteLead = (leadId: any) => {
+    // setLeads(crmDashboard?.recentLeads?.filter((lead) => lead.id !== leadId));
     setSelectedLeads(selectedLeads.filter((id) => id !== leadId));
   };
 
@@ -695,56 +865,81 @@ export default function Dashboard() {
     setSelectedLeads([]);
   };
 
-  const addTask = (newTask:any) => {
-    setTasks([...tasks, { ...newTask, id: Date.now(), completed: false }]);
-    setShowAddTaskModal(false);
+  const addTask = async (newTask: any) => {
+    try {
+      // Send POST request to backend
+      const token = localStorage.getItem("token"); // or however you store it
+      console.log(token)
+      const response = await axios.post(`${API_BASE_URL}/api/tasks/create-task`, newTask, {
+        // headers: {
+        //   Authorization: `Bearer ${token}`,
+        // },
+      });
+
+      // Assuming backend returns task data in response.data.data
+      const createdTask = response.data.data;
+
+      // Update local state
+
+      // Close modal
+      setShowAddTaskModal(false);
+
+      console.log("Task added successfully:", createdTask);
+    } catch (error: any) {
+      console.error("Error adding task:", error.response?.data || error.message);
+    }
   };
 
-  const deleteTask = (taskId:any) => {
+
+
+  const deleteTask = (taskId: any) => {
     setTasks(tasks.filter((task) => task.id !== taskId));
   };
 
-  const toggleTaskCompletion = (taskId:any) => {
-    setTasks(
-      tasks.map((task) =>
-        task.id === taskId ? { ...task, completed: !task.completed } : task
-      )
-    );
+  const toggleTaskCompletion = (taskId: any) => {
+    // setTasks(
+    //   crmDashboard?.tasks?.map((task) =>
+    //     task.id === taskId ? { ...task, completed: !task.completed } : task
+    //   )
+    // );
   };
 
-  const addProduct = (newProduct:any) => {
+  const addProduct = (newProduct: any) => {
     setProducts([...products, { ...newProduct, id: Date.now() }]);
     setShowAddProductModal(false);
   };
 
-  const deleteProduct = (productId:any) => {
+  const deleteProduct = (productId: any) => {
     setProducts(products.filter((product) => product.id !== productId));
   };
 
-  const toggleOrderSelection = (orderId:any) => {
-    setSelectedOrders((prev:any) =>(
-      prev.includes(orderId)
-        ? prev.filter((id:any) => id !== orderId)
-        : [...prev, orderId]
+  const toggleOrderSelection = (id: any) => {
+    setSelectedOrders((prev: any) => (
+      prev.includes(id)
+        ? prev.filter((id: any) => id !== id)
+        : [...prev, id]
     ));
   };
 
-  const toggleLeadSelection = (leadId:any) => {
-    setSelectedLeads((prev:any) =>(
+  const toggleLeadSelection = (leadId: any) => {
+    setSelectedLeads((prev: any) => (
       prev.includes(leadId)
-        ? prev.filter((id:any) => id !== leadId)
+        ? prev.filter((id: any) => id !== leadId)
         : [...prev, leadId]
     ));
   };
 
-// Fix your functions
-const selectAllOrders = () => {
-  setSelectedOrders([]);
-};
+  // Fix your functions
+  const selectAllOrders = () => {
+    setSelectedOrders([]);
+  };
 
-const selectAllLeads = () => {
-  setSelectedLeads([]);
-};
+  const selectAllLeads = () => {
+    setSelectedLeads([]);
+  };
+
+
+
 
 
   return (
@@ -763,7 +958,7 @@ const selectAllLeads = () => {
                 <WalletMinimal className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">$103,045</div>
+                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalBalance}</div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
                   +3.6% from last month
@@ -776,7 +971,7 @@ const selectAllLeads = () => {
                 <Activity className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">$78,000</div>
+                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalIncome}</div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
                   +2.5% from last month
@@ -789,7 +984,7 @@ const selectAllLeads = () => {
                 <BriefcaseBusiness className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">$15,010</div>
+                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalExpense}</div>
                 <p className="text-xs text-red-600 flex items-center mt-1">
                   <ArrowUpRight className="mr-1 h-3.5 w-3.5 rotate-45" />
                   -6.0% from last month
@@ -802,7 +997,7 @@ const selectAllLeads = () => {
                 <UsersRound className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">$9,090</div>
+                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalSalesTax}</div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
                   +5.0% from last month
@@ -817,7 +1012,8 @@ const selectAllLeads = () => {
                 <CardDescription>Last 28 days performance</CardDescription>
               </CardHeader>
               <CardContent>
-                <RevenueChart data={revenueChartData} />
+                <RevenueChart data={dashboard?.revenueOverview ?? []} />
+                {/* <RevenueChart data={revenueChartData} /> */}
               </CardContent>
             </Card>
             <Card>
@@ -839,7 +1035,7 @@ const selectAllLeads = () => {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {products.map((product) => (
+                  {dashboard?.bestSellingProducts.map((product) => (
                     <div
                       key={product.id}
                       className="flex items-center p-2 rounded-md hover:bg-muted/50 group"
@@ -878,7 +1074,7 @@ const selectAllLeads = () => {
                 <div className="flex items-center gap-3 mt-3 sm:mt-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input className="pl-9 w-full sm:w-[250px]" placeholder="Search orders..." />
+                    <Input value={searchOrderTerms} onChange={(e) => { setSearchOrderTerms(e.target.value) }} className="pl-9 w-full sm:w-[250px]" placeholder="Search orders..." />
                   </div>
                   <Button
                     variant="outline"
@@ -931,7 +1127,7 @@ const selectAllLeads = () => {
                   <TableRow>
                     <TableHead className="w-[40px]">
                       <Checkbox
-                        checked={selectedOrders.length === orders.length}
+                        checked={selectedOrders.length === dashboard?.recentOrders.length}
                         onCheckedChange={selectAllOrders}
                         aria-label="Select all orders"
                       />
@@ -946,35 +1142,35 @@ const selectAllLeads = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {orders.map((order) => (
+                  {filteredOrders?.map((order) => (
                     <TableRow key={order.id}>
                       <TableCell>
                         <Checkbox
-                          checked={selectedOrders.includes("id")}
+                          checked={selectedOrders.includes(`${order.id}`)}
                           onCheckedChange={() => toggleOrderSelection(order.id)}
                           aria-label={`Select order ${order.id}`}
                         />
                       </TableCell>
                       <TableCell className="font-medium">#{order.id}</TableCell>
-                      <TableCell>{order.customerName}</TableCell>
-                      <TableCell>{order.qtyItems}</TableCell>
-                      <TableCell className="font-medium">${order.amount.toFixed(2)}</TableCell>
+                      <TableCell>{order.customer}</TableCell>
+                      <TableCell>{order.items}</TableCell>
+                      <TableCell className="font-medium">Rs. {order?.amount?.toFixed(2)}</TableCell>
                       <TableCell>
                         <Badge variant="secondary">{order.paymentMethod}</Badge>
                       </TableCell>
                       <TableCell>
                         <Badge
                           variant={
-                            order.status === "Completed"
-                              ? "default"
-                              : order.status === "New Order"
-                              ? "secondary"
-                              : order.status === "In Progress"
-                              ? "outline"
-                              : "destructive"
+                            order.status === "delivered"
+                              ? "default"      // success-like
+                              : order.status === "confirmed"
+                                ? "secondary"  // in-between state
+                                : order.status === "shipped"
+                                  ? "outline"  // in-progress state
+                                  : "destructive" // pending or anything else
                           }
                         >
-                          {order.status}
+                          {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
@@ -1015,7 +1211,11 @@ const selectAllLeads = () => {
             </CardContent>
           </Card>
         </section>
+
+
         <hr className="my-12 border-t border-dashed" />
+
+
         {/* CRM Dashboard Section */}
         <section>
           <div className="mb-6">
@@ -1040,7 +1240,7 @@ const selectAllLeads = () => {
                 <UsersRound className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">1,890</div>
+                <div className="text-3xl font-bold">{crmDashboard?.totals?.customers}</div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
                   +10.4% from last month
@@ -1053,7 +1253,7 @@ const selectAllLeads = () => {
                 <BriefcaseBusiness className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">102,890</div>
+                <div className="text-3xl font-bold">{crmDashboard?.totals?.deals}</div>
                 <p className="text-xs text-red-600 flex items-center mt-1">
                   <ArrowUpRight className="mr-1 h-3.5 w-3.5 rotate-45" />
                   -0.8% from last month
@@ -1066,7 +1266,7 @@ const selectAllLeads = () => {
                 <WalletMinimal className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">$435,578</div>
+                <div className="text-3xl font-bold">RS.{crmDashboard?.totals?.revenue}</div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
                   +20.1% from last month
@@ -1089,7 +1289,15 @@ const selectAllLeads = () => {
                 </div>
               </CardHeader>
               <CardContent>
-                <LeadSourceChart data={leadsBySourceData} />
+                {/* <LeadSourceChart data={leadsBySourceData} /> */}
+                <LeadSourceChart data={crmDashboard?.leadsBySource || {
+                  "email": 0,
+                  "call": 0,
+                  "social": 0,
+                  "other": 0,
+                  "null": 6,
+                  "website": 2
+                }} />
               </CardContent>
             </Card>
             <div className="flex flex-col gap-6">
@@ -1099,7 +1307,17 @@ const selectAllLeads = () => {
                   <CardDescription>Current deals in your pipeline</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <SalesPipelineChart data={salesPipelineData} />
+                  {/* <SalesPipelineChart data={salesPipelineData} /> */}
+                  <SalesPipelineChart
+                    data={
+                      (crmDashboard?.salesPipeline
+                        ? crmDashboard.salesPipeline.map(stage => ({
+                          ...stage,
+                          amount: typeof stage.amount === "string" ? Number(stage.amount.replace(/[^0-9.-]+/g, "")) : stage.amount
+                        }))
+                        : salesPipelineEmptyData)
+                    }
+                  />
                 </CardContent>
               </Card>
               <Card className="flex-1">
@@ -1121,12 +1339,11 @@ const selectAllLeads = () => {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    {tasks.map((task) => (
+                    {crmDashboard?.tasks.map((task) => (
                       <div
                         key={task.id}
-                        className={`flex items-start p-3 border rounded-lg hover:bg-muted/50 group ${
-                          task.completed ? "bg-muted/50" : ""
-                        }`}
+                        className={`flex items-start p-3 border rounded-lg hover:bg-muted/50 group ${task.completed ? "bg-muted/50" : ""
+                          }`}
                       >
                         <Checkbox
                           id={`task-${task.id}`}
@@ -1137,16 +1354,14 @@ const selectAllLeads = () => {
                         <div className="ml-3 flex-1 min-w-0">
                           <label
                             htmlFor={`task-${task.id}`}
-                            className={`font-medium ${
-                              task.completed ? "line-through text-muted-foreground" : ""
-                            }`}
+                            className={`font-medium ${task.completed ? "line-through text-muted-foreground" : ""
+                              }`}
                           >
                             {task.title}
                           </label>
                           <p
-                            className={`text-sm text-muted-foreground ${
-                              task.completed ? "line-through" : ""
-                            }`}
+                            className={`text-sm text-muted-foreground ${task.completed ? "line-through" : ""
+                              }`}
                           >
                             {task.description}
                           </p>
@@ -1179,16 +1394,16 @@ const selectAllLeads = () => {
                 <div className="flex items-center gap-3 mt-3 sm:mt-0">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input className="pl-9 w-full sm:w-[250px]" placeholder="Filter leads..." />
+                    <Input value={searchLeadsTerms} onChange={(e) => { setLeadsOrderTerms(e.target.value) }} className="pl-9 w-full sm:w-[250px]" placeholder="Filter leads..." />
                   </div>
-                  <Button
+                  {/* <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setShowAddLeadModal(true)}
                   >
                     <CirclePlus className="h-4 w-4 mr-1" />
                     Add Lead
-                  </Button>
+                  </Button> */}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline" size="sm">
@@ -1238,27 +1453,32 @@ const selectAllLeads = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {leads.map((lead) => (
+                  {filteredLeads?.map((lead) => (
                     <TableRow key={lead.id}>
                       <TableCell>
                         <Checkbox
-                          checked={selectedLeads.includes(lead.id)}
+                          // checked={selectedLeads.includes(lead.id)}
                           onCheckedChange={() => toggleLeadSelection(lead.id)}
                           aria-label={`Select lead ${lead.id}`}
                         />
                       </TableCell>
                       <TableCell>
                         <Badge
-                          variant={
-                            lead.status === "success"
-                              ? "default"
-                              : lead.status === "processing"
-                              ? "secondary"
-                              : "destructive"
+                          className={
+                            lead.status === "qualified"
+                              ? "bg-green-500 text-white"
+                              : lead.status === "new"
+                                ? "bg-blue-500 text-white"
+                                : lead.status === "contacted"
+                                  ? "bg-yellow-500 text-black"
+                                  : lead.status === "lost"
+                                    ? "bg-red-500 text-white"
+                                    : "bg-gray-300 text-black"
                           }
                         >
                           {lead.status}
                         </Badge>
+
                       </TableCell>
                       <TableCell className="font-mono">{lead.email}</TableCell>
                       <TableCell className="text-right font-medium">{lead.amount}</TableCell>
@@ -1282,7 +1502,7 @@ const selectAllLeads = () => {
               </Table>
               <div className="flex items-center justify-between mt-4">
                 <div className="text-sm text-muted-foreground">
-                  {selectedLeads.length} of {leads.length} row(s) selected
+                  {selectedLeads.length} of {crmDashboard?.recentLeads?.length} row(s) selected
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
