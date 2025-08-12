@@ -154,10 +154,12 @@ export const getCRMDashboard = async (req: Request, res: Response) => {
       email: 0,
       call: 0,
       social: 0,
+      referral: 0,
       other: 0
     };
     leadsBySourceAgg.forEach((src) => {
       leadsBySource[src._id] = src.count;
+      console.log(leadsBySource)
     });
 
     // Sales Pipeline array format

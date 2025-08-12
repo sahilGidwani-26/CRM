@@ -2996,7 +2996,7 @@ export default function LeadsPage() {
   const [showForm, setShowForm] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const pageSize = 15;
+  const pageSize = 9;
 
   // Form States
   const [fixedFields, setFixedFields] = useState({

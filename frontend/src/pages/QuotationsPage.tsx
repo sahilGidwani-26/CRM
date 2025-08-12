@@ -1966,9 +1966,9 @@
 //   );
 // }
 
-
+// QuotationPage.tsx
 import React, { useEffect, useState, useContext } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { AuthContext } from '../contexts/AuthContext';
 import {
   Table,
@@ -1989,11 +1989,10 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/checkbox';
-import { FilePenLine, Plus, Loader2, Trash2, Send, Check, X } from 'lucide-react';
+import { FilePenLine, Plus, Loader2, Trash2, Send } from 'lucide-react';
 import axios from 'axios';
 import { z } from 'zod';
 
-// Error Boundary Component
 interface ErrorBoundaryProps {
   children: React.ReactNode;
 }
@@ -2041,7 +2040,7 @@ interface Quotation {
   gstApplied: boolean;
   status: 'draft' | 'sent' | 'accepted' | 'rejected';
   createdAt: string;
-  uniqueId?: string; // Added for client URL
+  uniqueId?: string;
   notes?: string;
 }
 
@@ -2067,12 +2066,10 @@ const quotationSchema = z.object({
 
 const API_BASE_URL = 'http://localhost:5000/api/quotations';
 const CUSTOMERS_API_URL = 'http://localhost:5000/api/customers';
-const SALES_ORDERS_API_URL = 'http://localhost:5000/api/sales-orders';
 const INVENTORY_API_URL = 'http://localhost:5000/api/inventory';
 
 export default function QuotationsPage() {
   const { token } = useContext(AuthContext);
-  const navigate = useNavigate();
   const location = useLocation();
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -2081,7 +2078,6 @@ export default function QuotationsPage() {
   const [showForm, setShowForm] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [previewQuotation, setPreviewQuotation] = useState<Quotation | null>(null);
-  const [notes, setNotes] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -2103,7 +2099,6 @@ export default function QuotationsPage() {
     headers: { Authorization: `Bearer ${token}` },
   });
 
-  // Pre-fill form from lead
   useEffect(() => {
     if (location.state?.lead && location.state?.customerId) {
       const { lead, customerId } = location.state;
@@ -2120,7 +2115,6 @@ export default function QuotationsPage() {
     }
   }, [location.state]);
 
-  // Fetch data
   useEffect(() => {
     const fetchData = async () => {
       if (!token) {
@@ -2148,7 +2142,6 @@ export default function QuotationsPage() {
     fetchData();
   }, [token]);
 
-  // Set form data when editing
   useEffect(() => {
     if (editingQuotation) {
       setFormData({
@@ -2238,68 +2231,6 @@ export default function QuotationsPage() {
     setFormData({ ...formData, gstApplied: checked, totalAmount });
   };
 
-  const handleCreateSalesOrder = async (quotation: Quotation) => {
-    try {
-      const salesOrderData = {
-        customerId: typeof quotation.customerId === 'string' ? quotation.customerId : quotation.customerId._id,
-        orderNumber: `SO-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        quotationId: quotation._id,
-        items: quotation.items.map((item) => ({
-          partName: item.description,
-          description: item.description,
-          quantity: item.quantity,
-          rate: item.unitPrice,
-          warranty: '1 Year',
-          gstAmount: quotation.gstApplied ? item.total * 0.18 : 0,
-          total: item.total,
-        })),
-        totalAmount: quotation.totalAmount,
-        status: 'pending',
-      };
-
-      // Update inventory
-      for (const item of quotation.items) {
-        if (item.inventoryId) {
-          const inventoryItem = inventory.find((inv) => inv._id === item.inventoryId);
-          if (inventoryItem && inventoryItem.fixedFields.quantity >= item.quantity) {
-            await axios.put(
-              `${INVENTORY_API_URL}/${inventoryItem._id}`,
-              {
-                fixedFields: {
-                  ...inventoryItem.fixedFields,
-                  quantity: inventoryItem.fixedFields.quantity - item.quantity,
-                },
-                customFields: inventoryItem.customFields,
-              },
-              { headers: { Authorization: `Bearer ${token}` } }
-            );
-          } else {
-            throw new Error(`Insufficient inventory for ${item.description}`);
-          }
-        }
-      }
-
-      // Create sales order
-      await axios.post(SALES_ORDERS_API_URL, salesOrderData, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      // Update quotation status to accepted
-      await axios.put(`${API_BASE_URL}/${quotation._id}/status`, { status: 'accepted' }, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      // Refresh quotations
-      const response = await axiosInstance.get('/');
-      setQuotations(response.data.data || []);
-
-      navigate('/sales');
-    } catch (error: any) {
-      console.error('Error creating sales order:', error);
-      setFormError(error.message || 'Failed to create sales order.');
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -2311,19 +2242,18 @@ export default function QuotationsPage() {
         leadId: formData.leadId || undefined,
       };
       quotationSchema.parse(payload);
+      let savedQuotation;
       if (editingQuotation) {
-        await axiosInstance.put(`/${editingQuotation._id}`, payload);
-        if (formData.status === 'accepted') {
-          await handleCreateSalesOrder({ ...editingQuotation, ...payload, customerId: payload.customerId });
-        }
+        const response = await axiosInstance.put(`/${editingQuotation._id}`, payload);
+        savedQuotation = response.data.data;
       } else {
         const response = await axiosInstance.post('/', payload);
-        const newQuotation = response.data.data;
-        setPreviewQuotation(newQuotation);
-        setShowPreview(true);
+        savedQuotation = response.data.data;
       }
       const response = await axiosInstance.get('/');
       setQuotations(response.data.data || []);
+      setPreviewQuotation(savedQuotation);
+      setShowPreview(true);
       setShowForm(false);
       setEditingQuotation(null);
     } catch (error: any) {
@@ -2336,48 +2266,19 @@ export default function QuotationsPage() {
 
   const sendQuotation = async (quotation: Quotation) => {
     try {
-      const uniqueId = quotation._id; // Using _id as unique identifier
-      const url = `${window.location.origin}/quotation/${uniqueId}`; // Simulated URL
-      await axios.put(`${API_BASE_URL}/${quotation._id}`, {
-        ...quotation,
-        status: 'sent',
-        uniqueId,
-      }, { headers: { Authorization: `Bearer ${token}` } });
+      await axiosInstance.put(`/${quotation._id}/status`, { status: 'sent' });
       const response = await axiosInstance.get('/');
       setQuotations(response.data.data || []);
-      setPreviewQuotation({ ...quotation, status: 'sent', uniqueId });
+      const url = `${window.location.origin}/quotation/${quotation._id}`;
       alert(`Quotation sent! Share this URL with the client: ${url}`);
+      setShowPreview(false);
     } catch (error: any) {
       console.error('Error sending quotation:', error);
       setFormError(error.response?.data?.message || 'Failed to send quotation.');
     }
   };
 
-  const handleClientAction = async (quotation: Quotation, action: 'accept' | 'reject', notes: string) => {
-    try {
-      await axios.put(`${API_BASE_URL}/${quotation._id}`, {
-        ...quotation,
-        status: action,
-        notes,
-      }, { headers: { Authorization: `Bearer ${token}` } });
-      const response = await axiosInstance.get('/');
-      setQuotations(response.data.data || []);
-      setPreviewQuotation(null);
-      setShowPreview(false);
-      if (action === 'accept') {
-        await handleCreateSalesOrder(quotation);
-      }
-    } catch (error: any) {
-      console.error('Error processing client action:', error);
-      setFormError(error.response?.data?.message || 'Failed to process action.');
-    }
-  };
-
   const columns: ColumnDef<Quotation>[] = [
-    {
-      accessorKey: '_id',
-      header: 'Unique ID',
-    },
     {
       accessorKey: 'quotationNumber',
       header: 'Quotation Number',
@@ -2414,16 +2315,33 @@ export default function QuotationsPage() {
           >
             <FilePenLine className="h-4 w-4" />
           </Button>
-          {row.original.status === 'sent' && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleCreateSalesOrder(row.original)}
-              title="Create Sales Order"
-            >
-              Create Sales Order
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setPreviewQuotation(row.original);
+              setShowPreview(true);
+            }}
+            title="Preview Quotation"
+          >
+            <Send className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              if (window.confirm('Are you sure you want to delete this quotation?')) {
+                axiosInstance.delete(`/${row.original._id}`)
+                  .then(() => {
+                    setQuotations(quotations.filter(q => q._id !== row.original._id));
+                  })
+                  .catch(err => console.error(err));
+              }
+            }}
+            title="Delete Quotation"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
         </div>
       ),
     },
@@ -2435,293 +2353,286 @@ export default function QuotationsPage() {
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const inputStyle = 'border rounded-md p-2';
-  const labelStyle = 'text-sm font-medium';
+  const inputStyle = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-gray-900';
+  const labelStyle = 'block text-sm font-medium text-gray-700 mb-1';
 
   return (
     <ErrorBoundary>
-      <div className="p-4">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-bold">Quotations</h1>
+      <div className="min-h-screen bg-white p-4 sm:p-6 lg:p-8 font-sans text-gray-900">
+        <header className="flex justify-between items-center mb-8 pb-4 border-b">
+          <h1 className="text-2xl font-bold text-gray-800">Quotations</h1>
           <Button onClick={() => setShowForm(true)} className="flex items-center gap-2">
             <Plus className="h-4 w-4" /> Add Quotation
           </Button>
-        </div>
-
-        {isLoading ? (
-          <div className="flex justify-center">
-            <Loader2 className="h-8 w-8 animate-spin" />
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <TableHead key={header.id}>
-                      {flexRender(header.column.columnDef.header, header.getContext())}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-
-        <Dialog open={showForm} onOpenChange={setShowForm}>
-          <DialogContent className="max-w-4xl">
-            <DialogHeader>
-              <DialogTitle>{editingQuotation ? 'Edit Quotation' : 'Add Quotation'}</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {formError && <div className="text-red-500">{formError}</div>}
-              <div>
-                <label className={labelStyle}>Customer</label>
-                <Select
-                  value={formData.customerId}
-                  onValueChange={(value) => setFormData({ ...formData, customerId: value })}
-                >
-                  <SelectTrigger className={inputStyle}>
-                    <SelectValue placeholder="Select customer" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {customers.map((customer) => (
-                      <SelectItem key={customer._id} value={customer._id}>
-                        {customer.fixedFields.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className={labelStyle}>Quotation Number</label>
-                <Input
-                  value={formData.quotationNumber}
-                  onChange={(e) => setFormData({ ...formData, quotationNumber: e.target.value })}
-                  className={inputStyle}
-                  required
-                />
-              </div>
-              <div>
-                <label className={labelStyle}>Apply GST (18%)</label>
-                <Checkbox
-                  checked={formData.gstApplied}
-                  onCheckedChange={handleGstToggle}
-                  className="ml-2"
-                />
-              </div>
-              <div>
-                <label className={labelStyle}>Items</label>
-                {formData.items.map((item, index) => (
-                  <div key={index} className="flex gap-2 mb-2">
-                    <Select
-                      value={item.inventoryId || 'manual'}
-                      onValueChange={(value) => handleItemChange(index, 'inventoryId', value)}
-                    >
-                      <SelectTrigger className={inputStyle}>
-                        <SelectValue placeholder="Select inventory item" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="manual">Manual Entry</SelectItem>
-                        {inventory.map((inv) => (
-                          <SelectItem key={inv._id} value={inv._id} disabled={inv.fixedFields.quantity === 0}>
-                            {inv.fixedFields.productName} (Stock: {inv.fixedFields.quantity}, Price: ₹{inv.fixedFields.unitPrice})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Input
-                      placeholder="Description"
-                      value={item.description}
-                      onChange={(e) => handleItemChange(index, 'description', e.target.value)}
-                      className={inputStyle}
-                      required
-                      disabled={item.inventoryId !== undefined && item.inventoryId !== 'manual'}
-                    />
-                    <Input
-                      type="number"
-                      placeholder="Quantity"
-                      value={item.quantity}
-                      onChange={(e) => handleItemChange(index, 'quantity', Number(e.target.value))}
-                      className={inputStyle}
-                      required
-                      min={1}
-                    />
-                    <Input
-                      type="number"
-                      placeholder="Unit Price"
-                      value={item.unitPrice}
-                      onChange={(e) => handleItemChange(index, 'unitPrice', Number(e.target.value))}
-                      className={inputStyle}
-                      required
-                      disabled={item.inventoryId !== undefined && item.inventoryId !== 'manual'}
-                      min={0}
-                    />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleRemoveItem(index)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
-                <Button variant="outline" onClick={handleAddItem}>
-                  Add Item
-                </Button>
-              </div>
-              <div>
-                <label className={labelStyle}>Total Amount</label>
-                <Input
-                  type="number"
-                  value={formData.totalAmount.toFixed(2)}
-                  readOnly
-                  className={inputStyle}
-                />
-              </div>
-              <div>
-                <label className={labelStyle}>Status</label>
-                <Select
-                  value={formData.status}
-                  onValueChange={(value) => setFormData({ ...formData, status: value as any })}
-                >
-                  <SelectTrigger className={inputStyle}>
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="sent">Sent</SelectItem>
-                    <SelectItem value="accepted">Accepted</SelectItem>
-                    <SelectItem value="rejected">Rejected</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                  Save
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={showPreview} onOpenChange={setShowPreview}>
-          <DialogContent className="max-w-4xl">
-            <DialogHeader>
-              <DialogTitle>Quotation Preview</DialogTitle>
-            </DialogHeader>
-            {previewQuotation && (
-              <div className="space-y-4">
-                <div>
-                  <label className={labelStyle}>Unique ID:</label>
-                  <Input value={previewQuotation._id} readOnly className={inputStyle} />
-                </div>
-                <div>
-                  <label className={labelStyle}>Quotation Number:</label>
-                  <Input value={previewQuotation.quotationNumber} readOnly className={inputStyle} />
-                </div>
-                <div>
-                  <label className={labelStyle}>Customer:</label>
-                  <Input
-                    value={typeof previewQuotation.customerId === 'string' ? previewQuotation.customerId : previewQuotation.customerId.fixedFields.name}
-                    readOnly
-                    className={inputStyle}
-                  />
-                </div>
-                <div>
-                  <label className={labelStyle}>Items:</label>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Description</TableHead>
-                        <TableHead>Quantity</TableHead>
-                        <TableHead>Unit Price (₹)</TableHead>
-                        <TableHead>Total (₹)</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {previewQuotation.items.map((item, index) => (
-                        <TableRow key={index}>
-                          <TableCell>{item.description}</TableCell>
-                          <TableCell>{item.quantity}</TableCell>
-                          <TableCell>{item.unitPrice.toFixed(2)}</TableCell>
-                          <TableCell>{item.total.toFixed(2)}</TableCell>
-                        </TableRow>
+        </header>
+        <div className="max-w-full mx-auto">
+          {error && <div className="text-red-500 mb-4">{error}</div>}
+          {isLoading && <div className="text-gray-500 mb-4">Loading...</div>}
+          {!isLoading && (
+            <div className="rounded-md border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  {table.getHeaderGroups().map((headerGroup) => (
+                    <TableRow key={headerGroup.id}>
+                      {headerGroup.headers.map((header) => (
+                        <TableHead key={header.id}>
+                          {header.isPlaceholder
+                            ? null
+                            : flexRender(header.column.columnDef.header, header.getContext())}
+                        </TableHead>
                       ))}
-                    </TableBody>
-                  </Table>
-                </div>
-                <div>
-                  <label className={labelStyle}>Total Amount:</label>
-                  <Input value={previewQuotation.totalAmount.toFixed(2)} readOnly className={inputStyle} />
-                </div>
-                <div>
-                  <label className={labelStyle}>GST Applied:</label>
-                  <Input value={previewQuotation.gstApplied ? 'Yes' : 'No'} readOnly className={inputStyle} />
-                </div>
-                <div>
-                  <label className={labelStyle}>Status:</label>
-                  <Input value={previewQuotation.status} readOnly className={inputStyle} />
-                </div>
-                {previewQuotation.status === 'draft' && (
-                  <Button
-                    variant="default"
-                    onClick={() => sendQuotation(previewQuotation)}
-                    className="flex items-center gap-2"
-                  >
-                    <Send className="h-4 w-4" /> Send Quotation
-                  </Button>
-                )}
-                {previewQuotation.status === 'sent' && (
-                  <div className="space-y-2">
-                    <Button
-                      variant="default"
-                      onClick={() => handleClientAction(previewQuotation, 'accept', notes)}
-                      className="flex items-center gap-2"
-                    >
-                      <Check className="h-4 w-4" /> Accept
-                    </Button>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="destructive"
-                        onClick={() => handleClientAction(previewQuotation, 'reject', notes)}
-                        className="flex items-center gap-2"
+                    </TableRow>
+                  ))}
+                </TableHeader>
+                <TableBody>
+                  {table.getRowModel().rows.length ? (
+                    table.getRowModel().rows.map((row) => (
+                      <TableRow key={row.id}>
+                        {row.getVisibleCells().map((cell) => (
+                          <TableCell key={cell.id}>
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={columns.length} className="h-24 text-center">
+                        No quotations found.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
+          <Dialog open={showForm} onOpenChange={setShowForm}>
+            <DialogContent className="max-w-6xl">
+              <DialogHeader>
+                <DialogTitle>{editingQuotation ? 'Edit Quotation' : 'Add Quotation'}</DialogTitle>
+              </DialogHeader>
+              <div className="overflow-y-auto max-h-[70vh] pr-2">
+                {formError && <div className="text-red-500 mb-4">{formError}</div>}
+                <form onSubmit={handleSubmit} className="space-y-6">
+                  <div className="grid gap-6 mb-4 md:grid-cols-2">
+                    <div>
+                      <label htmlFor="customerId" className={labelStyle}>
+                        Customer <span className="text-red-500">*</span>
+                      </label>
+                      <Select
+                        value={formData.customerId}
+                        onValueChange={(value) => setFormData({ ...formData, customerId: value })}
                       >
-                        <X className="h-4 w-4" /> Reject
-                      </Button>
+                        <SelectTrigger className={inputStyle}>
+                          <SelectValue placeholder="Select customer" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {customers.map((customer) => (
+                            <SelectItem key={customer._id} value={customer._id}>
+                              {customer.fixedFields.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <label htmlFor="quotationNumber" className={labelStyle}>
+                        Quotation Number <span className="text-red-500">*</span>
+                      </label>
                       <Input
-                        placeholder="Add notes (optional)"
+                        id="quotationNumber"
+                        value={formData.quotationNumber}
+                        onChange={(e) => setFormData({ ...formData, quotationNumber: e.target.value })}
+                        placeholder="e.g., QUO-001"
                         className={inputStyle}
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className={labelStyle}>Apply GST (18%)</label>
+                      <Checkbox
+                        checked={formData.gstApplied}
+                        onCheckedChange={handleGstToggle}
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className={labelStyle}>Items</label>
+                      {formData.items.map((item, index) => (
+                        <div key={index} className="grid gap-4 md:grid-cols-5 mb-4 border p-4 rounded-md">
+                          <div>
+                            <label htmlFor={`inventoryId-${index}`} className={labelStyle}>
+                              Inventory Item
+                            </label>
+                            <Select
+                              value={item.inventoryId || 'manual'}
+                              onValueChange={(value) => handleItemChange(index, 'inventoryId', value)}
+                            >
+                              <SelectTrigger className={inputStyle}>
+                                <SelectValue placeholder="Select inventory item" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="manual">Manual Entry</SelectItem>
+                                {inventory.map((inv) => (
+                                  <SelectItem key={inv._id} value={inv._id} disabled={inv.fixedFields.quantity === 0}>
+                                    {inv.fixedFields.productName} (Stock: {inv.fixedFields.quantity}, Price: ₹{inv.fixedFields.unitPrice})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <label htmlFor={`description-${index}`} className={labelStyle}>
+                              Description <span className="text-red-500">*</span>
+                            </label>
+                            <Input
+                              id={`description-${index}`}
+                              placeholder="Description"
+                              value={item.description}
+                              onChange={(e) => handleItemChange(index, 'description', e.target.value)}
+                              className={inputStyle}
+                              required
+                              disabled={item.inventoryId !== undefined && item.inventoryId !== 'manual'}
+                            />
+                          </div>
+                          <div>
+                            <label htmlFor={`quantity-${index}`} className={labelStyle}>
+                              Quantity <span className="text-red-500">*</span>
+                            </label>
+                            <Input
+                              id={`quantity-${index}`}
+                              type="number"
+                              placeholder="Quantity"
+                              value={item.quantity}
+                              onChange={(e) => handleItemChange(index, 'quantity', Number(e.target.value))}
+                              className={inputStyle}
+                              required
+                              min={1}
+                            />
+                          </div>
+                          <div>
+                            <label htmlFor={`unitPrice-${index}`} className={labelStyle}>
+                              Unit Price <span className="text-red-500">*</span>
+                            </label>
+                            <Input
+                              id={`unitPrice-${index}`}
+                              type="number"
+                              placeholder="Unit Price"
+                              value={item.unitPrice}
+                              onChange={(e) => handleItemChange(index, 'unitPrice', Number(e.target.value))}
+                              className={inputStyle}
+                              required
+                              disabled={item.inventoryId !== undefined && item.inventoryId !== 'manual'}
+                              min={0}
+                            />
+                          </div>
+                          <div className="flex items-end">
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => handleRemoveItem(index)}
+                              disabled={formData.items.length === 1}
+                            >
+                              Remove
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                      <Button type="button" onClick={handleAddItem} className="mt-2">
+                        Add Item
+                      </Button>
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className={labelStyle}>Total Amount</label>
+                      <Input
+                        type="number"
+                        value={formData.totalAmount.toFixed(2)}
+                        readOnly
+                        className={inputStyle}
                       />
                     </div>
                   </div>
-                )}
+                  <DialogFooter>
+                    <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" disabled={isSubmitting}>
+                      {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                      {editingQuotation ? 'Update' : 'Create'}
+                    </Button>
+                  </DialogFooter>
+                </form>
               </div>
-            )}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setShowPreview(false)}>
-                Close
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={showPreview} onOpenChange={setShowPreview}>
+            <DialogContent className="max-w-6xl">
+              <DialogHeader>
+                <DialogTitle>Quotation Preview</DialogTitle>
+              </DialogHeader>
+              {previewQuotation && (
+                <div className="space-y-6">
+                  <div className="grid gap-6 md:grid-cols-2">
+                    <div>
+                      <label className={labelStyle}>Quotation Number</label>
+                      <Input value={previewQuotation.quotationNumber} readOnly className={inputStyle} />
+                    </div>
+                    <div>
+                      <label className={labelStyle}>Customer</label>
+                      <Input
+                        value={typeof previewQuotation.customerId === 'string' ? previewQuotation.customerId : previewQuotation.customerId.fixedFields.name}
+                        readOnly
+                        className={inputStyle}
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className={labelStyle}>Items</label>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Description</TableHead>
+                            <TableHead>Quantity</TableHead>
+                            <TableHead>Unit Price</TableHead>
+                            <TableHead>Total</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {previewQuotation.items.map((item, index) => (
+                            <TableRow key={index}>
+                              <TableCell>{item.description}</TableCell>
+                              <TableCell>{item.quantity}</TableCell>
+                              <TableCell>{item.unitPrice.toFixed(2)}</TableCell>
+                              <TableCell>{item.total.toFixed(2)}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                    <div>
+                      <label className={labelStyle}>Total Amount</label>
+                      <Input value={previewQuotation.totalAmount.toFixed(2)} readOnly className={inputStyle} />
+                    </div>
+                    <div>
+                      <label className={labelStyle}>GST Applied</label>
+                      <Input value={previewQuotation.gstApplied ? 'Yes' : 'No'} readOnly className={inputStyle} />
+                    </div>
+                    <div>
+                      <label className={labelStyle}>Status</label>
+                      <Input value={previewQuotation.status} readOnly className={inputStyle} />
+                    </div>
+                  </div>
+                  {previewQuotation.status === 'draft' && (
+                    <Button onClick={() => sendQuotation(previewQuotation)} className="mt-4">
+                      Send Quotation
+                    </Button>
+                  )}
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
     </ErrorBoundary>
   );

@@ -65,23 +65,6 @@ import {
 } from "@/components/ui/dialog";
 import type { CRMDashboardResponse, DashboardResponse } from "@/types/dashboard";
 
-const MockData = import.meta.env.VITE_MOCK_DATA || false;
-
-
-
-// Mock Data
-const revenueChartData = [
-  { date: "025-07-24", total: 2200 },
-  { date: "Apr 6", total: 3000 },
-  { date: "Apr 9", total: 2000 },
-  { date: "025-07-24", total: 2780 },
-  { date: "Apr 22", total: 1890 },
-  { date: "Apr 29", total: 2390 },
-  { date: "May 6", total: 4200 },
-  { date: "May 13", total: 3100 },
-  { date: "May 21", total: 4800 },
-];
-
 const bestSellingProducts = [
   { id: 1, name: "Red Sneakers", itemsSold: 402, image: "/red-sneakers.png" },
   { id: 2, name: "Sports Shoes", itemsSold: 316, image: "/sports-shoes.png" },
@@ -101,21 +84,6 @@ const orderStatusData = [
 ];
 
 const targetDataValue = 48;
-
-const leadsBySourceData = [
-  { name: "Social", value: 275, fill: "#3b82f6" },
-  { name: "Email", value: 200, fill: "#8b5cf6" },
-  { name: "Call", value: 287, fill: "#14b8a6" },
-  { name: "Others", value: 173, fill: "#f43f5e" },
-];
-
-const salesPipelineData = [
-  { name: "Lead", value: 42.5, deals: 235, amount: "420,500", fill: "#3b82f6" },
-  { name: "Qualified", value: 26.4, deals: 146, amount: "267,800", fill: "#8b5cf6" },
-  { name: "Proposal", value: 15.2, deals: 84, amount: "192,400", fill: "#14b8a6" },
-  { name: "Negotiation", value: 9.4, deals: 52, amount: "129,600", fill: "#f43f5e" },
-  { name: "Closed Won", value: 6.5, deals: 36, amount: "87,200", fill: "#22c55e" },
-];
 
 const recentLeadsData = [
   { id: "ken99", status: "success", email: "ken99@yahoo.com", amount: "$316.00" },
@@ -144,7 +112,7 @@ const RevenueChart: React.FC<RevenueChartProps> = ({ data }) => (
           border: "1px solid hsl(var(--border))",
           borderRadius: "6px",
         }}
-        formatter={(value: number) => [`$${value.toLocaleString()}`, "Revenue"]}
+        formatter={(value: number) => [`Rs. ${value.toLocaleString()}`, "Revenue"]}
         labelFormatter={(label: string) => `Date: ${label}`}
       />
       <Bar dataKey="total" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
@@ -510,7 +478,7 @@ const AddLeadModal: React.FC<AddLeadModalProps> = ({ isOpen, onClose, onAdd }) =
     e.preventDefault();
     onAdd({
       ...formData,
-      amount: formData.amount.startsWith("$") ? formData.amount : `$${formData.amount}`,
+      amount: formData.amount.startsWith("Rs. ") ? formData.amount : `Rs. ${formData.amount}`,
     });
     setFormData({ email: "", amount: "", status: "success" });
     onClose();
@@ -763,7 +731,7 @@ export default function Dashboard() {
 
 
   const [orders, setOrders] = useState(orderStatusData);
-  const [leads, setLeads] = useState(recentLeadsData);
+  const [leads, setLeads] = useState([recentLeadsData]);
   const [tasks, setTasks] = useState([
     {
       id: 1,
@@ -902,6 +870,7 @@ export default function Dashboard() {
     //     task.id === taskId ? { ...task, completed: !task.completed } : task
     //   )
     // );
+    console.log(taskId)
   };
 
   const addProduct = (newProduct: any) => {
@@ -1299,6 +1268,7 @@ export default function Dashboard() {
                   "website": 2
                 }} />
               </CardContent>
+              {JSON.stringify(crmDashboard?.leadsBySource)}
             </Card>
             <div className="flex flex-col gap-6">
               <Card>

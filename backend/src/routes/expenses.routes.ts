@@ -6,12 +6,10 @@ const router = Router();
 
 
 router
-    .post('/create/expenses', createExpense)
-
-
-    .get('/all/expenses', getAllExpenses)
-    .get('/expenses/:id', getExpenseById)
-    .put('/update/expenses/:id', updateExpense)
-    .delete('/delete/expenses/:id', deleteExpense)
+    .post('/', createExpense)
+    .get('/', getAllExpenses)
+    .get('/:id', getExpenseById)
+    .put(':id', updateExpense)
+    .delete('/:id', deleteExpense)
 
 export default router;
