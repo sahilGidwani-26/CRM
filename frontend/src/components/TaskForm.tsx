@@ -30,9 +30,23 @@ export default function TaskForm() {
       {msg && <Alert message={msg} variant="success" />}
       {err && <Alert message={err} variant="destructive" />}
       <h3 className="font-semibold mb-2">Add Task</h3>
-      <Input value={title} placeholder="Title" onChange={e => setTitle(e.target.value)} />
-      <Input value={customerId} placeholder="Customer ID" onChange={e => setCustomerId(e.target.value)} />
-      <Input value={status} placeholder="Status" onChange={e => setStatus(e.target.value)} />
+      <div className="space-y-2">
+        <Input 
+          value={title} 
+          placeholder="Title" 
+          onChange={e => setTitle(e.target.value)} 
+        />
+        <Input 
+          value={customerId} 
+          placeholder="Customer ID" 
+          onChange={e => setCustomerId(e.target.value)} 
+        />
+        <Input 
+          value={status} 
+          placeholder="Status" 
+          onChange={e => setStatus(e.target.value)} 
+        />
+      </div>
       <Button onClick={submit} className="mt-2">Add Task</Button>
     </div>
   );

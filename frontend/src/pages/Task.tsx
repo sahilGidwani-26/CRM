@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+
+import { useState } from 'react';
 import {
-    MoreVertical, Pencil, Trash2, PlusCircle, Ban, CircleDot,
+    MoreVertical, Pencil, Trash2, Ban, CircleDot,
     CheckCircle2, XCircle, ArrowDown, ArrowRight, ArrowUp,
     Loader2
 } from 'lucide-react';
@@ -95,7 +96,8 @@ const TaskList = () => {
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
 
-                    <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+               <Select value={selectedStatus} onValueChange={(value) => setSelectedStatus(value as Task['status'] | '')}>
+
                         <SelectTrigger className="w-40">
                             <SelectValue placeholder="Status" />
                         </SelectTrigger>
@@ -108,7 +110,8 @@ const TaskList = () => {
                         </SelectContent>
                     </Select>
 
-                    <Select value={selectedPriority} onValueChange={setSelectedPriority}>
+                   <Select value={selectedPriority} onValueChange={(value) =>setSelectedPriority(value as Task['priority'] | '') }>
+
                         <SelectTrigger className="w-40">
                             <SelectValue placeholder="Priority" />
                         </SelectTrigger>

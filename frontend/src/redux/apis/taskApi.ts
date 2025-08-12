@@ -44,8 +44,18 @@ export const taskApi = createApi({
       const token = localStorage.getItem('token');
       const tenantId = localStorage.getItem('tenantId');
 
-      if (token) headers.set('Authorization', `Bearer ${token}`);
-      if (tenantId) headers.set('x-tenant-id', tenantId);
+      if (!token) {
+        console.error('No authentication token found. Please log in.');
+        throw new Error('Authentication required');
+      }
+
+      if (!tenantId) {
+        console.error('No tenant ID found. Please select a tenant.');
+        throw new Error('Tenant selection required');
+      }
+
+      headers.set('Authorization', `Bearer ${token}`);
+      headers.set('x-tenant-id', tenantId);
 
       return headers;
     },
@@ -59,6 +69,17 @@ export const taskApi = createApi({
       }),
       transformResponse: (response: { tasks: Task[] }) => response.tasks,
       providesTags: ['task'],
+      async onQueryStarted(_arg, { queryFulfilled }) {
+        try {
+          await queryFulfilled;
+        } catch (error: any) {
+          if (error.error?.status === 401) {
+            console.error('Authentication failed. Redirecting to login...');
+            // Redirect to login page
+            window.location.href = '/login';
+          }
+        }
+      },
     }),
 
     addTask: builder.mutation<Task, NewTask>({
