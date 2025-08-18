@@ -1,4 +1,3 @@
-// QuotationDetail.tsx
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
@@ -11,13 +10,13 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Check, X } from 'lucide-react';
+import { Check, X, Download, Copy } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 
 interface Quotation {
   _id: string;
   tenantId: string;
-  customerId: { _id: string; fixedFields: { name: string; email: string; phone: string; address: string; company: string } };
+  customerId: { _id: string; fixedFields: { name: string; email: string; phone?: string; address?: string; company?: string } };
   leadId?: string;
   quotationNumber: string;
   items: { description: string; quantity: number; unitPrice: number; total: number }[];
@@ -26,6 +25,7 @@ interface Quotation {
   status: 'draft' | 'sent' | 'accepted' | 'rejected';
   createdAt: string;
   notes?: string;
+  pdfUrl?: string;
 }
 
 const API_BASE_URL = 'http://localhost:5000/api/quotations';
@@ -36,15 +36,24 @@ export default function QuotationDetail() {
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchQuotation = async () => {
       try {
         const response = await axios.get(`${API_BASE_URL}/${id}`);
         setQuotation(response.data.data);
+        if (response.data.data.pdfUrl) {
+          setPdfUrl(response.data.data.pdfUrl);
+        } else {
+          // Fetch PDF if not already generated
+          const pdfResponse = await axios.post(`${API_BASE_URL}/${id}/generate-pdf`);
+          console.log('QuotationDetail PDF response:', pdfResponse.data);
+          setPdfUrl(pdfResponse.data.data.pdfUrl);
+        }
       } catch (err: any) {
-        setError('Failed to load quotation.');
-        console.error(err);
+        console.error('Fetch quotation error:', err);
+        setError('Failed to load quotation or PDF. Check server logs.');
       } finally {
         setLoading(false);
       }
@@ -57,24 +66,19 @@ export default function QuotationDetail() {
     try {
       await axios.put(
         `${API_BASE_URL}/${id}/status`,
-        {
-          status: action,
-          notes,
-        }
+        { status: action, notes }
       );
       alert(`Quotation ${action} successfully!`);
       setQuotation({ ...quotation, status: action, notes });
     } catch (err: any) {
-      setError('Failed to process action.');
-      console.error(err);
+      console.error('Action error:', err);
+      setError('Failed to process action. Check server logs.');
     }
   };
 
   if (loading) return <div className="p-4">Loading...</div>;
   if (error) return <div className="p-4 text-red-500">{error}</div>;
   if (!quotation) return <div className="p-4">Quotation not found.</div>;
-
-  if (quotation.status !== 'sent') return <div className="p-4">This quotation is not available for action.</div>;
 
   return (
     <div className="p-4 max-w-4xl mx-auto">
@@ -123,30 +127,51 @@ export default function QuotationDetail() {
           <label className="text-sm font-medium">Status:</label>
           <Input value={quotation.status} readOnly className="border rounded-md p-2 mt-1" />
         </div>
-        <div className="space-y-2">
-          <Button
-            variant="default"
-            onClick={() => handleAction('accepted')}
-            className="flex items-center gap-2"
-          >
-            <Check className="h-4 w-4" /> Accept
-          </Button>
-          <div className="flex items-center gap-2">
+        {pdfUrl && (
+          <div>
+            <label className="text-sm font-medium">Quotation PDF:</label>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => window.open(pdfUrl, '_blank')}
+              >
+                <Download className="h-4 w-4 mr-2" /> View/Download PDF
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => navigator.clipboard.writeText(pdfUrl)}
+              >
+                <Copy className="h-4 w-4 mr-2" /> Copy PDF URL
+              </Button>
+            </div>
+          </div>
+        )}
+        {quotation.status === 'sent' && (
+          <div className="space-y-2">
             <Button
-              variant="destructive"
-              onClick={() => handleAction('rejected')}
+              variant="default"
+              onClick={() => handleAction('accepted')}
               className="flex items-center gap-2"
             >
-              <X className="h-4 w-4" /> Reject
+              <Check className="h-4 w-4" /> Accept
             </Button>
-            <Input
-              placeholder="Add notes (optional)"
-              className="border rounded-md p-2"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
+            <div className="flex items-center gap-2">
+              <Button
+                variant="destructive"
+                onClick={() => handleAction('rejected')}
+                className="flex items-center gap-2"
+              >
+                <X className="h-4 w-4" /> Reject
+              </Button>
+              <Input
+                placeholder="Add notes (optional)"
+                className="border rounded-md p-2"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

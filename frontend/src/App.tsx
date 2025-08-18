@@ -83,7 +83,7 @@ function AppRoutes() {
       <Route path="/customers" element={token ? <CustomersPage /> : <Navigate to="/" />} />
       <Route path="/sales" element={token ? <SalesPage /> : <Navigate to="/" />} />
       <Route path="/quotations" element={token ? <QuotationsPage /> : <Navigate to="/" />} />
-      <Route path="/quotation/:id" element={<QuotationDetail/ >}/>
+      <Route path="/quotations/:id" element={<QuotationDetail/ >}/>
       <Route path="/inventory" element={token ? <InventoryPage /> : <Navigate to="/" />} />
       <Route path="/quotationsPrint" element={<QuotationPrint />} />
       <Route path="/employees" element={token ? <EmployeesPage /> : <Navigate to="/" />} />

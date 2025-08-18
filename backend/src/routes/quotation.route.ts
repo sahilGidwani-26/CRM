@@ -16,7 +16,7 @@
 
 
 import { Router } from 'express';
-import { createQuotation, getQuotationById, getQuotations, publicUpdateQuotationStatus, updateQuotation } from '../controllers/quotation.controller';
+import { createQuotation, getQuotationById, getQuotations, publicUpdateQuotationStatus, updateQuotation, sendQuotation, generatePdf } from '../controllers/quotation.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { tenantMiddleware } from '../middleware/tenant.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
@@ -27,6 +27,8 @@ router.post('/', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sal
 router.get('/', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), getQuotations);
 router.put('/:id', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), updateQuotation);
 router.put('/:id/status', publicUpdateQuotationStatus);
-router.get('/:id', getQuotationById)
+router.get('/:id', getQuotationById);
+router.post('/:id/send', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), sendQuotation); // Add send route
+router.post('/:id/generate-pdf', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), generatePdf); // Add generate PDF route
 
 export default router;

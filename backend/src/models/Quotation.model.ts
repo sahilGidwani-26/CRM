@@ -68,7 +68,7 @@ const QuotationSchema = new Schema(
         description: String,
         quantity: Number,
         unitPrice: Number,
-        total: Number,
+        total: { type: Number, required: true },
       },
     ],
     totalAmount: { type: Number, default: 0 },
@@ -76,7 +76,7 @@ const QuotationSchema = new Schema(
     status: { type: String, enum: ['draft', 'sent', 'accepted', 'rejected'], default: 'draft' },
     notes: { type: String, default: '' }, // Added for rejection notes
     pdfUrl: { type: String },
-    terms: { type: String }, 
+    terms: { type: String },
     createdAt: { type: Date, default: Date.now },
   },
   { timestamps: true }
