@@ -16,6 +16,8 @@ interface AuthContextType {
   setToken: (token: string | null) => void;
   tenant: Tenant | null;
   setTenant: (tenant: Tenant | null) => void;
+  userType: 'admin' | 'employee' | null;
+  setUserType: (userType: 'admin' | 'employee' | null) => void;
 }
 
 export const AuthContext = createContext<AuthContextType>({
@@ -23,6 +25,8 @@ export const AuthContext = createContext<AuthContextType>({
   setToken: () => {},
   tenant: null,
   setTenant: () => {},
+  userType: null,
+  setUserType: () => {},
 });
 
 interface AuthProviderProps {
@@ -35,13 +39,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     const tenantData = localStorage.getItem('tenant');
     return tenantData ? JSON.parse(tenantData) : null;
   });
+  const [userType, setUserType] = useState<'admin' | 'employee' | null>(localStorage.getItem('userType') as 'admin' | 'employee' | null);
 
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
   useEffect(() => {
     if (token) {
       localStorage.setItem('token', token);
-      // If tenant is already set from login, no need to fetch
       if (!tenant) {
         const fetchTenant = async () => {
           try {
@@ -65,12 +69,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
             localStorage.setItem('tenant', JSON.stringify(tenantData));
           } catch (error: any) {
             console.error('Failed to fetch tenant:', error.response?.data || error.message);
-            // Don't clear token unless critical (e.g., unauthorized)
             if (error.response?.status === 401 || error.response?.status === 403) {
               setToken(null);
               setTenant(null);
+              setUserType(null);
               localStorage.removeItem('token');
               localStorage.removeItem('tenant');
+              localStorage.removeItem('userType');
             }
           }
         };
@@ -78,13 +83,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       }
     } else {
       setTenant(null);
+      setUserType(null);
       localStorage.removeItem('token');
       localStorage.removeItem('tenant');
+      localStorage.removeItem('userType');
     }
   }, [token, apiUrl]);
 
   return (
-    <AuthContext.Provider value={{ token, setToken, tenant, setTenant }}>
+    <AuthContext.Provider value={{ token, setToken, tenant, setTenant, userType, setUserType }}>
       {children}
     </AuthContext.Provider>
   );

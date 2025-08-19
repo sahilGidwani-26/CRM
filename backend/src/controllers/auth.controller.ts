@@ -7,6 +7,8 @@ import Tenant from '../models/Tenant.model';
 import { SubscriptionPlan } from '../models/SubscriptionPlan.model';
 import { logger } from '../utils/logger';
 import { successResponse, errorResponse } from '../utils/response';
+import Employee from '../models/Employee.model';
+
 
 const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -26,7 +28,9 @@ export const login = async (req: Request, res: Response) => {
     const { email, password } = loginSchema.parse(req.body);
 
     // Find user by email
-    const user = await User.findOne({ email }).populate('tenantId');
+    // const user = await User.findOne({ email }).populate('tenantId');
+     const user = await Employee.findOne({ email });
+     console.log(user)
     if (!user) {
       logger.error(`Login failed: User not found for email ${email}`);
       return errorResponse(res, null, 'Invalid email or password', 401);
@@ -127,5 +131,84 @@ export const register = async (req: Request, res: Response) => {
   } catch (error) {
     logger.error(`Register error: ${error}`);
     return errorResponse(res, error, 'Failed to register user', 500);
+  }
+};
+
+export const unifiedLogin = async (req: Request, res: Response) => {
+  try {
+    const { email, password } = loginSchema.parse(req.body);
+
+    // Check User model (admin)
+    let user = await User.findOne({ email }).populate('tenantId');
+    let userType: 'admin' | 'employee' = 'admin';
+    let loginUser: any = user;
+
+    // If not found in User, check Employee model
+    if (!user) {
+      loginUser = await Employee.findOne({ email });
+      userType = 'employee';
+    }
+
+    if (!loginUser) {
+      logger.error(`Unified login failed: No user/employee found for email ${email}`);
+      return errorResponse(res, null, 'Invalid email or password', 401);
+    }
+
+    // Verify tenant
+    const tenant = await Tenant.findById(loginUser.tenantId);
+    if (!tenant || tenant.status !== 'active') {
+      logger.error(`Unified login failed: Tenant not found or inactive for email ${email}`);
+      return errorResponse(res, null, 'Tenant not found or inactive', 404);
+    }
+
+    // Verify password
+    const isMatch = await bcrypt.compare(password, loginUser.password);
+    if (!isMatch) {
+      logger.error(`Unified login failed: Invalid password for email ${email}`);
+      return errorResponse(res, null, 'Invalid email or password', 401);
+    }
+
+    // Generate JWT
+    const token = jwt.sign(
+      {
+        id: loginUser._id,
+        email: loginUser.email,
+        role: loginUser.role,
+        tenantId: loginUser.tenantId,
+        userType,
+      },
+      process.env.JWT_SECRET || 'defaultSecret',
+      { expiresIn: '24h' }
+    );
+
+    // Prepare response
+    const responseData = {
+      token,
+      user: {
+        id: loginUser._id,
+        name: loginUser.name,
+        email: loginUser.email,
+        role: loginUser.role,
+        userType,
+        ...(userType === 'employee' && {
+          phone: loginUser.phone,
+          jobTitle: loginUser.jobTitle,
+          department: loginUser.department,
+        }),
+      },
+      tenant: {
+        id: tenant._id,
+        companyName: tenant.companyName,
+        logoUrl: tenant.logoUrl,
+        status: tenant.status,
+        modules: tenant.modules,
+      },
+    };
+
+    logger.info(`${userType.charAt(0).toUpperCase() + userType.slice(1)} logged in: ${email}`);
+    return successResponse(res, responseData, `${userType.charAt(0).toUpperCase() + userType.slice(1)} logged in successfully`);
+  } catch (error) {
+    logger.error(`Unified login error: ${error}`);
+    return errorResponse(res, error, 'Failed to log in', 500);
   }
 };

@@ -30,6 +30,10 @@ interface LoginResponse {
       name: string;
       email: string;
       role: string;
+      userType: 'admin' | 'employee';
+      phone?: string;
+      jobTitle?: string;
+      department?: string;
     };
     tenant: Tenant;
   };
@@ -44,7 +48,7 @@ const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const navigate = useNavigate();
-  const { setToken, setTenant } = useContext(AuthContext);
+  const { setToken, setTenant, setUserType } = useContext(AuthContext);
   const dispatch = useDispatch();
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -60,16 +64,34 @@ const LoginPage: React.FC = () => {
     const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
     try {
-      const response = await axios.post<LoginResponse>(`${apiUrl}/api/auth/login`, formData);
+      // const response = await axios.post<LoginResponse>(`${apiUrl}/api/auth/unified-login`, formData);
+      const response = await axios.post<LoginResponse>(
+      `${apiUrl}/api/auth/unified-login`,
+      formData,
+      {
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+        },
+      }
+    );
       if (response.data.success && response.data.data) {
         const { token, user, tenant } = response.data.data;
         localStorage.setItem('token', token);
         localStorage.setItem('tenant', JSON.stringify(tenant));
         localStorage.setItem('userRole', user.role);
+        localStorage.setItem('userType', user.userType);
         setToken(token);
         setTenant(tenant);
-        dispatch(setAuth({ token, tenantId: tenant.id }));
-        navigate('/dashboard');
+        setUserType(user.userType);
+        dispatch(setAuth({ token, tenantId: tenant.id, userType: user.userType }));
+
+        // Redirect based on userType
+        if (user.userType === 'admin') {
+          navigate('/admin-dashboard');
+        } else {
+          navigate('/employee-dashboard');
+        }
       } else {
         setError(response.data.message || 'Login failed');
       }

@@ -15,11 +15,11 @@ const router = Router();
 router.use(authMiddleware, tenantMiddleware);
 
 // router.post('/', roleMiddleware(['admin']), createEmployee);
-router.get('/getemployee', roleMiddleware(['admin', 'sales', 'technician']), getEmployees);// router.put('/:id', roleMiddleware(['admin']), updateEmployee);
 // router.delete('/:id', roleMiddleware(['admin']), deleteEmployee);
 
+router.get('/getemployee', roleMiddleware(['admin', 'sales', 'technician']), getEmployees);// router.put('/:id', roleMiddleware(['admin']), updateEmployee);
 router.post('/', roleMiddleware(['admin']), createEmployee);
-router.post('/login', loginEmployee);
+// router.post('/login', loginEmployee);
 
 export default router;
 
