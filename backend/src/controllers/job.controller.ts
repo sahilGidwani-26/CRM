@@ -7,6 +7,7 @@ import { logger } from '../utils/logger';
 import { errorResponse, successResponse } from '../utils/response';
 import CategoryModel from '../models/Category.model';
 import JobsModel from 'src/models/Jobs.model';
+import mongoose from 'mongoose';
 
 const objectIdSchema = z.string().refine((val) => isValidObjectId(val), {
   message: 'Invalid ObjectId format',
@@ -79,20 +80,45 @@ export const createJob = async (req: Request, res: Response) => {
   }
 };
 
+// export const getJobs = async (req: Request, res: Response) => {
+//   try {
+//     const tenantId = req.tenant?._id;
+//     if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
+
+//     const jobs = await JobsModel.find({ tenantId }).populate('fixedFields.customer fixedFields.assignee fixedFields.category')
+
+//     logger.info(`Fetched jobs for tenant ${tenantId}`);
+//     return successResponse(res, jobs, 'Jobs fetched successfully');
+//   } catch (error) {
+//     logger.error(`Get jobs error: ${error}`);
+//     return errorResponse(res, error, 'Failed to fetch jobs', 500);
+//   }
+// };
+
 export const getJobs = async (req: Request, res: Response) => {
   try {
     const tenantId = req.tenant?._id;
     if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
 
-    const jobs = await JobsModel.find({ tenantId }).populate('fixedFields.customer fixedFields.assignee fixedFields.category')
+    // const query = { tenantId };
+    const query: {
+      tenantId: string | mongoose.Types.ObjectId;
+      'fixedFields.assignee'?: string;
+    } = { tenantId: tenantId.toString() };
 
-    logger.info(`Fetched jobs for tenant ${tenantId}`);
-    return successResponse(res, jobs, 'Jobs fetched successfully');
+    if (req.user?.role !== 'admin') {
+      query['fixedFields.assignee'] = req.user!.id.toString();
+    }
+
+
+    const jobs = await JobsModel.find(query);
+    return successResponse(res, jobs, 'Jobs fetched successfully', 200);
   } catch (error) {
     logger.error(`Get jobs error: ${error}`);
     return errorResponse(res, error, 'Failed to fetch jobs', 500);
   }
 };
+
 
 export const updateJob = async (req: Request, res: Response) => {
   try {

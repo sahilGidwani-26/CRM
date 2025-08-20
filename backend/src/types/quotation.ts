@@ -53,6 +53,7 @@ export interface Quotation extends Document {
   items: Item[];
   totalAmount: number;
   gstApplied: boolean;
+  category: 'jobs' | 'leads';
   status: 'draft' | 'sent' | 'accepted' | 'rejected';
   notes?: string;
   pdfUrl?: string;

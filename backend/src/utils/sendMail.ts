@@ -44,10 +44,10 @@ const transporter = nodemailer.createTransport({
   service: 'gmail',
   auth: { user: 'laxmanjadhavjl@gmail.com', pass: 'tqyeozjjslxwzsyz' },
 });
-transporter.verify().then(() => console.log('SMTP OK')).catch((err) => console.error('SMTP Error:', err));
+transporter.verify().then(() => console.log('SMTP OK')).catch((err:any) => console.error('SMTP Error:', err));
 transporter.sendMail({
   from: 'laxmanjadhavjl@gmail.com',
   to: 'laxmanjadhavjj@gmail.com',
   subject: 'Test',
   text: 'Test email',
-}).then((info) => console.log('Sent:', info.messageId)).catch((err) => console.error('Error:', err));
+}).then((info:any) => console.log('Sent:', info.messageId)).catch((err:any) => console.error('Error:', err));

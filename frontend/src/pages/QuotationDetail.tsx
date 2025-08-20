@@ -22,6 +22,7 @@ interface Quotation {
   items: { description: string; quantity: number; unitPrice: number; total: number }[];
   totalAmount: number;
   gstApplied: boolean;
+  category: 'jobs' | 'leads';
   status: 'draft' | 'sent' | 'accepted' | 'rejected';
   createdAt: string;
   notes?: string;
@@ -61,18 +62,40 @@ export default function QuotationDetail() {
     fetchQuotation();
   }, [id]);
 
-  const handleAction = async (action: 'accepted' | 'rejected') => {
+  // const handleAction = async (action: 'accepted' | 'rejected') => {
+  //   if (!quotation) return;
+  //   try {
+  //     await axios.put(
+  //       `${API_BASE_URL}/${id}/status`,
+  //       { status: action, notes }
+  //     );
+  //     alert(`Quotation ${action} successfully!`);
+  //     setQuotation({ ...quotation, status: action, notes });
+  //   } catch (err: any) {
+  //     console.error('Action error:', err);
+  //     setError('Failed to process action. Check server logs.');
+  //   }
+  // };
+
+
+  const handleAction = async (action: 'accept' | 'reject') => {
     if (!quotation) return;
     try {
+      const newStatus = action === 'accept' ? 'accepted' : 'rejected';
       await axios.put(
-        `${API_BASE_URL}/${id}/status`,
-        { status: action, notes }
+        `${API_BASE_URL}/${id}`,
+        {
+          ...quotation,
+          status: newStatus,
+          notes,
+        },
+        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
       );
-      alert(`Quotation ${action} successfully!`);
-      setQuotation({ ...quotation, status: action, notes });
+      alert(`Quotation ${newStatus}ed successfully!`);
+      window.location.href = '/quotations';
     } catch (err: any) {
-      console.error('Action error:', err);
-      setError('Failed to process action. Check server logs.');
+      setError('Failed to process action.');
+      console.error(err);
     }
   };
 
@@ -87,6 +110,10 @@ export default function QuotationDetail() {
         <div>
           <label className="text-sm font-medium">Quotation Number:</label>
           <Input value={quotation.quotationNumber} readOnly className="border rounded-md p-2 mt-1" />
+
+           <label className="text-sm font-medium">Quotation Category:</label>
+          <Input value={quotation.category} readOnly className="border rounded-md p-2 mt-1" />
+       
         </div>
         <div>
           <label className="text-sm font-medium">Customer:</label>
@@ -150,7 +177,7 @@ export default function QuotationDetail() {
           <div className="space-y-2">
             <Button
               variant="default"
-              onClick={() => handleAction('accepted')}
+              onClick={() => handleAction('accept')}
               className="flex items-center gap-2"
             >
               <Check className="h-4 w-4" /> Accept
@@ -158,7 +185,7 @@ export default function QuotationDetail() {
             <div className="flex items-center gap-2">
               <Button
                 variant="destructive"
-                onClick={() => handleAction('rejected')}
+                onClick={() => handleAction('reject')}
                 className="flex items-center gap-2"
               >
                 <X className="h-4 w-4" /> Reject

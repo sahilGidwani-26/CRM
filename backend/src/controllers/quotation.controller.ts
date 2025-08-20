@@ -16,7 +16,7 @@ const GST_RATE = 0.18; // 18% GST
 
 const quotationSchema = z.object({
   customerId: z.string().min(1, 'Customer ID is required'),
-  leadId: z.string().optional(),
+  // leadId: z.string().optional(),
   quotationNumber: z.string().min(1, 'Quotation number is required'),
   items: z
     .array(
@@ -32,6 +32,7 @@ const quotationSchema = z.object({
   totalAmount: z.number().min(0, 'Total amount must be non-negative').optional(),
   gstApplied: z.boolean().optional(),
   status: z.enum(['draft', 'sent', 'accepted', 'rejected']).optional(),
+  category: z.enum(['jobs', 'leads']).optional(),
   notes: z.string().optional(),
 });
 
@@ -84,11 +85,65 @@ const quotationSchema = z.object({
 // };
 
 
+// export const createQuotation = async (req: Request, res: Response) => {
+//   try {
+//     if (!req.tenant?._id) {
+//       return errorResponse(res, null, 'Tenant not found', 401);
+//     }
+//     const data = quotationSchema.parse(req.body);
+//     const { items = [], gstApplied = false } = data;
+
+//     // Set quotationNumber if not provided
+//     if (!data.quotationNumber) {
+//       data.quotationNumber = await getNextQuotationNumber(req.tenant._id.toString());
+//     }
+
+//     // Validate inventory items
+//     for (const item of items) {
+//       if (item.inventoryId) {
+//         const inventory = await Inventory.findById(item.inventoryId);
+//         if (!inventory) {
+//           return errorResponse(res, null, `Inventory item ${item.description} not found`, 400);
+//         }
+//         if (inventory.fixedFields.quantity < item.quantity) {
+//           return errorResponse(res, null, `Insufficient stock for ${item.description}`, 400);
+//         }
+//         item.unitPrice = inventory.fixedFields.unitPrice;
+//         item.description = inventory.fixedFields.productName;
+//         item.total = item.quantity * item.unitPrice;
+//       } else {
+//         item.total = item.quantity * item.unitPrice;
+//       }
+//     }
+
+//     const subtotal = items.reduce((sum, item) => sum + (item.total ?? 0), 0);
+//     const totalAmount = gstApplied ? subtotal * (1 + GST_RATE) : subtotal;
+
+//     const quotation = new Quotation({
+//       ...data,
+//       tenantId: req.tenant._id,
+//       items,
+//       totalAmount: data.totalAmount || totalAmount,
+//     });
+//     await quotation.save();
+//     logger.info(`Quotation created: ${data.quotationNumber} for tenant ${req.tenant._id}`);
+//     return successResponse(res, quotation, 'Quotation created successfully', 201);
+//   } catch (error) {
+//     logger.error(`Create quotation error: ${error}`);
+//     return errorResponse(res, error, 'Failed to create quotation', 500);
+//   }
+// };
+
+
 export const createQuotation = async (req: Request, res: Response) => {
   try {
     if (!req.tenant?._id) {
       return errorResponse(res, null, 'Tenant not found', 401);
     }
+    if (!req.user?.id) {
+      return errorResponse(res, null, 'User not authenticated', 401);
+    }
+
     const data = quotationSchema.parse(req.body);
     const { items = [], gstApplied = false } = data;
 
@@ -123,9 +178,10 @@ export const createQuotation = async (req: Request, res: Response) => {
       tenantId: req.tenant._id,
       items,
       totalAmount: data.totalAmount || totalAmount,
+      assignee: req.user.id.toString(), // Set assignee to the logged-in employee
     });
     await quotation.save();
-    logger.info(`Quotation created: ${data.quotationNumber} for tenant ${req.tenant._id}`);
+    logger.info(`Quotation created: ${data.quotationNumber} for tenant ${req.tenant._id} by employee ${req.user.id}`);
     return successResponse(res, quotation, 'Quotation created successfully', 201);
   } catch (error) {
     logger.error(`Create quotation error: ${error}`);
@@ -133,9 +189,39 @@ export const createQuotation = async (req: Request, res: Response) => {
   }
 };
 
+// export const getQuotations = async (req: Request, res: Response) => {
+//   try {
+//     const quotations = await Quotation.find({ tenantId: req.tenant?._id })
+//       .populate('customerId')
+//       .populate('items.inventoryId');
+//     return successResponse(res, quotations, 'Quotations fetched successfully', 200);
+//   } catch (error) {
+//     logger.error(`Get quotations error: ${error}`);
+//     return errorResponse(res, error, 'Failed to fetch quotations', 500);
+//   }
+// };
+
+
 export const getQuotations = async (req: Request, res: Response) => {
   try {
-    const quotations = await Quotation.find({ tenantId: req.tenant?._id })
+    const tenantId = req.tenant?._id;
+    if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
+    if (!req.user?.id) return errorResponse(res, null, 'User not authenticated', 401);
+
+    // const query: { tenantId: mongoose.Types.ObjectId; assignee?: string } = { tenantId };
+    const query: {
+      // if (req.user.role !== 'admin') {
+      //   query.assignee = req.user.id.toString(); // Filter by employee ID
+      // }
+      tenantId: string | mongoose.Types.ObjectId;
+      'fixedFields.assignee'?: string;
+    } = { tenantId };
+
+    if (req.user.role !== 'admin') {
+      query['fixedFields.assignee'] = req.user.id.toString();
+    }
+
+    const quotations = await Quotation.find(query)
       .populate('customerId')
       .populate('items.inventoryId');
     return successResponse(res, quotations, 'Quotations fetched successfully', 200);
@@ -144,6 +230,7 @@ export const getQuotations = async (req: Request, res: Response) => {
     return errorResponse(res, error, 'Failed to fetch quotations', 500);
   }
 };
+
 
 export const getQuotationById = async (req: Request, res: Response) => {
   try {
