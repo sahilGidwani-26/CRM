@@ -81,7 +81,7 @@ const LeadSchema = new Schema<ILead>(
       leadSource: { type: String, default: '' },
       referredBy: { type: String, default: '' },
       nextFollowUp: { type: Date, default: null },
-      assignee: { type: String, default: '' },
+      assignee: { type: Schema.Types.ObjectId, ref: 'Employee' }, // Reference to Employee
     },
     customFields: { type: Schema.Types.Mixed, default: {} }, // Store tenant-specific fields
     quotationId: { type: Schema.Types.ObjectId, ref: 'Quotation' }, // Added

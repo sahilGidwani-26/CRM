@@ -60,7 +60,7 @@ const QuotationSchema = new Schema(
   {
     tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
     customerId: { type: Schema.Types.ObjectId, required: true, ref: 'Customer' },
-    leadId: { type: Schema.Types.ObjectId, ref: 'Lead' }, // Link to lead
+    // leadId: { type: Schema.Types.ObjectId, ref: 'Lead' }, // Link to lead
     quotationNumber: { type: String, required: true, unique: true },
     items: [
       {
@@ -74,7 +74,9 @@ const QuotationSchema = new Schema(
     totalAmount: { type: Number, default: 0 },
     gstApplied: { type: Boolean, default: false }, // Whether GST is applied
     status: { type: String, enum: ['draft', 'sent', 'accepted', 'rejected'], default: 'draft' },
+    category: { type: String, enum: ['jobs', 'leads'], default: 'leads'},
     notes: { type: String, default: '' }, // Added for rejection notes
+    assignee: { type: String, required: false }, // Add assignee field
     pdfUrl: { type: String },
     terms: { type: String },
     createdAt: { type: Date, default: Date.now },
