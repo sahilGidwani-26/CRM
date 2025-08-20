@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams} from 'react-router-dom';
 import axios from 'axios';
 import {
   Table,
@@ -109,8 +109,10 @@ export default function QuotationDetail() {
       <div className="space-y-4">
         <div>
           <label className="text-sm font-medium">Quotation Number:</label>
-          <Input value={quotation.quotationNumber} readOnly className="border rounded-md p-2 mt-1" />
 
+
+          <Input value={quotation.quotationNumber} className="border rounded-md p-2 mt-1" />
+        
            <label className="text-sm font-medium">Quotation Category:</label>
           <Input value={quotation.category} readOnly className="border rounded-md p-2 mt-1" />
        
