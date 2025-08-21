@@ -22,7 +22,11 @@ import QuotationPrint from './pages/QuotationPrint';
 // import * as Cookies from 'js-cookie';
 import Cookies from 'js-cookie';
 import QuotationDetail from './pages/QuotationDetail';
+
+import Profile from './components/Profile';
+
 import QuotationDetailPage from './pages/QuoationDetailPage';
+
 export default function App() {
   const defaultOpen = Cookies.get('sidebar_state') === 'true';
   return (
@@ -99,6 +103,7 @@ function AppRoutes() {
       />
       <Route path="/account" element={<div>Account Page</div>} />
       <Route path="/download-app" element={<div>Download App Page</div>} />
+      <Route path="/profile" element={<Profile />} />
     </Routes>
   );
 }
