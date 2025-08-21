@@ -1,4 +1,20 @@
-import React, { useEffect, useState } from "react";
+import React, { useState, useMemo, useEffect, useContext } from "react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import {
   Activity,
   ArrowUpRight,
@@ -13,6 +29,7 @@ import {
   UsersRound,
   WalletMinimal,
   X,
+  Loader2,
 } from "lucide-react";
 import {
   BarChart,
@@ -36,8 +53,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import {
   Table,
@@ -54,183 +69,236 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import type { CRMDashboardResponse, DashboardResponse } from "@/types/dashboard";
-
-const bestSellingProducts = [
-  { id: 1, name: "Red Sneakers", itemsSold: 402, image: "/red-sneakers.png" },
-  { id: 2, name: "Sports Shoes", itemsSold: 316, image: "/sports-shoes.png" },
-  { id: 3, name: "Red Scarf", itemsSold: 280, image: "/red-scarf.png" },
-  { id: 4, name: "Black T-Shirt", itemsSold: 274, image: "/black-tshirt.png" },
-  { id: 5, name: "Jeans", itemsSold: 195, image: "/jeans.png" },
-  { id: 6, name: "Kitchen Accessory", itemsSold: 150, image: "/kitchen-accessory.png" },
-];
-
-const orderStatusData = [
-  { id: 1083, customerName: "Marvin Dekidis", qtyItems: 2, amount: 34.5, paymentMethod: "E-Wallet", status: "New Order" },
-  { id: 1082, customerName: "Carter Lipshitz", qtyItems: 6, amount: 60.5, paymentMethod: "Bank Transfer", status: "In Progress" },
-  { id: 1081, customerName: "Addison Philips", qtyItems: 3, amount: 47.5, paymentMethod: "E-Wallet", status: "New Order" },
-  { id: 1079, customerName: "Craig Siphron", qtyItems: 15, amount: 89.8, paymentMethod: "Bank Transfer", status: "On Hold" },
-  { id: 1078, customerName: "Emma Johnson", qtyItems: 4, amount: 120.75, paymentMethod: "Credit Card", status: "Completed" },
-  { id: 1077, customerName: "Michael Smith", qtyItems: 8, amount: 210.5, paymentMethod: "PayPal", status: "Completed" },
-];
-
-const targetDataValue = 48;
-
-const recentLeadsData = [
-  { id: "ken99", status: "success", email: "ken99@yahoo.com", amount: "$316.00" },
-  { id: "abe45", status: "success", email: "Abe45@gmail.com", amount: "$242.00" },
-  { id: "monserrat44", status: "processing", email: "Monserrat44@gmail.com", amount: "$837.00" },
-  { id: "silas22", status: "success", email: "Silas22@gmail.com", amount: "$874.00" },
-  { id: "carmella", status: "failed", email: "carmella@hotmail.com", amount: "$721.00" },
-];
-
-import type { RevenueOverview } from '../types/dashboard';
+import type {
+  CRMDashboardResponse,
+  DashboardResponse,
+} from "@/types/dashboard";
 import axios from "axios";
+import { AuthContext } from "@/contexts/AuthContext";
 
-type RevenueChartProps = {
-  data: RevenueOverview[];
-};
+// --- START: DATA STRUCTURES FROM LeadsPage.tsx and SalesPage.tsx ---
 
-const RevenueChart: React.FC<RevenueChartProps> = ({ data }) => (
+// From LeadsPage.tsx
+interface Lead {
+  _id: string;
+  fixedFields: {
+    name: string;
+    email?: string;
+    phone?: string;
+    status: "new" | "contacted" | "qualified" | "lost";
+    source?: string;
+    leadSource?: string;
+  };
+  customFields: Record<string, any>;
+  createdAt: string;
+}
+
+// From SalesPage.tsx
+interface SaleItem {
+  _id: string;
+  partName: string;
+  quantity: number;
+  rate: number;
+  total: number;
+}
+
+interface Sale {
+  _id: string;
+  customerName: string;
+  orderNumber: string;
+  referredBy?: string;
+  items: SaleItem[];
+  totalAmount: number;
+  status: "pending" | "completed" | "cancelled";
+  saleDate: string;
+}
+
+// --- END: DATA STRUCTURES ---
+
+// Child components (SummaryBarChart, MetricsPieChart, etc.) remain unchanged...
+const SummaryBarChart = ({
+  data,
+}: {
+  data: { name: string; value: number }[];
+}) => (
   <ResponsiveContainer width="100%" height={280}>
-    <BarChart data={data} barSize={50} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
+    <BarChart data={data} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
       <CartesianGrid strokeDasharray="3 3" vertical={false} />
-      <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={10} />
-      <YAxis tickLine={false} axisLine={false} tickMargin={10} />
+      <XAxis dataKey="name" />
+      <YAxis />
       <Tooltip
         contentStyle={{
           backgroundColor: "hsl(var(--card))",
           border: "1px solid hsl(var(--border))",
           borderRadius: "6px",
         }}
-        formatter={(value: number) => [`Rs. ${value.toLocaleString()}`, "Revenue"]}
-        labelFormatter={(label: string) => `Date: ${label}`}
+        formatter={(value: number, name: string, props) => {
+          if (
+            props.payload.name === "Pending Amt" ||
+            props.payload.name === "Total Revenue"
+          ) {
+            return [
+              `Rs.${value.toLocaleString("en-IN", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}`,
+              "Value",
+            ];
+          }
+          return [value, "Count"];
+        }}
       />
-      <Bar dataKey="total" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+      <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+        {data.map((entry, index) => (
+          <Cell
+            key={`cell-${index}`}
+            fill={["#3b82f6", "#16a34a", "#f97316", "#ef4444"][index % 4]}
+          />
+        ))}
+      </Bar>
     </BarChart>
   </ResponsiveContainer>
 );
 
-type StatusType = "New Order" | "In Progress" | "On Hold" | "Completed" | "Return";
+const MetricsPieChart = ({
+  data,
+}: {
+  data: { name: string; value: number }[];
+}) => {
+  const COLORS: Record<string, string> = {
+    "Total Leads": "#3b82f6",
+    "Total Revenue": "#16a34a",
+    "Pending Leads": "#f97316",
+    "Pending Amt": "#ef4444",
+  };
+
+  if (!data || data.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-full text-muted-foreground">
+        No data to display.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <ResponsiveContainer width="100%" height={200}>
+        <PieChart>
+          <Pie
+            data={data}
+            cx="50%"
+            cy="50%"
+            innerRadius={60}
+            outerRadius={80}
+            paddingAngle={2}
+            dataKey="value"
+            nameKey="name"
+            stroke="none"
+          >
+            {data.map((entry) => (
+              <Cell
+                key={`cell-${entry.name}`}
+                fill={COLORS[entry.name] || "#64748b"}
+                className="hover:opacity-80 cursor-pointer"
+              />
+            ))}
+          </Pie>
+          <Tooltip
+            formatter={(value: number, name: string) => {
+              if (name === "Pending Amt" || name === "Total Revenue") {
+                return [
+                  `Rs.${value.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}`,
+                  "Value",
+                ];
+              }
+              return [value, "Count"];
+            }}
+          />
+          <Legend
+            layout="horizontal"
+            verticalAlign="bottom"
+            align="center"
+            iconSize={12}
+            wrapperStyle={{ paddingTop: 10 }}
+          />
+        </PieChart>
+      </ResponsiveContainer>
+
+      <div className="grid grid-cols-2 gap-x-8 gap-y-4">
+        {data.map((entry) => (
+          <div key={entry.name} className="flex items-center gap-2">
+            <div
+              className="w-3 h-3 rounded-full"
+              style={{ backgroundColor: COLORS[entry.name] || "#64748b" }}
+            />
+            <span className="text-sm font-medium">{entry.name}</span>
+            <span className="ml-auto text-sm text-muted-foreground">
+              {entry.name === "Pending Amt" || entry.name === "Total Revenue"
+                ? `Rs.${entry.value.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}`
+                : entry.value}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+type StatusType =
+  | "New Order"
+  | "In Progress"
+  | "On Hold"
+  | "Completed"
+  | "RMA"
+  | "pending"
+  | "completed"
+  | "cancelled";
 
 type StatusProgressProps = {
   status: StatusType;
-  value: number;
-  percentage?: string;
+  count: number;
+  progressPercentage: number;
 };
 
-const StatusProgress: React.FC<StatusProgressProps> = ({ status, value, percentage }) => {
+const StatusProgress: React.FC<StatusProgressProps> = ({
+  status,
+  count,
+  progressPercentage,
+}) => {
   const statusColors: Record<StatusType, string> = {
     "New Order": "bg-blue-500",
     "In Progress": "bg-amber-500",
+    pending: "bg-amber-500",
     "On Hold": "bg-orange-500",
     Completed: "bg-green-500",
-    Return: "bg-rose-500",
+    completed: "bg-green-500",
+    RMA: "bg-rose-500",
+    cancelled: "bg-rose-500",
   };
-
-  const percentageColor =
-    status === "New Order" || status === "Completed"
-      ? "text-green-500"
-      : status === "In Progress"
-        ? "text-amber-500"
-        : status === "On Hold"
-          ? "text-orange-500"
-          : "text-rose-500";
+  const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
 
   return (
     <div className="space-y-2">
       <div className="flex justify-between items-center">
-        <span className="text-sm font-medium text-muted-foreground">{status}</span>
-        <span className="text-sm font-medium">
-          {value}{" "}
-          {percentage && <span className={percentageColor}>{percentage}</span>}
+        <span className="text-sm font-medium text-muted-foreground">
+          {statusLabel}
         </span>
+        <span className="text-sm font-medium">{count}</span>
       </div>
-      <Progress value={value} className={`h-2 ${statusColors[status]}`} />
+      <Progress
+        value={progressPercentage}
+        className={`h-2 ${statusColors[status]}`}
+      />
     </div>
   );
 };
-
-// type LeadSourceData = {
-//   name: string;
-//   value: number;
-// };
-
-// type LeadSourceChartProps = {
-//   data: LeadSourceData[];
-// };
-
-// const LeadSourceChart: React.FC<LeadSourceChartProps> = ({ data }) => {
-//   const COLORS = ["#3b82f6", "#8b5cf6", "#14b8a6", "#f43f5e"];
-
-//   return (
-//     <div className="space-y-4">
-//       <ResponsiveContainer width="100%" height={200}>
-//         <PieChart>
-//           <Pie
-//             data={data}
-//             cx="50%"
-//             cy="50%"
-//             innerRadius={60}
-//             outerRadius={80}
-//             paddingAngle={2}
-//             dataKey="value"
-//             nameKey="name"
-//             stroke="none"
-//           >
-//             {data.map((index: any) => (
-//               <Cell
-//                 key={`cell-${index}`}
-//                 fill={COLORS[index % COLORS.length]}
-//                 className="hover:opacity-80 cursor-pointer"
-//               />
-//             ))}
-//           </Pie>
-//           <Legend
-//             layout="horizontal"
-//             verticalAlign="bottom"
-//             align="center"
-//             iconSize={12}
-//             wrapperStyle={{ paddingTop: 10 }}
-//           />
-//         </PieChart>
-//       </ResponsiveContainer>
-
-//       <div className="grid grid-cols-2 gap-4">
-//         {data.map((entry, index) => (
-//           <div key={entry.name} className="flex items-center gap-2">
-//             <div
-//               className="w-3 h-3 rounded-full"
-//               style={{ backgroundColor: COLORS[index] }}
-//             />
-//             <span className="text-sm font-medium">{entry.name}</span>
-//             <span className="ml-auto text-sm text-muted-foreground">
-//               {Math.round(
-//                 (entry.value /
-//                   data.reduce((sum, item) => sum + item.value, 0)) *
-//                 100
-//               )}
-//               %
-//             </span>
-//           </div>
-//         ))}
-//       </div>
-//     </div>
-//   );
-// };
-
-
-
-
 interface LeadSourceChartProps {
   data: {
     [key: string]: number;
@@ -238,13 +306,27 @@ interface LeadSourceChartProps {
 }
 
 const LeadSourceChart: React.FC<LeadSourceChartProps> = ({ data }) => {
-  const COLORS = ["#3b82f6", "#8b5cf6", "#14b8a6", "#f43f5e", "#f59e0b", "#64748b"];
+  const COLORS = [
+    "#3b82f6",
+    "#8b5cf6",
+    "#14b8a6",
+    "#f43f5e",
+    "#f59e0b",
+    "#64748b",
+  ];
 
-  // Convert object into same array format as before
-  const chartData = Object?.entries(data)?.map(([key, value]) => ({
+  const chartData = Object.entries(data || {}).map(([key, value]) => ({
     name: key.charAt(0).toUpperCase() + key.slice(1),
-    value
+    value,
   }));
+
+  if (chartData.length === 0) {
+    return (
+      <div className="text-center text-muted-foreground">
+        No lead source data available.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -291,7 +373,7 @@ const LeadSourceChart: React.FC<LeadSourceChartProps> = ({ data }) => {
               {Math.round(
                 (entry.value /
                   chartData.reduce((sum, item) => sum + item.value, 0)) *
-                100
+                  100
               )}
               %
             </span>
@@ -301,9 +383,7 @@ const LeadSourceChart: React.FC<LeadSourceChartProps> = ({ data }) => {
     </div>
   );
 };
-
-
-
+// Other child components (SalesPipelineChart, TargetProgress, Modals) remain unchanged...
 type PipelineStage = {
   name: string;
   value: number;
@@ -366,7 +446,6 @@ const SalesPipelineChart: React.FC<SalesPipelineChartProps> = ({ data }) => (
   </div>
 );
 
-
 type TargetProgressProps = {
   value: number;
 };
@@ -398,536 +477,346 @@ const TargetProgress: React.FC<TargetProgressProps> = ({ value }) => (
       </ResponsiveContainer>
     </div>
     <p className="text-sm text-muted-foreground flex-1">
-      You have completed <span className="font-medium text-orange-500">{value}%</span> of your target
+      You have completed{" "}
+      <span className="font-medium text-orange-500">{value}%</span> of your
+      target
     </p>
   </div>
 );
-
-// Modal Components
-type OrderStatus = "New Order" | "In Progress" | "Completed" | "On Hold";
-type PaymentMethod = "Credit Card" | "Bank Transfer" | "E-Wallet" | "PayPal";
-
-type AddOrderModalProps = {
-  isOpen: boolean;
-  onClose: () => void;
-  onAdd: (data: {
-    customerName: string;
-    qtyItems: number;
-    amount: number;
-    paymentMethod: PaymentMethod;
-    status: OrderStatus;
-  }) => void;
-};
-
-const AddOrderModal: React.FC<AddOrderModalProps> = ({ isOpen, onClose, onAdd }) => {
-  const [formData, setFormData] = useState({
-    customerName: "",
-    qtyItems: "",
-    amount: "",
-    paymentMethod: "Credit Card" as PaymentMethod,
-    status: "New Order" as OrderStatus,
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onAdd({
-      ...formData,
-      qtyItems: parseInt(formData.qtyItems),
-      amount: parseFloat(formData.amount),
-    });
-    setFormData({
-      customerName: "",
-      qtyItems: "",
-      amount: "",
-      paymentMethod: "Credit Card",
-      status: "New Order",
-    });
-    onClose();
-  };
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add New Order</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Fields... same as your original */}
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-type LeadStatus = "success" | "processing" | "failed";
-
-type AddLeadModalProps = {
-  isOpen: boolean;
-  onClose: () => void;
-  onAdd: (data: { email: string; amount: string; status: LeadStatus }) => void;
-};
-
-const AddLeadModal: React.FC<AddLeadModalProps> = ({ isOpen, onClose, onAdd }) => {
-  const [formData, setFormData] = useState({
-    email: "",
-    amount: "",
-    status: "success" as LeadStatus,
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onAdd({
-      ...formData,
-      amount: formData.amount.startsWith("Rs. ") ? formData.amount : `Rs. ${formData.amount}`,
-    });
-    setFormData({ email: "", amount: "", status: "success" });
-    onClose();
-  };
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add New Lead</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">Email</label>
-            <Input
-              type="email"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              placeholder="Enter email address"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Amount</label>
-            <Input
-              value={formData.amount}
-              onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-              placeholder="Enter amount (e.g., 500.00)"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Status</label>
-            <select
-              value={formData.status}
-              onChange={(e: any) => setFormData({ ...formData, status: e.target.value })}
-              className="w-full p-2 border rounded-md"
-            >
-              <option value="success">Success</option>
-              <option value="processing">Processing</option>
-              <option value="failed">Failed</option>
-            </select>
-          </div>
-          <DialogFooter>
-            <Button type="submit">Add Lead</Button>
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-type DueDateOption = "Today" | "Tomorrow" | "Next Week";
-
-type AddTaskModalProps = {
-  isOpen: boolean;
-  onClose: () => void;
-  onAdd: (data: { title: string; description: string; dueDate: DueDateOption }) => void;
-};
-
-const AddTaskModal: React.FC<AddTaskModalProps> = ({ isOpen, onClose, onAdd }) => {
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    dueDate: "Today" as DueDateOption,
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onAdd(formData);
-    setFormData({ title: "", description: "", dueDate: "Today" });
-    onClose();
-  };
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add New Task</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">Title</label>
-            <Input
-              value={formData.title}
-              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              placeholder="Enter task title"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Description</label>
-            <textarea
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Enter task description"
-              className="w-full p-2 border rounded-md min-h-[80px]"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Due Date</label>
-            <select
-              value={formData.dueDate}
-              onChange={(e: any) => setFormData({ ...formData, dueDate: e.target.value })}
-              className="w-full p-2 border rounded-md"
-            >
-              <option value="Today">Today</option>
-              <option value="Tomorrow">Tomorrow</option>
-              <option value="Next Week">Next Week</option>
-            </select>
-          </div>
-          <DialogFooter>
-            <Button type="submit">Add Task</Button>
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-type AddProductModalProps = {
-  isOpen: boolean;
-  onClose: () => void;
-  onAdd: (data: { name: string; itemsSold: number; image: string }) => void;
-};
-
-const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClose, onAdd }) => {
-  const [formData, setFormData] = useState({
-    name: "",
-    itemsSold: "",
-    image: "",
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onAdd({
-      ...formData,
-      itemsSold: parseInt(formData.itemsSold),
-    });
-    setFormData({ name: "", itemsSold: "", image: "" });
-    onClose();
-  };
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add New Product</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">Product Name</label>
-            <Input
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="Enter product name"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Items Sold</label>
-            <Input
-              type="number"
-              value={formData.itemsSold}
-              onChange={(e) => setFormData({ ...formData, itemsSold: e.target.value })}
-              placeholder="Enter number of items sold"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Image URL</label>
-            <Input
-              value={formData.image}
-              onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-              placeholder="Enter image URL"
-              required
-            />
-          </div>
-          <DialogFooter>
-            <Button type="submit">Add Product</Button>
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
 // Main Dashboard Component
 export default function Dashboard() {
   const API_BASE_URL = import.meta.env.VITE_BASE_URL || "http://localhost:5000";
+  const { token } = useContext(AuthContext);
 
-  const [dashboard, setDashboard] = useState<DashboardResponse>();
   const [crmDashboard, setCrmDashboard] = useState<CRMDashboardResponse>();
-
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/api/dashboard/sales?tenantId=687e22457d7e94b99a86c566`)
-      .then(res => res.json())
-      .then(data => setDashboard(data))
-      .catch(err => console.error(err));
-    fetch(`${API_BASE_URL}/api/dashboard/crm?tenantId=687e22457d7e94b99a86c566`)
-      .then(res => res.json())
-      .then(data => setCrmDashboard(data))
-      .catch(err => console.error(err));
-
-  }, []);
-
-
-
-  console.log(dashboard?.revenueOverview)
-  console.log(dashboard)
-  console.log(crmDashboard)
-
-  const [searchOrderTerms, setSearchOrderTerms] = useState("");
-
-  const lowerTerm = searchOrderTerms.toLowerCase();
-
-  const filteredOrders = dashboard?.recentOrders?.filter(order =>
-    order.id.toLowerCase().includes(lowerTerm) ||
-    order.customer.toLowerCase().includes(lowerTerm) ||
-    order.status.toLowerCase().includes(lowerTerm) ||
-    order.paymentMethod.toLowerCase().includes(lowerTerm) ||
-    order.amount.toString().includes(lowerTerm)
-  )
-
-
-
-
-  const [searchLeadsTerms, setLeadsOrderTerms] = useState("");
-
-  const lowerTermLeads = searchLeadsTerms.toLowerCase();
-
-  const filteredLeads = crmDashboard?.recentLeads?.filter(item =>
-    Object.values(item).some(value =>
-      String(value).toLowerCase().includes(lowerTermLeads)
-    )
+  const [overviewChartType, setOverviewChartType] = useState<"bar" | "pie">(
+    "bar"
   );
 
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!token) {
+        setError("Authentication token is not available.");
+        setIsLoading(false);
+        return;
+      }
+      setIsLoading(true);
+      setError(null);
 
+      const headers = { Authorization: `Bearer ${token}` };
 
+      try {
+        const [leadsResponse, salesResponse, crmResponse] = await Promise.all([
+          axios.get(`${API_BASE_URL}/api/leads`, { headers }),
+          axios.get(`${API_BASE_URL}/api/sales-orders`, { headers }),
+          axios.get(
+            `${API_BASE_URL}/api/dashboard/crm?tenantId=687e22457d7e94b99a86c566`,
+            { headers }
+          ),
+        ]);
 
-  const [orders, setOrders] = useState(orderStatusData);
-  const [leads, setLeads] = useState([recentLeadsData]);
-  const [tasks, setTasks] = useState([
-    {
-      id: 1,
-      title: "Follow up with Acme Inc.",
-      description: "Send proposal and schedule meeting",
-      dueDate: "Today",
-      completed: false,
-    },
-    {
-      id: 2,
-      title: "Prepare quarterly report",
-      description: "Compile sales data and forecasts",
-      dueDate: "Tomorrow",
-      completed: false,
-    },
-    {
-      id: 3,
-      title: "Update customer profiles",
-      description: "Verify contact information",
-      dueDate: "Yesterday",
-      completed: true,
-    },
-  ]);
-  const [products, setProducts] = useState(bestSellingProducts);
-  const [selectedOrders, setSelectedOrders] = useState<(string | number)[]>([]);
-  const [selectedLeads, setSelectedLeads] = useState([]);
-  const [showAddOrderModal, setShowAddOrderModal] = useState(false);
-  const [showAddLeadModal, setShowAddLeadModal] = useState(false);
-  const [showAddTaskModal, setShowAddTaskModal] = useState(false);
-  const [showAddProductModal, setShowAddProductModal] = useState(false);
+        setLeads(leadsResponse.data.data || []);
+        setSales(salesResponse.data.data || []);
+        setCrmDashboard(crmResponse.data);
+      } catch (err) {
+        console.error("Failed to fetch dashboard data:", err);
+        setError("Failed to load dashboard data. Please try again later.");
+      } finally {
+        setIsLoading(false);
+      }
+    };
 
+    fetchData();
+  }, [token, API_BASE_URL]);
+
+  const orderStatusSummary = useMemo(() => {
+    if (!sales || sales.length === 0) {
+      return {
+        pending: { count: 0, percentage: 0 },
+        completed: { count: 0, percentage: 0 },
+        cancelled: { count: 0, percentage: 0 },
+      };
+    }
+    const totalSales = sales.length;
+    const pendingCount = sales.filter((s) => s.status === "pending").length;
+    const completedCount = sales.filter((s) => s.status === "completed").length;
+    const cancelledCount = sales.filter((s) => s.status === "cancelled").length;
+
+    return {
+      pending: {
+        count: pendingCount,
+        percentage: totalSales > 0 ? (pendingCount / totalSales) * 100 : 0,
+      },
+      completed: {
+        count: completedCount,
+        percentage: totalSales > 0 ? (completedCount / totalSales) * 100 : 0,
+      },
+      cancelled: {
+        count: cancelledCount,
+        percentage: totalSales > 0 ? (cancelledCount / totalSales) * 100 : 0,
+      },
+    };
+  }, [sales]);
+
+  // Search and selection states
+  const [searchOrderTerms, setSearchOrderTerms] = useState("");
+  const [selectedSales, setSelectedSales] = useState<string[]>([]);
+  const [filterStatus, setFilterStatus] = useState<Sale["status"] | "All">(
+    "All"
+  );
+  const [filterSalesperson, setFilterSalesperson] = useState<string | "All">(
+    "All"
+  );
+  const [searchLeadsTerms, setSearchLeadsTerms] = useState("");
+  const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
+
+  const salespersons = useMemo(() => {
+    if (!sales) return [];
+    const uniqueSalespersons = [
+      ...new Set(sales.map((sale) => sale.referredBy).filter(Boolean)),
+    ] as string[];
+    return uniqueSalespersons.sort();
+  }, [sales]);
+
+  const filteredSales = useMemo(() => {
+    const lowerTerm = searchOrderTerms.toLowerCase();
+    if (!sales) return [];
+    return sales.filter((sale) => {
+      const statusMatch =
+        filterStatus === "All" || sale.status === filterStatus;
+      const salespersonMatch =
+        filterSalesperson === "All" || sale.referredBy === filterSalesperson;
+      const searchMatch =
+        !lowerTerm ||
+        sale._id.toLowerCase().includes(lowerTerm) ||
+        sale.customerName.toLowerCase().includes(lowerTerm) ||
+        sale.status.toLowerCase().includes(lowerTerm) ||
+        sale.referredBy?.toLowerCase().includes(lowerTerm) ||
+        sale.items
+          .map((i) => i.partName)
+          .join(", ")
+          .toLowerCase()
+          .includes(lowerTerm) ||
+        sale.totalAmount.toString().includes(lowerTerm);
+
+      return statusMatch && salespersonMatch && searchMatch;
+    });
+  }, [sales, searchOrderTerms, filterStatus, filterSalesperson]);
+
+  const filteredLeads = useMemo(() => {
+    const lowerTerm = searchLeadsTerms.toLowerCase();
+    if (!leads) return [];
+    return leads.filter(
+      (lead) =>
+        !lowerTerm ||
+        lead.fixedFields.name.toLowerCase().includes(lowerTerm) ||
+        lead.fixedFields.email?.toLowerCase().includes(lowerTerm) ||
+        lead.fixedFields.status.toLowerCase().includes(lowerTerm)
+    );
+  }, [leads, searchLeadsTerms]);
+
+  // Client-side delete for UI feedback
+  const deleteSale = (saleId: string) => {
+    setSales((prev) => prev.filter((s) => s._id !== saleId));
+  };
+  const deleteLead = (leadId: string) => {
+    setLeads((prev) => prev.filter((l) => l._id !== leadId));
+  };
+
+  const totalLeads = leads.length;
+
+  const pendingLeadsCount = useMemo(
+    () =>
+      leads.filter(
+        (lead) =>
+          lead.fixedFields.status === "new" ||
+          lead.fixedFields.status === "contacted"
+      ).length,
+    [leads]
+  );
+
+  const totalRevenue = useMemo(
+    () =>
+      sales
+        .filter((sale) => sale.status === "completed")
+        .reduce((sum, sale) => sum + sale.totalAmount, 0),
+    [sales]
+  );
+
+  const pendingAmount = useMemo(
+    () =>
+      sales
+        .filter((sale) => sale.status === "pending")
+        .reduce((sum, sale) => sum + sale.totalAmount, 0),
+    [sales]
+  );
+
+  const summaryChartData = useMemo(
+    () => [
+      { name: "Total Leads", value: totalLeads },
+      { name: "Total Revenue", value: totalRevenue },
+      { name: "Pending Leads", value: pendingLeadsCount },
+      { name: "Pending Amt", value: pendingAmount },
+    ],
+    [totalLeads, totalRevenue, pendingLeadsCount, pendingAmount]
+  );
+
+  const leadsBySourceData = useMemo(() => {
+    if (!leads) return {};
+    return leads.reduce((acc, lead) => {
+      const source = lead.fixedFields.leadSource || "other";
+      acc[source.toLowerCase()] = (acc[source.toLowerCase()] || 0) + 1;
+      return acc;
+    }, {} as { [key: string]: number });
+  }, [leads]);
+
+  const bestSalespersonsData = useMemo(() => {
+    if (sales.length === 0) return [];
+    const salesByPerson = sales.reduce((acc, sale) => {
+      const person = sale.referredBy || "Unknown";
+      if (!acc[person]) {
+        acc[person] = { totalAmount: 0, salesCount: 0 };
+      }
+      acc[person].totalAmount += sale.totalAmount;
+      acc[person].salesCount += 1;
+      return acc;
+    }, {} as Record<string, { totalAmount: number; salesCount: number }>);
+
+    return Object.entries(salesByPerson)
+      .map(([name, data]) => ({ name, ...data }))
+      .sort((a, b) => b.totalAmount - a.totalAmount)
+      .slice(0, 6);
+  }, [sales]);
   const salesPipelineEmptyData = [
     {
-      "name": "Lead",
-      "value": 0,
-      "deals": 0,
-      "amount": 0,
-      "fill": "#3b82f6"
+      name: "Lead",
+      value: 0,
+      deals: 0,
+      amount: 0,
+      fill: "#3b82f6",
     },
     {
-      "name": "Qualified",
-      "value": 0,
-      "deals": 0,
-      "amount": 0,
-      "fill": "#8b5cf6"
+      name: "Qualified",
+      value: 0,
+      deals: 0,
+      amount: 0,
+      fill: "#8b5cf6",
     },
     {
-      "name": "Proposal",
-      "value": 0,
-      "deals": 0,
-      "amount": 0,
-      "fill": "#14b8a6"
+      name: "Proposal",
+      value: 0,
+      deals: 0,
+      amount: 0,
+      fill: "#14b8a6",
     },
     {
-      "name": "Negotiation",
-      "value": 0,
-      "deals": 0,
-      "amount": 0,
-      "fill": "#f43f5e"
+      name: "Negotiation",
+      value: 0,
+      deals: 0,
+      amount: 0,
+      fill: "#f43f5e",
     },
     {
-      "name": "Closed Won",
-      "value": 0,
-      "deals": 0,
-      "amount": 0,
-      "fill": "#22c55e"
-    }
-  ]
+      name: "Closed Won",
+      value: 0,
+      deals: 0,
+      amount: 0,
+      fill: "#22c55e",
+    },
+  ];
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
+  }
 
-
-  // CRUD Operations
-  const addOrder = (newOrder: any) => {
-    setOrders([...orders, { ...newOrder, id: Date.now() }]);
-    setShowAddOrderModal(false);
-  };
-
-  const deleteOrder = (orderId: any) => {
-    setOrders(orders.filter((order) => order.id !== orderId));
-    setSelectedOrders(selectedOrders.filter((id) => id !== orderId));
-  };
-
-  const deleteSelectedOrders = () => {
-    setOrders([]);
-    setSelectedOrders([]);
-  };
-
-  const addLead = (newLead: any) => {
-    setLeads([...leads, { ...newLead, id: `lead_${Date.now()}` }]);
-    setShowAddLeadModal(false);
-  };
-
-  const deleteLead = (leadId: any) => {
-    // setLeads(crmDashboard?.recentLeads?.filter((lead) => lead.id !== leadId));
-    setSelectedLeads(selectedLeads.filter((id) => id !== leadId));
-  };
-
-  const deleteSelectedLeads = () => {
-    setLeads([]);
-    setSelectedLeads([]);
-  };
-
-  const addTask = async (newTask: any) => {
-    try {
-      // Send POST request to backend
-      const token = localStorage.getItem("token"); // or however you store it
-      console.log(token)
-      const response = await axios.post(`${API_BASE_URL}/api/tasks/create-task`, newTask, {
-        // headers: {
-        //   Authorization: `Bearer ${token}`,
-        // },
-      });
-
-      // Assuming backend returns task data in response.data.data
-      const createdTask = response.data.data;
-
-      // Update local state
-
-      // Close modal
-      setShowAddTaskModal(false);
-
-      console.log("Task added successfully:", createdTask);
-    } catch (error: any) {
-      console.error("Error adding task:", error.response?.data || error.message);
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-screen text-red-500">
+        {error}
+      </div>
+    );
+  }
+  const selectAllSales = () => {
+    if (selectedSales.length === filteredSales.length) {
+      setSelectedSales([]);
+    } else {
+      setSelectedSales(filteredSales.map((s) => s._id));
     }
   };
-
-
-
-  const deleteTask = (taskId: any) => {
-    setTasks(tasks.filter((task) => task.id !== taskId));
+  const toggleSaleSelection = (id: string) => {
+    setSelectedSales((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
-
-  const toggleTaskCompletion = (taskId: any) => {
-    // setTasks(
-    //   crmDashboard?.tasks?.map((task) =>
-    //     task.id === taskId ? { ...task, completed: !task.completed } : task
-    //   )
-    // );
-    console.log(taskId)
+  const deleteSelectedSales = () => {
+    if (
+      window.confirm(
+        `Are you sure you want to delete ${selectedSales.length} selected sales?`
+      )
+    ) {
+      const updatedSales = sales.filter(
+        (sale) => !selectedSales.includes(sale._id)
+      );
+      setSales(updatedSales);
+      setSelectedSales([]);
+    }
   };
-
-  const addProduct = (newProduct: any) => {
-    setProducts([...products, { ...newProduct, id: Date.now() }]);
-    setShowAddProductModal(false);
+  const selectAllLeads = () => {
+    if (selectedLeads.length === filteredLeads.length) {
+      setSelectedLeads([]);
+    } else {
+      setSelectedLeads(filteredLeads.map((l: Lead) => l._id));
+    }
   };
-
-  const deleteProduct = (productId: any) => {
-    setProducts(products.filter((product) => product.id !== productId));
-  };
-
-  const toggleOrderSelection = (id: any) => {
-    setSelectedOrders((prev: any) => (
-      prev.includes(id)
-        ? prev.filter((id: any) => id !== id)
-        : [...prev, id]
-    ));
-  };
-
-  const toggleLeadSelection = (leadId: any) => {
-    setSelectedLeads((prev: any) => (
+  const toggleLeadSelection = (leadId: string) => {
+    setSelectedLeads((prev: any) =>
       prev.includes(leadId)
         ? prev.filter((id: any) => id !== leadId)
         : [...prev, leadId]
-    ));
+    );
   };
-
-  // Fix your functions
-  const selectAllOrders = () => {
-    setSelectedOrders([]);
+  const deleteSelectedLeads = () => {
+    if (
+      window.confirm(
+        `Are you sure you want to delete ${selectedLeads.length} selected leads?`
+      )
+    ) {
+      const updatedLeads = leads.filter(
+        (lead) => !selectedLeads.includes(lead._id)
+      );
+      setLeads(updatedLeads);
+      // Persist the change to localStorage
+      setSelectedLeads([]);
+    }
   };
-
-  const selectAllLeads = () => {
-    setSelectedLeads([]);
-  };
-
-
-
-
-
   return (
     <div className="min-h-screen bg-background p-6">
       <div className="container mx-auto space-y-10">
-        {/* Sales Dashboard Section */}
         <section>
           <div className="mb-6">
             <h1 className="text-3xl font-bold">Sales Dashboard</h1>
-            <p className="text-muted-foreground">Overview of your sales performance at a glance</p>
+            <p className="text-muted-foreground">
+              Overview of your sales performance at a glance
+            </p>
           </div>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
             <Card>
               <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Balance</CardTitle>
-                <WalletMinimal className="h-5 w-5 text-muted-foreground" />
+                <CardTitle className="text-sm font-medium">
+                  Total Leads
+                </CardTitle>
+                <UsersRound className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalBalance}</div>
+                <div className="text-3xl font-bold">{totalLeads}</div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
                   +3.6% from last month
@@ -936,40 +825,51 @@ export default function Dashboard() {
             </Card>
             <Card>
               <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Income</CardTitle>
+                <CardTitle className="text-sm font-medium">
+                  Total Revenue
+                </CardTitle>
+                <WalletMinimal className="h-5 w-5 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold">
+                  Rs.
+                  {totalRevenue.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground flex items-center mt-1">
+                  From completed sales
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Pending Leads
+                </CardTitle>
                 <Activity className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalIncome}</div>
-                <p className="text-xs text-green-600 flex items-center mt-1">
-                  <TrendingUp className="mr-1 h-3.5 w-3.5" />
-                  +2.5% from last month
+                <div className="text-3xl font-bold">{pendingLeadsCount}</div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Leads awaiting action
                 </p>
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Expense</CardTitle>
-                <BriefcaseBusiness className="h-5 w-5 text-muted-foreground" />
+                <CardTitle className="text-sm font-medium">
+                  Pending Amount
+                </CardTitle>
+                <WalletMinimal className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalExpense}</div>
-                <p className="text-xs text-red-600 flex items-center mt-1">
-                  <ArrowUpRight className="mr-1 h-3.5 w-3.5 rotate-45" />
-                  -6.0% from last month
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Sales Tax</CardTitle>
-                <UsersRound className="h-5 w-5 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold">Rs.{dashboard?.stats?.totalSalesTax}</div>
-                <p className="text-xs text-green-600 flex items-center mt-1">
-                  <TrendingUp className="mr-1 h-3.5 w-3.5" />
-                  +5.0% from last month
+                <div className="text-3xl font-bold">
+                  Rs.{pendingAmount.toFixed(2)}
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Total value from pending sales
                 </p>
               </CardContent>
             </Card>
@@ -977,56 +877,73 @@ export default function Dashboard() {
           <div className="grid gap-4 lg:grid-cols-3">
             <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle>Revenue Overview</CardTitle>
-                <CardDescription>Last 28 days performance</CardDescription>
+                <div className="flex justify-between items-start">
+                  <div>
+                    <CardTitle>Overview Chart</CardTitle>
+                    <CardDescription>
+                      A visual summary of key performance metrics.
+                    </CardDescription>
+                  </div>
+                  <Select
+                    value={overviewChartType}
+                    onValueChange={(value) =>
+                      setOverviewChartType(value as "bar" | "pie")
+                    }
+                  >
+                    <SelectTrigger className="w-[180px]">
+                      <SelectValue placeholder="Select a view" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="bar">Bar Chart View</SelectItem>
+                      <SelectItem value="pie">Pie Chart View</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </CardHeader>
               <CardContent>
-                <RevenueChart data={dashboard?.revenueOverview ?? []} />
-                {/* <RevenueChart data={revenueChartData} /> */}
+                {overviewChartType === "bar" ? (
+                  <SummaryBarChart data={summaryChartData} />
+                ) : (
+                  <MetricsPieChart data={summaryChartData} />
+                )}
               </CardContent>
             </Card>
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Best Selling Products</CardTitle>
-                    <CardDescription>Top 6 products by sales</CardDescription>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowAddProductModal(true)}
-                  >
-                    <CirclePlus className="h-4 w-4 mr-1" />
-                    Add
-                  </Button>
-                </div>
+                <CardTitle>Best Selling Person</CardTitle>
+                <CardDescription>
+                  Top performers by total sales amount.
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {dashboard?.bestSellingProducts.map((product) => (
+                  {bestSalespersonsData.map((person) => (
                     <div
-                      key={product.id}
-                      className="flex items-center p-2 rounded-md hover:bg-muted/50 group"
+                      key={person.name}
+                      className="flex items-center p-2 rounded-md hover:bg-muted/50"
                     >
-                      <Avatar className="h-8 w-8 mr-3">
-                        <AvatarImage src={product.image} alt={product.name} />
-                        <AvatarFallback>{product.name.charAt(0)}</AvatarFallback>
+                      <Avatar className="h-9 w-9 mr-3">
+                        <AvatarFallback>
+                          {person.name
+                            .split(" ")
+                            .map((n) => n[0])
+                            .join("")}
+                        </AvatarFallback>
                       </Avatar>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{product.name}</p>
+                        <p className="text-sm font-medium truncate">
+                          {person.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {person.salesCount} sale(s)
+                        </p>
                       </div>
                       <Badge variant="secondary" className="ml-auto">
-                        {product.itemsSold} sold
+                        {`Rs.${person.totalAmount.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}`}
                       </Badge>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => deleteProduct(product.id)}
-                        className="h-6 w-6 opacity-0 group-hover:opacity-100"
-                      >
-                        <X className="h-4 w-4 text-destructive" />
-                      </Button>
                     </div>
                   ))}
                 </div>
@@ -1038,158 +955,176 @@ export default function Dashboard() {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle>Order Status</CardTitle>
-                  <CardDescription>Current order status distribution</CardDescription>
+                  <CardDescription>
+                    Current sales status distribution.
+                  </CardDescription>
                 </div>
-                <div className="flex items-center gap-3 mt-3 sm:mt-0">
+                <div className="flex items-center gap-3 mt-3 sm:mt-0 flex-wrap">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input value={searchOrderTerms} onChange={(e) => { setSearchOrderTerms(e.target.value) }} className="pl-9 w-full sm:w-[250px]" placeholder="Search orders..." />
+                    <Input
+                      value={searchOrderTerms}
+                      onChange={(e) => setSearchOrderTerms(e.target.value)}
+                      className="pl-9 w-full sm:w-[200px]"
+                      placeholder="Search sales..."
+                    />
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowAddOrderModal(true)}
+                  <Select
+                    value={filterStatus}
+                    onValueChange={(value) =>
+                      setFilterStatus(value as Sale["status"] | "All")
+                    }
                   >
-                    <CirclePlus className="h-4 w-4 mr-1" />
-                    Add Order
-                  </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm">
-                        <ListFilter className="h-4 w-4 mr-1" />
-                        Columns
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem>
-                        <Checkbox id="col-status" defaultChecked />
-                        <label htmlFor="col-status" className="ml-2">
-                          Status
-                        </label>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <Checkbox id="col-email" defaultChecked />
-                        <label htmlFor="col-email" className="ml-2">
-                          Email
-                        </label>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <Checkbox id="col-amount" defaultChecked />
-                        <label htmlFor="col-amount" className="ml-2">
-                          Amount
-                        </label>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                    <SelectTrigger className="w-full sm:w-[150px]">
+                      <SelectValue placeholder="Filter by status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="All">All Statuses</SelectItem>
+                      <SelectItem value="pending">Pending</SelectItem>
+                      <SelectItem value="completed">Completed</SelectItem>
+                      <SelectItem value="cancelled">Cancelled</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={filterSalesperson}
+                    onValueChange={setFilterSalesperson}
+                  >
+                    <SelectTrigger className="w-full sm:w-[150px]">
+                      <SelectValue placeholder="Filter by salesperson" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="All">All Salespersons</SelectItem>
+                      {salespersons.map((sp) => (
+                        <SelectItem key={sp} value={sp}>
+                          {sp}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-                <StatusProgress status="New Order" value={43} percentage="+0.5%" />
-                <StatusProgress status="In Progress" value={12} percentage="-0.3%" />
-                <StatusProgress status="Completed" value={40} percentage="+0.5%" />
-                <StatusProgress status="Return" value={2} percentage="-0.5%" />
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-6">
+                <StatusProgress
+                  status="pending"
+                  count={orderStatusSummary.pending.count}
+                  progressPercentage={orderStatusSummary.pending.percentage}
+                />
+                <StatusProgress
+                  status="completed"
+                  count={orderStatusSummary.completed.count}
+                  progressPercentage={orderStatusSummary.completed.percentage}
+                />
+                <StatusProgress
+                  status="cancelled"
+                  count={orderStatusSummary.cancelled.count}
+                  progressPercentage={orderStatusSummary.cancelled.percentage}
+                />
               </div>
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-[40px]">
                       <Checkbox
-                        checked={selectedOrders.length === dashboard?.recentOrders.length}
-                        onCheckedChange={selectAllOrders}
-                        aria-label="Select all orders"
+                        checked={
+                          filteredSales.length > 0 &&
+                          selectedSales.length === filteredSales.length
+                        }
+                        onCheckedChange={selectAllSales}
                       />
                     </TableHead>
-                    <TableHead>ID</TableHead>
+                    <TableHead>Order #</TableHead>
                     <TableHead>Customer</TableHead>
-                    <TableHead>Items</TableHead>
+                    <TableHead>Products Sold</TableHead>
                     <TableHead>Amount</TableHead>
-                    <TableHead>Payment Method</TableHead>
+                    <TableHead>Referred By</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredOrders?.map((order) => (
-                    <TableRow key={order.id}>
-                      <TableCell>
-                        <Checkbox
-                          checked={selectedOrders.includes(`${order.id}`)}
-                          onCheckedChange={() => toggleOrderSelection(order.id)}
-                          aria-label={`Select order ${order.id}`}
-                        />
-                      </TableCell>
-                      <TableCell className="font-medium">#{order.id}</TableCell>
-                      <TableCell>{order.customer}</TableCell>
-                      <TableCell>{order.items}</TableCell>
-                      <TableCell className="font-medium">Rs. {order?.amount?.toFixed(2)}</TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">{order.paymentMethod}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            order.status === "delivered"
-                              ? "default"      // success-like
-                              : order.status === "confirmed"
-                                ? "secondary"  // in-between state
-                                : order.status === "shipped"
-                                  ? "outline"  // in-progress state
-                                  : "destructive" // pending or anything else
-                          }
-                        >
-                          {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
+                  {filteredSales.length > 0 ? (
+                    filteredSales.map((sale) => (
+                      <TableRow key={sale._id}>
+                        <TableCell>
+                          <Checkbox
+                            checked={selectedSales.includes(sale._id)}
+                            onCheckedChange={() =>
+                              toggleSaleSelection(sale._id)
+                            }
+                          />
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {sale.orderNumber}
+                        </TableCell>
+                        <TableCell>{sale.customerName}</TableCell>
+                        <TableCell>
+                          {sale.items.map((i) => i.partName).join(", ")}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          Rs. {sale.totalAmount.toFixed(2)}
+                        </TableCell>
+                        <TableCell>{sale.referredBy || "N/A"}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              sale.status === "completed"
+                                ? "default"
+                                : sale.status === "pending"
+                                ? "secondary"
+                                : "destructive"
+                            }
+                          >
+                            {sale.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => deleteOrder(order.id)}
+                            onClick={() => deleteSale(sale._id)}
                           >
                             <X className="h-4 w-4 text-destructive" />
                           </Button>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center h-24">
+                        No sales found.
                       </TableCell>
                     </TableRow>
-                  ))}
+                  )}
                 </TableBody>
               </Table>
               <div className="flex items-center justify-between mt-4">
                 <div className="text-sm text-muted-foreground">
-                  {selectedOrders.length} of {orders.length} row(s) selected
+                  {selectedSales.length} of {filteredSales.length} row(s)
+                  selected
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={selectedOrders.length === 0}
-                    onClick={deleteSelectedOrders}
-                  >
-                    Archive Selected
-                  </Button>
-                  <Button variant="outline" size="sm">Previous</Button>
-                  <Button variant="outline" size="sm">Next</Button>
-                </div>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={selectedSales.length === 0}
+                  onClick={deleteSelectedSales}
+                >
+                  Delete Selected
+                </Button>
               </div>
             </CardContent>
           </Card>
         </section>
 
-
         <hr className="my-12 border-t border-dashed" />
 
-
-        {/* CRM Dashboard Section */}
         <section>
           <div className="mb-6">
             <h1 className="text-3xl font-bold">CRM Dashboard</h1>
-            <p className="text-muted-foreground">Manage customer relationships and leads</p>
+            <p className="text-muted-foreground">
+              Manage customer relationships and leads
+            </p>
           </div>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
             <Card>
@@ -1200,16 +1135,20 @@ export default function Dashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <TargetProgress value={targetDataValue} />
+                <TargetProgress value={crmDashboard?.salesTarget ?? 0} />
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Customers</CardTitle>
+                <CardTitle className="text-sm font-medium">
+                  Total Customers
+                </CardTitle>
                 <UsersRound className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">{crmDashboard?.totals?.customers}</div>
+                <div className="text-3xl font-bold">
+                  {crmDashboard?.totals?.customers}
+                </div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
                   +10.4% from last month
@@ -1218,11 +1157,15 @@ export default function Dashboard() {
             </Card>
             <Card>
               <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Deals</CardTitle>
+                <CardTitle className="text-sm font-medium">
+                  Total Deals
+                </CardTitle>
                 <BriefcaseBusiness className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">{crmDashboard?.totals?.deals}</div>
+                <div className="text-3xl font-bold">
+                  {crmDashboard?.totals?.deals}
+                </div>
                 <p className="text-xs text-red-600 flex items-center mt-1">
                   <ArrowUpRight className="mr-1 h-3.5 w-3.5 rotate-45" />
                   -0.8% from last month
@@ -1231,11 +1174,15 @@ export default function Dashboard() {
             </Card>
             <Card>
               <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+                <CardTitle className="text-sm font-medium">
+                  Total Revenue
+                </CardTitle>
                 <WalletMinimal className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">RS.{crmDashboard?.totals?.revenue}</div>
+                <div className="text-3xl font-bold">
+                  RS.{crmDashboard?.totals?.revenue}
+                </div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
                   +20.1% from last month
@@ -1249,7 +1196,9 @@ export default function Dashboard() {
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <CardTitle>Leads by Source</CardTitle>
-                    <CardDescription>Distribution of leads by acquisition channel</CardDescription>
+                    <CardDescription>
+                      Distribution of leads by acquisition channel
+                    </CardDescription>
                   </div>
                   <Button variant="outline" size="sm">
                     <FolderUp className="h-4 w-4 mr-1" />
@@ -1258,150 +1207,50 @@ export default function Dashboard() {
                 </div>
               </CardHeader>
               <CardContent>
-                {/* <LeadSourceChart data={leadsBySourceData} /> */}
-                <LeadSourceChart data={crmDashboard?.leadsBySource || {
-                  "email": 0,
-                  "call": 0,
-                  "social": 0,
-                  "other": 0,
-                  "null": 6,
-                  "website": 2
-                }} />
+                <LeadSourceChart data={leadsBySourceData} />
               </CardContent>
-              {JSON.stringify(crmDashboard?.leadsBySource)}
             </Card>
-            <div className="flex flex-col gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Sales Pipeline</CardTitle>
-                  <CardDescription>Current deals in your pipeline</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {/* <SalesPipelineChart data={salesPipelineData} /> */}
-                  <SalesPipelineChart
-                    data={
-                      (crmDashboard?.salesPipeline
-                        ? crmDashboard.salesPipeline.map(stage => ({
+            <Card>
+              <CardHeader>
+                <CardTitle>Sales Pipeline</CardTitle>
+                <CardDescription>
+                  Current deals in your pipeline
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <SalesPipelineChart
+                  data={
+                    crmDashboard?.salesPipeline
+                      ? crmDashboard.salesPipeline.map((stage: any) => ({
                           ...stage,
-                          amount: typeof stage.amount === "string" ? Number(stage.amount.replace(/[^0-9.-]+/g, "")) : stage.amount
+                          amount:
+                            typeof stage.amount === "string"
+                              ? Number(stage.amount.replace(/[^0-9.-]+/g, ""))
+                              : stage.amount,
                         }))
-                        : salesPipelineEmptyData)
-                    }
-                  />
-                </CardContent>
-              </Card>
-              <Card className="flex-1">
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <CardTitle>Tasks</CardTitle>
-                      <CardDescription>Manage your upcoming tasks</CardDescription>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setShowAddTaskModal(true)}
-                    >
-                      <CirclePlus className="h-4 w-4 mr-1" />
-                      Add
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {crmDashboard?.tasks.map((task) => (
-                      <div
-                        key={task.id}
-                        className={`flex items-start p-3 border rounded-lg hover:bg-muted/50 group ${task.completed ? "bg-muted/50" : ""
-                          }`}
-                      >
-                        <Checkbox
-                          id={`task-${task.id}`}
-                          checked={task.completed}
-                          onCheckedChange={() => toggleTaskCompletion(task.id)}
-                          className="mt-1"
-                        />
-                        <div className="ml-3 flex-1 min-w-0">
-                          <label
-                            htmlFor={`task-${task.id}`}
-                            className={`font-medium ${task.completed ? "line-through text-muted-foreground" : ""
-                              }`}
-                          >
-                            {task.title}
-                          </label>
-                          <p
-                            className={`text-sm text-muted-foreground ${task.completed ? "line-through" : ""
-                              }`}
-                          >
-                            {task.description}
-                          </p>
-                        </div>
-                        <Badge variant={task.completed ? "secondary" : "outline"} className="ml-2 mt-1">
-                          {task.completed ? "Completed" : `Due ${task.dueDate}`}
-                        </Badge>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => deleteTask(task.id)}
-                          className="h-6 w-6 opacity-0 group-hover:opacity-100"
-                        >
-                          <X className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+                      : salesPipelineEmptyData
+                  }
+                />
+              </CardContent>
+            </Card>
           </div>
           <Card className="mt-6">
             <CardHeader>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle>Recent Leads</CardTitle>
-                  <CardDescription>New potential customers</CardDescription>
+                  <CardDescription>
+                    New potential customers from your CRM.
+                  </CardDescription>
                 </div>
-                <div className="flex items-center gap-3 mt-3 sm:mt-0">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input value={searchLeadsTerms} onChange={(e) => { setLeadsOrderTerms(e.target.value) }} className="pl-9 w-full sm:w-[250px]" placeholder="Filter leads..." />
-                  </div>
-                  {/* <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowAddLeadModal(true)}
-                  >
-                    <CirclePlus className="h-4 w-4 mr-1" />
-                    Add Lead
-                  </Button> */}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm">
-                        <ListFilter className="h-4 w-4 mr-1" />
-                        Columns
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem>
-                        <Checkbox id="col-status" defaultChecked />
-                        <label htmlFor="col-status" className="ml-2">
-                          Status
-                        </label>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <Checkbox id="col-email" defaultChecked />
-                        <label htmlFor="col-email" className="ml-2">
-                          Email
-                        </label>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <Checkbox id="col-amount" defaultChecked />
-                        <label htmlFor="col-amount" className="ml-2">
-                          Amount
-                        </label>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                <div className="relative mt-3 sm:mt-0">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    value={searchLeadsTerms}
+                    onChange={(e) => setSearchLeadsTerms(e.target.value)}
+                    className="pl-9 w-full sm:w-[250px]"
+                    placeholder="Filter leads..."
+                  />
                 </div>
               </div>
             </CardHeader>
@@ -1411,90 +1260,84 @@ export default function Dashboard() {
                   <TableRow>
                     <TableHead className="w-[40px]">
                       <Checkbox
-                        checked={selectedLeads.length === leads.length}
+                        checked={
+                          filteredLeads.length > 0 &&
+                          selectedLeads.length === filteredLeads.length
+                        }
                         onCheckedChange={selectAllLeads}
-                        aria-label="Select all leads"
                       />
                     </TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>Contact</TableHead>
                     <TableHead>Email</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredLeads?.map((lead) => (
-                    <TableRow key={lead.id}>
-                      <TableCell>
-                        <Checkbox
-                          // checked={selectedLeads.includes(lead.id)}
-                          onCheckedChange={() => toggleLeadSelection(lead.id)}
-                          aria-label={`Select lead ${lead.id}`}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          className={
-                            lead.status === "qualified"
-                              ? "bg-green-500 text-white"
-                              : lead.status === "new"
-                                ? "bg-blue-500 text-white"
-                                : lead.status === "contacted"
-                                  ? "bg-yellow-500 text-black"
-                                  : lead.status === "lost"
-                                    ? "bg-red-500 text-white"
-                                    : "bg-gray-300 text-black"
-                          }
-                        >
-                          {lead.status}
-                        </Badge>
-
-                      </TableCell>
-                      <TableCell className="font-mono">{lead.email}</TableCell>
-                      <TableCell className="text-right font-medium">{lead.amount}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
+                  {filteredLeads.length > 0 ? (
+                    filteredLeads.map((lead) => (
+                      <TableRow key={lead._id}>
+                        <TableCell>
+                          <Checkbox
+                            checked={selectedLeads.includes(lead._id)}
+                            onCheckedChange={() =>
+                              toggleLeadSelection(lead._id)
+                            }
+                          />
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {lead.fixedFields.name}
+                        </TableCell>
+                        <TableCell>{lead.fixedFields.email || "N/A"}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              lead.fixedFields.status === "qualified"
+                                ? "default"
+                                : "secondary"
+                            }
+                          >
+                            {lead.fixedFields.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => deleteLead(lead.id)}
+                            onClick={() => deleteLead(lead._id)}
                           >
                             <X className="h-4 w-4 text-destructive" />
                           </Button>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center h-24">
+                        No leads found.
                       </TableCell>
                     </TableRow>
-                  ))}
+                  )}
                 </TableBody>
               </Table>
               <div className="flex items-center justify-between mt-4">
                 <div className="text-sm text-muted-foreground">
-                  {selectedLeads.length} of {crmDashboard?.recentLeads?.length} row(s) selected
+                  {selectedLeads.length} of {filteredLeads.length} row(s)
+                  selected
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={selectedLeads.length === 0}
-                    onClick={deleteSelectedLeads}
-                  >
-                    Archive Selected
-                  </Button>
-                  <Button variant="outline" size="sm">Previous</Button>
-                  <Button variant="outline" size="sm">Next</Button>
-                </div>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={selectedLeads.length === 0}
+                  onClick={deleteSelectedLeads}
+                >
+                  Delete Selected
+                </Button>
               </div>
             </CardContent>
           </Card>
         </section>
       </div>
-      <AddOrderModal isOpen={showAddOrderModal} onClose={() => setShowAddOrderModal(false)} onAdd={addOrder} />
-      <AddLeadModal isOpen={showAddLeadModal} onClose={() => setShowAddLeadModal(false)} onAdd={addLead} />
-      <AddTaskModal isOpen={showAddTaskModal} onClose={() => setShowAddTaskModal(false)} onAdd={addTask} />
-      <AddProductModal isOpen={showAddProductModal} onClose={() => setShowAddProductModal(false)} onAdd={addProduct} />
     </div>
   );
 }

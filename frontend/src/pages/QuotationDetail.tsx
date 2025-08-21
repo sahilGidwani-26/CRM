@@ -42,13 +42,18 @@ export default function QuotationDetail() {
   useEffect(() => {
     const fetchQuotation = async () => {
       try {
-        const response = await axios.get(`${API_BASE_URL}/${id}`);
+        const response = await axios.get(`${API_BASE_URL}/${id}`,
+          { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
+        );
         setQuotation(response.data.data);
         if (response.data.data.pdfUrl) {
           setPdfUrl(response.data.data.pdfUrl);
         } else {
           // Fetch PDF if not already generated
-          const pdfResponse = await axios.post(`${API_BASE_URL}/${id}/generate-pdf`);
+          const pdfResponse = await axios.post(`${API_BASE_URL}/${id}/generate-pdf`,
+            {},
+            { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
+          );
           console.log('QuotationDetail PDF response:', pdfResponse.data);
           setPdfUrl(pdfResponse.data.data.pdfUrl);
         }
