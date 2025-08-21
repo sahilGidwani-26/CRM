@@ -4,6 +4,13 @@ import { FaUserCircle } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 
+interface Tenant {
+  // Define the properties of Tenant as needed, for example:
+  id: string;
+  name: string;
+  // Add other properties if required
+}
+
 interface NavBarProps {
   onLogout: () => void;
   tenant: Tenant | null;

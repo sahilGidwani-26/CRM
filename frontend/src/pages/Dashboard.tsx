@@ -1135,7 +1135,7 @@ export default function Dashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <TargetProgress value={crmDashboard?.salesTarget ?? 0} />
+                <TargetProgress value={crmDashboard?.totals && "salesTarget" in crmDashboard.totals ? (crmDashboard.totals as any).salesTarget : 0} />
               </CardContent>
             </Card>
             <Card>

@@ -1,92 +1,100 @@
-import { useEffect, useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+// import React, { useEffect, useState } from "react";
+
+// const LocalStorageViewer = () => {
+//   const [data, setData] = useState<{ key: string; value: any }[]>([]);
+
+//   useEffect(() => {
+//     const items: { key: string; value: any }[] = [];
+
+//     // Loop through all keys in localStorage
+//     for (let i = 0; i < localStorage.length; i++) {
+//       const key = localStorage.key(i);
+//       if (key) {
+//         try {
+//           const value = JSON.parse(localStorage.getItem(key) || "null");
+//           items.push({ key, value });
+//         } catch {
+//           // if not JSON, just store raw value
+//           items.push({ key, value: localStorage.getItem(key) });
+//         }
+//       }
+//     }
+
+//     setData(items);
+//   }, []);
+
+//   return (
+//     <div style={{ padding: 20 }}>
+//       <h2>📦 LocalStorage Data (Dynamic)</h2>
+
+//       {data.length === 0 ? (
+//         <p>No data in localStorage</p>
+//       ) : (
+//         <ul>
+//           {data.map((item) => (
+//             <li key={item.key} style={{ marginBottom: "10px" }}>
+//               <strong>{item.key}:</strong>
+//               <pre style={{ background: "#f4f4f4", padding: "8px" }}>
+//                 {JSON.stringify(item.value, null, 2)}
+//               </pre>
+//             </li>
+//           ))}
+//         </ul>
+//       )}
+//     </div>
+//   );
+// };
+
+// export default LocalStorageViewer;
+
+
+import React, { useEffect, useState } from "react";
 
 interface User {
+  id: string;
   name: string;
   email: string;
-  phone?: string;
-  role?: string;
-  userType?: string;
+  role: string;
+  userType: string;
 }
 
-interface Tenant {
-  companyName: string;
-  status: string;
-  modules: string[];
-}
-
-export default function Profile() {
+const Profile = () => {
   const [user, setUser] = useState<User | null>(null);
-  const [tenant, setTenant] = useState<Tenant | null>(null);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    try {
-      const storedUser = localStorage.getItem("user");
-      const storedTenant = localStorage.getItem("tenant");
-
-      if (storedUser) setUser(JSON.parse(storedUser));
-      if (storedTenant) setTenant(JSON.parse(storedTenant));
-    } catch (error) {
-      console.error("Error loading profile data:", error);
-    } finally {
-      setLoading(false);
+    const stored = localStorage.getItem("loginData");
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (parsed?.data?.user) {
+        setUser(parsed.data.user);
+      }
     }
   }, []);
 
-  if (loading) {
-    return <p className="text-center mt-10">Loading...</p>;
-  }
-
   if (!user) {
-    return <p className="text-center mt-10 text-red-500">No user data found</p>;
+    return <p className="text-gray-500 p-4">No user found in localStorage</p>;
   }
 
   return (
-    <div className="flex justify-center items-center min-h-screen bg-gray-100">
-      <Card className="w-[450px] shadow-lg rounded-2xl">
-        <CardContent className="p-6">
-          <h2 className="text-2xl font-bold text-center mb-4">User Profile</h2>
+    <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-blue-50 to-blue-100">
+      <div className="bg-white shadow-xl rounded-2xl p-6 w-80 text-center border border-gray-200">
+        <div className="w-20 h-20 mx-auto rounded-full bg-blue-500 flex items-center justify-center text-white text-2xl font-bold shadow-md">
+          {user.name.charAt(0)}
+        </div>
+        <h2 className="mt-4 text-xl font-semibold text-gray-800">{user.name}</h2>
+        <p className="text-gray-500 text-sm">{user.email}</p>
 
-          <div className="space-y-3">
-            <p>
-              <span className="font-semibold">Name:</span> {user.name}
-            </p>
-            <p>
-              <span className="font-semibold">Email (Login ID):</span>{" "}
-              {user.email}
-            </p>
-            {user.role && (
-              <p>
-                <span className="font-semibold">Role:</span> {user.role}
-              </p>
-            )}
-            {user.userType && (
-              <p>
-                <span className="font-semibold">User Type:</span>{" "}
-                {user.userType}
-              </p>
-            )}
-          </div>
-
-          {tenant && (
-            <div className="mt-6 border-t pt-4">
-              <h3 className="text-lg font-semibold mb-2">Company Info</h3>
-              <p>
-                <span className="font-semibold">Company:</span>{" "}
-                {tenant.companyName}
-              </p>
-              <p>
-                <span className="font-semibold">Status:</span> {tenant.status}
-              </p>
-              <p>
-                <span className="font-semibold">Modules:</span>{" "}
-                {tenant.modules?.join(", ")}
-              </p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        <div className="mt-4 space-y-2">
+          <p className="bg-blue-50 text-blue-700 px-3 py-1 rounded-lg text-sm font-medium">
+            Role: {user.role}
+          </p>
+          <p className="bg-green-50 text-green-700 px-3 py-1 rounded-lg text-sm font-medium">
+            User Type: {user.userType}
+          </p>
+        </div>
+      </div>
     </div>
   );
-}
+};
+
+export default Profile;
