@@ -15,8 +15,8 @@ export const setupCronJobs = () => {
       for (const lead of leads) {
         await sendEmail(
           'user@example.com', 
-          `Follow-up Reminder: ${lead.name}`,
-          `Follow up with lead ${lead.name} today.`,
+          `Follow-up Reminder: ${lead.get("name")}`,
+          `Follow up with lead ${lead.get("name")} today.`,
         );
         logger.info(`Sent follow-up reminder for lead ${lead._id}`);
       }

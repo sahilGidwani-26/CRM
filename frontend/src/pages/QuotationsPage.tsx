@@ -594,7 +594,7 @@
 
 
 import { useEffect, useState, useContext } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../contexts/AuthContext';
 import {
   Table,
@@ -614,6 +614,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { FilePenLine, Plus, Trash2, Send, Copy } from 'lucide-react';
 import axios from 'axios';
 import { z } from 'zod';
+import QuotationDetail from './QuotationDetail';
 
 interface Customer {
   _id: string;
@@ -819,6 +820,13 @@ export default function QuotationsPage() {
     {
       accessorKey: 'quotationNumber',
       header: 'Quotation Number',
+      cell: ({ row }) => (
+        <div>
+          <Link to={`quotationsdetails/${row.original._id}`}>
+          {row.original.quotationNumber}
+          </Link>
+        </div>
+      )
     },
     // {
     //   accessorKey: 'customerId.fixedFields.name',
@@ -962,10 +970,15 @@ export default function QuotationsPage() {
             </div>
             <div>
               <label className="text-sm font-medium">Quotation Number</label>
-              <Input
-                value={formData.quotationNumber}
-                onChange={(e) => setFormData({ ...formData, quotationNumber: e.target.value })}
-              />
+              <Link
+                to={`/quotationdetails/${formData.customerId}`}
+                className="text-blue-600 underline block mt-1"
+
+                // value={formData.quotationNumber}
+                // onChange={(e) => setFormData({ ...formData, quotationNumber: e.target.value })}
+              >
+                
+              </Link>
               {formErrors.quotationNumber && (
                 <p className="text-red-500 text-sm">{formErrors.quotationNumber}</p>
               )}
