@@ -614,7 +614,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { FilePenLine, Plus, Trash2, Send, Copy } from 'lucide-react';
 import axios from 'axios';
 import { z } from 'zod';
-import QuotationDetail from './QuotationDetail';
 
 interface Customer {
   _id: string;
@@ -943,6 +942,7 @@ export default function QuotationsPage() {
                 value={formData.customerId}
                 onValueChange={(value) => {
                   const isLead = leads.some((lead) => lead._id === value);
+                  console.log(isLead)
                   setFormData({
                     ...formData,
                     customerId: value,

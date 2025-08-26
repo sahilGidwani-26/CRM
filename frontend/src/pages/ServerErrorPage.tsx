@@ -1,6 +1,3 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-
 const ServerError = () => {
     return (
         <div className="flex items-center justify-center min-h-screen  px-4">

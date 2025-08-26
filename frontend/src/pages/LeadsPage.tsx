@@ -2910,7 +2910,6 @@ import { Calendar } from '@/components/ui/calendar';
 import { FilePenLine, Plus, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import axios from 'axios';
-import { z } from 'zod';
 
 // Error Boundary Component
 interface ErrorBoundaryProps {
@@ -2966,13 +2965,6 @@ interface Lead {
   customFields: Record<string, any>;
   createdAt: string;
   updatedAt: string;
-}
-
-interface ApiResponse<T> {
-  success: boolean;
-  message: string;
-  data: T;
-  error: string | null;
 }
 
 const API_BASE_URL = 'http://localhost:5000/api/leads';

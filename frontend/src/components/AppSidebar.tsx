@@ -20,8 +20,6 @@ import {
   List as TasksIcon,
   Users2 as LeadsIcon,
   DollarSign as ExpensesIcon,
-  HelpCircle as HelpIcon,
-  Hourglass as EarlyAccessIcon,
 //   User as AccountIcon,
   Download as AppIcon,
 } from 'lucide-react';
