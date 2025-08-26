@@ -1,6 +1,5 @@
-import { useState, useContext } from 'react';
+import { useState } from 'react';
 import API from '../services/api';
-import { AuthContext } from '../contexts/AuthContext';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
@@ -19,7 +18,6 @@ export default function Login({ className, ...props }: { className?: string }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const { login } = useContext(AuthContext);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,7 +25,7 @@ export default function Login({ className, ...props }: { className?: string }) {
     try {
       const response = await API.post('/auth/login', { email, password });
       if (response.data.token) {
-        login(response.data.token);
+        Login(response.data.token);
       } else {
         setError('Login failed: No token received');
       }

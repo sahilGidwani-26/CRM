@@ -2,13 +2,8 @@ import { SidebarTrigger } from './ui/sidebar';
 import { FaUserCircle } from 'react-icons/fa'; 
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
+import type { Tenant } from '@/types/tenant';
 
-interface Tenant {
-  // Define the properties of Tenant as needed, for example:
-  id: string;
-  name: string;
-  // Add other properties if required
-}
 
 interface NavBarProps {
   onLogout: () => void;
@@ -64,7 +59,7 @@ export default function NavBar({ onLogout, tenant }: NavBarProps) {
 
         {/* Main Logout Button (outside) */}
         {
-          JSON.stringify(tenant!.companyName)
+          JSON.stringify(tenant)
         }
       </div>
     </div>

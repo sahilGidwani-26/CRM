@@ -6,23 +6,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   Activity,
   ArrowUpRight,
   BriefcaseBusiness,
-  CirclePlus,
   FolderUp,
-  ListFilter,
-  MoreHorizontal,
   Search,
   Target,
   TrendingUp,
@@ -63,17 +54,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import type {
   CRMDashboardResponse,
-  DashboardResponse,
 } from "@/types/dashboard";
 import axios from "axios";
 import { AuthContext } from "@/contexts/AuthContext";
@@ -139,6 +123,7 @@ const SummaryBarChart = ({
             props.payload.name === "Pending Amt" ||
             props.payload.name === "Total Revenue"
           ) {
+            console.log(name)
             return [
               `Rs.${value.toLocaleString("en-IN", {
                 minimumFractionDigits: 2,
@@ -153,7 +138,7 @@ const SummaryBarChart = ({
       <Bar dataKey="value" radius={[4, 4, 0, 0]}>
         {data.map((entry, index) => (
           <Cell
-            key={`cell-${index}`}
+            key={`cell-${index} ${entry}`}
             fill={["#3b82f6", "#16a34a", "#f97316", "#ef4444"][index % 4]}
           />
         ))}
@@ -240,9 +225,9 @@ const MetricsPieChart = ({
             <span className="ml-auto text-sm text-muted-foreground">
               {entry.name === "Pending Amt" || entry.name === "Total Revenue"
                 ? `Rs.${entry.value.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}`
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`
                 : entry.value}
             </span>
           </div>
@@ -373,7 +358,7 @@ const LeadSourceChart: React.FC<LeadSourceChartProps> = ({ data }) => {
               {Math.round(
                 (entry.value /
                   chartData.reduce((sum, item) => sum + item.value, 0)) *
-                  100
+                100
               )}
               %
             </span>
@@ -1072,8 +1057,8 @@ export default function Dashboard() {
                               sale.status === "completed"
                                 ? "default"
                                 : sale.status === "pending"
-                                ? "secondary"
-                                : "destructive"
+                                  ? "secondary"
+                                  : "destructive"
                             }
                           >
                             {sale.status}
@@ -1222,12 +1207,12 @@ export default function Dashboard() {
                   data={
                     crmDashboard?.salesPipeline
                       ? crmDashboard.salesPipeline.map((stage: any) => ({
-                          ...stage,
-                          amount:
-                            typeof stage.amount === "string"
-                              ? Number(stage.amount.replace(/[^0-9.-]+/g, ""))
-                              : stage.amount,
-                        }))
+                        ...stage,
+                        amount:
+                          typeof stage.amount === "string"
+                            ? Number(stage.amount.replace(/[^0-9.-]+/g, ""))
+                            : stage.amount,
+                      }))
                       : salesPipelineEmptyData
                   }
                 />

@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Check, X, Download, Copy } from 'lucide-react';
+import { Download, Copy } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 
 interface Quotation {
@@ -34,7 +34,6 @@ const API_BASE_URL = 'http://localhost:5000/api/quotations';
 export default function QuotationDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [quotation, setQuotation] = useState<Quotation | null>(null);
-  const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -78,26 +77,6 @@ export default function QuotationDetailPage() {
   // };
 
 
-  const handleAction = async (action: 'accept' | 'reject') => {
-    if (!quotation) return;
-    try {
-      const newStatus = action === 'accept' ? 'accepted' : 'rejected';
-      await axios.put(
-        `${API_BASE_URL}/${id}`,
-        {
-          ...quotation,
-          status: newStatus,
-          notes,
-        },
-        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
-      );
-      alert(`Quotation ${newStatus}ed successfully!`);
-      window.location.href = '/quotations';
-    } catch (err: any) {
-      setError('Failed to process action.');
-      console.error(err);
-    }
-  };
 
   if (loading) return <div className="p-4">Loading...</div>;
   if (error) return <div className="p-4 text-red-500">{error}</div>;

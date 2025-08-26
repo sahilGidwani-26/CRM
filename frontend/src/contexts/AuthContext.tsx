@@ -1,15 +1,8 @@
 import { createContext, useState, useEffect, type ReactNode } from 'react';
 import axios from 'axios';
 
-interface Tenant {
-  id: string;
-  companyName: string;
-  logoUrl?: string;
-  status?: string;
-  modules?: string[];
-  primaryColor?: string;
-  secondaryColor?: string;
-}
+import type { Tenant } from '@/types/tenant';
+
 
 interface AuthContextType {
   token: string | null;

@@ -1455,7 +1455,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { FilePenLine, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 // Error Boundary Component
 interface ErrorBoundaryProps {
@@ -2069,15 +2069,16 @@ export default function JobsPage() {
             ? new Date(row.original.fixedFields.dueDate).toLocaleDateString()
             : 'N/A',
       },
-      {
-        id: 'actions',
-        header: 'Actions',
-        cell: ({ row }) => (
-          <Button variant="outline" size="sm" onClick={() => setEditingJob(row.original)}>
-            <FilePenLine className="h-4 w-4" />
-          </Button>
-        ),
-      },
+      // {
+      //   id: 'actions',
+      //   header: 'Actions',
+      //   cell: ({ row }) => (
+      //     <Button variant="outline" size="sm" onClick={() => setEditingJob(row.original)}>
+      //       <FilePenLine className="h-4 w-4" />
+      //     </Button>
+      //   ),
+      // },
+      
     ],
     [clients, users]
   );

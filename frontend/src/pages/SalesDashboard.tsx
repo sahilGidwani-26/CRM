@@ -40,6 +40,7 @@ export default function SalesDashboard() {
   const itemsPerPage = 3
   const pageCount = Math.ceil(ordersData.length / itemsPerPage)
   const orders = ordersData.slice((page - 1) * itemsPerPage, page * itemsPerPage)
+  console.log(setDate)
 
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6 bg-white min-h-screen">
