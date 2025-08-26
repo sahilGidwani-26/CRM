@@ -637,7 +637,7 @@ interface Quotation {
   _id: string;
   tenantId: string;
   customerId: string | { _id: string; fixedFields: { name: string; email?: string } };
-  // leadId?: string;
+  leadId?: string;
   quotationNumber: string;
   items: { inventoryId?: string; description: string; quantity: number; unitPrice: number; total: number }[];
   totalAmount: number;
@@ -688,7 +688,7 @@ export default function QuotationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     customerId: '',
-    // leadId: '',
+    leadId: '',
     quotationNumber: `QUO-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     items: [{ inventoryId: '', description: '', quantity: 1, unitPrice: 0, total: 0 }],
     totalAmount: 0,
@@ -739,6 +739,7 @@ export default function QuotationsPage() {
       if (!pdfUrl.startsWith('http')) {
         throw new Error(`Invalid PDF URL: ${pdfUrl}`);
       }
+    
       try {
         await axios.get(pdfUrl, { responseType: 'blob' });
         console.log('PDF URL accessible:', pdfUrl);
@@ -746,6 +747,8 @@ export default function QuotationsPage() {
         console.error('PDF fetch error:', fetchError);
         throw new Error(`Failed to access PDF at ${pdfUrl}: ${fetchError.message}`);
       }
+      
+    
       setPdfUrl(pdfUrl);
     } catch (err: any) {
       console.error('Generate PDF error:', err);
@@ -800,7 +803,7 @@ export default function QuotationsPage() {
       setShowCreateDialog(false);
       setFormData({
         customerId: '',
-        // leadId: '',
+        leadId: '',
         quotationNumber: `QUO-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         items: [{ inventoryId: '', description: '', quantity: 1, unitPrice: 0, total: 0 }],
         totalAmount: 0,
@@ -946,7 +949,7 @@ export default function QuotationsPage() {
                   setFormData({
                     ...formData,
                     customerId: value,
-                    // leadId: isLead ? value : '',
+                    leadId: isLead ? value : '',
                   });
                 }}
               >
