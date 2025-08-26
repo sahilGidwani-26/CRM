@@ -184,7 +184,7 @@ export const getCRMDashboard = async (req: Request, res: Response) => {
     }
 
     const formatCurrency = (num: number) =>
-      `$${num.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+      `₹${num.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
 
     const salesPipelineData = salesPipelineStages.map((stage, index) => {
       const stageData = salesPipelineCounts[index];

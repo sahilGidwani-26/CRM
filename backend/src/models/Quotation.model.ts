@@ -60,7 +60,7 @@ const QuotationSchema = new Schema(
   {
     tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
     customerId: { type: Schema.Types.ObjectId, required: true, ref: 'Customer' },
-    // leadId: { type: Schema.Types.ObjectId, ref: 'Lead' }, // Link to lead
+    leadId: { type: Schema.Types.ObjectId, ref: 'Lead' }, // Link to lead
     quotationNumber: { type: String, required: true, unique: true },
     items: [
       {

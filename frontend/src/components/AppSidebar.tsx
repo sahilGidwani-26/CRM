@@ -22,7 +22,6 @@ import {
   DollarSign as ExpensesIcon,
   HelpCircle as HelpIcon,
   Hourglass as EarlyAccessIcon,
-  LogOut as LogoutIcon,
 //   User as AccountIcon,
   Download as AppIcon,
 } from 'lucide-react';
@@ -42,8 +41,6 @@ const menuItems = [
 ];
 
 const footerItems = [
-  { title: 'Logout', url: '/logout', icon: LogoutIcon },
-//   { title: 'Account', url: '/account', icon: AccountIcon },
   { title: 'App', url: '/download-app', icon: AppIcon },
 ];
 

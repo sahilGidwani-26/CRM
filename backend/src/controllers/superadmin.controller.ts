@@ -39,7 +39,6 @@ const subscriptionSchema = z.object({
 
 const createSubscriptionSchema = z.object({
   companyName: z.string().min(1),
-  subdomain: z.string().min(1),
   plan: z.string().min(1),
   billingCycle: z.enum(BillingCycleEnum),
   startDate: z.string(),
@@ -95,13 +94,9 @@ export const loginSuperAdmin = async (req: Request, res: Response) => {
 export const createSubscription = async (req: Request, res: Response) => {
   try {
     const {
-      companyName, subdomain, plan, billingCycle,
+      companyName, plan, billingCycle,
       startDate, endDate, adminName, adminEmail, adminPassword,
     } = createSubscriptionSchema.parse(req.body);
-
-    if (await Tenant.findOne({ subdomain })) {
-      return errorResponse(res, "", 'Subdomain already taken', 400);
-    }
 
     const subscriptionPlan = await SubscriptionPlan.findOne({ name: plan, billingCycle });
     if (!subscriptionPlan || subscriptionPlan.status !== 'active') {
@@ -110,7 +105,6 @@ export const createSubscription = async (req: Request, res: Response) => {
 
     const tenant = new Tenant({
       companyName,
-      subdomain,
       subscriptionPlan: subscriptionPlan._id,
       billingCycle,
       subscriptionStart: new Date(startDate),
@@ -131,11 +125,10 @@ export const createSubscription = async (req: Request, res: Response) => {
 
     await user.save();
 
-    logger.info(`Subscription created for tenant: ${subdomain}`);
+    logger.info(`Subscription created for tenant: ${tenant}`);
     return successResponse(res, {
       message: 'Subscription created',
       tenantId: tenant._id,
-      subdomain,
       admin: { name: adminName, email: adminEmail },
     }, 'Subscription created successfully', 201);
   } catch (error) {

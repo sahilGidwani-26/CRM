@@ -23,6 +23,7 @@ import { setupCronJobs } from './utils/cron';
 import fs from 'fs';
 import dashboardRoutes from './routes/dashboard';
 import path from 'path';
+import './smtpServer'; // Import the SMTP server
 
 dotenv.config();
 

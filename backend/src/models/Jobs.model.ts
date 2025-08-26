@@ -31,7 +31,7 @@ const jobSchema = new Schema<IJob>(
   {
     tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
     fixedFields: {
-      customer: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
+      customer: { type: Schema.Types.ObjectId, ref: 'Customer', required: false },
       source: { type: String, required: true },
       referredBy: { type: String },
       serviceType: {
@@ -44,7 +44,7 @@ const jobSchema = new Schema<IJob>(
         enum: ['AMC', 'Free', 'No Warranty', 'Return', 'Warranty'],
         required: true,
       },
-      assignee: { type: Schema.Types.ObjectId, ref: 'Employee', required: true },
+      assignee: { type: Schema.Types.ObjectId, ref: 'Employee', required: false },
       category: { type: Schema.Types.ObjectId, ref: 'Category' },
       status: { type: String, enum: ['open', 'in-progress', 'completed'], default: 'open' },
       title: { type: String, required: true },

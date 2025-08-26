@@ -14,6 +14,8 @@ export interface Tenant extends Document {
   subscriptionEnd: Date;
   createdAt: Date;
   updatedAt: Date;
+  leadEmail?: string; // e.g., leads@abc.com
+  supportEmail?: string; // e.g., support@abc.com
 }
 
 const TenantSchema = new Schema<Tenant>(
@@ -28,6 +30,8 @@ const TenantSchema = new Schema<Tenant>(
     billingCycle: { type: String, enum: ['monthly', 'yearly'], optional: true },
     subscriptionStart: { type: Date },
     subscriptionEnd: { type: Date },
+    leadEmail: { type: String, unique: true, sparse: true }, // Unique email for leads
+    supportEmail: { type: String, unique: true, sparse: true }, // Unique email for support
   },
   { timestamps: true }
 );
