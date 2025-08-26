@@ -56,11 +56,14 @@ export const createTask = async (req: Request, res: Response) => {
 export const getTasks = async (req: Request, res: Response) => {
   try {
     const tenantId = req.tenant?._id;
+    // console.log("Querying tasks for tenantId", tenantId);
     if (!tenantId) {
       return errorResponse(res, null, 'Tenant not found', 401);
     }
 
     const tasks = await Task.find({ tenantId }).populate('assignedTo customer');
+    // const tasks = await Task.find({}).populate('assignedTo customer'); // Temporarily find all tasks
+
     logger.info(`Fetched tasks for tenant ${tenantId}`);
     return successResponse(res, tasks, 'Tasks fetched successfully');
   } catch (error) {

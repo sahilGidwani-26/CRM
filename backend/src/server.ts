@@ -47,6 +47,8 @@ app.use(
 
 app.use(cors());
 app.use(express.json());
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
 
 const uploadsPath = '/media/hdd/thepro/induxCRM/backend/uploads';
 console.log(`Serving static files from: ${uploadsPath}`);

@@ -12,6 +12,7 @@ import nodemailer from 'nodemailer';
 import mongoose from 'mongoose';
 import path from 'path';
 import fs from 'fs';
+import LeadModel from 'src/models/Lead.model';
 const GST_RATE = 0.18; // 18% GST
 
 const quotationSchema = z.object({
@@ -725,7 +726,7 @@ export const generatePdf = async (req: Request, res: Response) => {
       return errorResponse(res, null, 'Quotation not found', 404);
     }
 
-    const tenant = await TenantModel.findById(quotation.tenantId);
+    const tenant = await TenantModel.findById(quotation.leadId);
     if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
 
     let pdfUrl = quotation.pdfUrl;

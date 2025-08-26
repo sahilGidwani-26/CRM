@@ -36,6 +36,14 @@ export interface NewTask {
   priority: string;
 }
 
+//Helper Interface
+interface ApiResponse<T> {
+  success: boolean;
+  message: string;
+  data: T;
+  error: any;
+}
+
 export const taskApi = createApi({
   reducerPath: 'taskApi',
   baseQuery: fetchBaseQuery({
@@ -67,7 +75,10 @@ export const taskApi = createApi({
         url: '/get-all-tasks',
         method: 'GET',
       }),
-      transformResponse: (response: { tasks: Task[] }) => response.tasks,
+      // transformResponse: (response: { tasks: Task[] }) => response.tasks,
+      transformResponse: (response: ApiResponse<Task[]>) => {
+        return Array.isArray(response.data) ? response.data : [];
+      },
       providesTags: ['task'],
       async onQueryStarted(_arg, { queryFulfilled }) {
         try {

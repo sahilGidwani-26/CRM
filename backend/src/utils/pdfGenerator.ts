@@ -57,26 +57,53 @@ export async function generateQuotationPDF(quotation: any, tenant: any): Promise
   }
 }
 
-export async function storePDF(pdfBuffer: Buffer, quotationNumber: string, tenantId: string): Promise<string> {
-  const pdfDir = path.join('/media/hdd/thepro/induxCRM/backend/uploads/Quotations', tenantId);
-  const pdfPath = path.join(pdfDir, `${quotationNumber}.pdf`);
+// export async function storePDF(pdfBuffer: Buffer, quotationNumber: string, tenantId: string): Promise<string> {
+//   const pdfDir = path.join('/media/hdd/thepro/induxCRM/backend/uploads/Quotations', tenantId);
+//   const pdfPath = path.join(pdfDir, `${quotationNumber}.pdf`);
 
-  try {
+//   try {
+//     fs.mkdirSync(pdfDir, { recursive: true });
+//     console.log(`Creating directory: ${pdfDir}`);
+
+//     fs.writeFileSync(pdfPath, pdfBuffer);
+//     console.log(`PDF written to: ${pdfPath}`);
+
+//     if (!fs.existsSync(pdfPath)) {
+//       throw new Error(`Failed to verify PDF at: ${pdfPath}`);
+//     }
+
+//     const pdfUrl = `http://localhost:5000/uploads/Quotations/${tenantId}/${quotationNumber}.pdf`;
+//     console.log(`Generated PDF URL: ${pdfUrl}`);
+//     return pdfUrl;
+//   } catch (error) {
+//     console.error(`Store PDF error: ${error}`);
+//     throw error;
+//   }
+// }
+
+export async function storePDF(
+  pdfBuffer: Buffer,
+  quotationNumber: string,
+  tenantId: string
+): Promise<string> {
+  // ✅ Save inside project uploads folder
+  const pdfDir = path.join(__dirname, "../uploads/Quotations", tenantId);
+  if (!fs.existsSync(pdfDir)) {
     fs.mkdirSync(pdfDir, { recursive: true });
-    console.log(`Creating directory: ${pdfDir}`);
-
-    fs.writeFileSync(pdfPath, pdfBuffer);
-    console.log(`PDF written to: ${pdfPath}`);
-
-    if (!fs.existsSync(pdfPath)) {
-      throw new Error(`Failed to verify PDF at: ${pdfPath}`);
-    }
-
-    const pdfUrl = `http://localhost:5000/uploads/Quotations/${tenantId}/${quotationNumber}.pdf`;
-    console.log(`Generated PDF URL: ${pdfUrl}`);
-    return pdfUrl;
-  } catch (error) {
-    console.error(`Store PDF error: ${error}`);
-    throw error;
+    console.log(`Created directory: ${pdfDir}`);
   }
+
+  // ✅ Unique filename
+  const fileName = `${quotationNumber}-${Date.now()}.pdf`;
+  const pdfPath = path.join(pdfDir, fileName);
+
+  // ✅ Write file
+  fs.writeFileSync(pdfPath, pdfBuffer);
+  console.log(`PDF written to: ${pdfPath}`);
+
+  // ✅ Return accessible URL
+  const pdfUrl = `${process.env.BASE_URL || "http://localhost:5000"}/uploads/Quotations/${tenantId}/${fileName}`;
+  console.log(`Generated PDF URL: ${pdfUrl}`);
+
+  return pdfUrl;
 }
