@@ -1,4 +1,3 @@
-import { Button } from '@/components/ui/button';
 import { SidebarTrigger } from './ui/sidebar';
 import { FaUserCircle } from 'react-icons/fa'; 
 import { useNavigate } from 'react-router-dom';
@@ -64,7 +63,9 @@ export default function NavBar({ onLogout, tenant }: NavBarProps) {
         )}
 
         {/* Main Logout Button (outside) */}
-        <Button onClick={onLogout}>Logout</Button>
+        {
+          JSON.stringify(tenant!.companyName)
+        }
       </div>
     </div>
   );

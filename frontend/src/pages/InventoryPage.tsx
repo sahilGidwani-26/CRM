@@ -94,7 +94,7 @@ const API_BASE_URL = 'http://localhost:5000/api/inventory';
 const CUSTOM_FIELDS_URL = 'http://localhost:5000/api/custom-fields?module=inventory';
 
 export default function InventoryPage() {
-  const { token, subdomain } = useContext(AuthContext);
+  const { token } = useContext(AuthContext);
   const [inventoryItems, setInventoryItems] = useState<Inventory[]>([]);
   const [editingItem, setEditingItem] = useState<Inventory | null>(null);
   const [showForm, setShowForm] = useState<boolean>(false);
@@ -126,10 +126,10 @@ export default function InventoryPage() {
         setLoading(true);
         const [inventoryResponse, customFieldsResponse] = await Promise.all([
           fetch(API_BASE_URL, {
-            headers: { Authorization: `Bearer ${token}`, 'x-tenant-subdomain': subdomain },
+            headers: { Authorization: `Bearer ${token}` },
           }),
           fetch(CUSTOM_FIELDS_URL, {
-            headers: { Authorization: `Bearer ${token}`, 'x-tenant-subdomain': subdomain },
+            headers: { Authorization: `Bearer ${token}`},
           }),
         ]);
 
@@ -163,7 +163,7 @@ export default function InventoryPage() {
       }
     };
     fetchData();
-  }, [token, subdomain]);
+  }, [token]);
 
   useEffect(() => {
     if (editingItem) {
@@ -238,7 +238,6 @@ export default function InventoryPage() {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
-            'x-tenant-subdomain': subdomain,
           },
           body: JSON.stringify(payload),
         });
@@ -265,7 +264,7 @@ export default function InventoryPage() {
         setFormError(error.message || 'Failed to save inventory item.');
       }
     },
-    [editingItem, fixedFields, customFieldsState, token, subdomain, customFields]
+    [editingItem, fixedFields, customFieldsState, token, customFields]
   );
 
   const handleDelete = useCallback(
@@ -276,7 +275,6 @@ export default function InventoryPage() {
           method: 'DELETE',
           headers: {
             Authorization: `Bearer ${token}`,
-            'x-tenant-subdomain': subdomain,
           },
         });
         if (!response.ok) {
@@ -289,7 +287,7 @@ export default function InventoryPage() {
         setFormError(error.message || 'Failed to delete inventory item.');
       }
     },
-    [token, subdomain]
+    [token]
   );
 
   const handleCustomFieldChange = (
@@ -349,7 +347,7 @@ export default function InventoryPage() {
       {
         accessorKey: 'fixedFields.unitPrice',
         header: 'Unit Price',
-        cell: ({ row }) => `$${row.original.fixedFields.unitPrice.toFixed(2)}`,
+        cell: ({ row }) => `₹${row.original.fixedFields.unitPrice.toFixed(2)}`,
       },
       {
         accessorKey: 'createdAt',

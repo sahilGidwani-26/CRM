@@ -95,7 +95,7 @@ const API_BASE_URL = 'http://localhost:5000/api/customers';
 const CUSTOM_FIELDS_URL = 'http://localhost:5000/api/custom-fields?module=customers';
 
 export default function CustomersPage() {
-  const { token, subdomain } = useContext(AuthContext);
+  const { token } = useContext(AuthContext);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [showForm, setShowForm] = useState<boolean>(false);
@@ -126,10 +126,10 @@ export default function CustomersPage() {
       try {
         const [customersResponse, customFieldsResponse] = await Promise.all([
           fetch(API_BASE_URL, {
-            headers: { Authorization: `Bearer ${token}`, 'x-tenant-subdomain': subdomain },
+            headers: { Authorization: `Bearer ${token}` },
           }),
           fetch(CUSTOM_FIELDS_URL, {
-            headers: { Authorization: `Bearer ${token}`, 'x-tenant-subdomain': subdomain },
+            headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
 
@@ -156,7 +156,7 @@ export default function CustomersPage() {
       }
     };
     fetchData();
-  }, [token, subdomain]);
+  }, [token]);
 
   useEffect(() => {
     if (editingCustomer) {
@@ -221,12 +221,10 @@ export default function CustomersPage() {
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${token}`,
-              'x-tenant-subdomain': subdomain,
             },
             body: JSON.stringify({
               module: 'customers',
               fields: tempCustomFields.map(f => ({ ...f, label: f.label || f.name })),
-              tenantId: subdomain,
             }),
           });
           if (!customFieldsResponse.ok) throw new Error('Failed to update custom fields');
@@ -242,7 +240,6 @@ export default function CustomersPage() {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
-            'x-tenant-subdomain': subdomain,
           },
           body: JSON.stringify(customerData),
         });
@@ -265,7 +262,7 @@ export default function CustomersPage() {
         alert(error.message || 'Failed to save customer.');
       }
     },
-    [editingCustomer, fixedFields, customFieldsState, token, subdomain, customFields, tempCustomFields]
+    [editingCustomer, fixedFields, customFieldsState, token, customFields, tempCustomFields]
   );
 
   const handleDeleteCustomer = useCallback(
@@ -276,7 +273,6 @@ export default function CustomersPage() {
             method: 'DELETE',
             headers: {
               Authorization: `Bearer ${token}`,
-              'x-tenant-subdomain': subdomain,
             },
           });
           if (!response.ok) throw new Error('Failed to delete');
@@ -290,7 +286,7 @@ export default function CustomersPage() {
         }
       }
     },
-    [editingCustomer, token, subdomain]
+    [editingCustomer, token]
   );
 
   const handleCustomFieldChange = (fieldName: string, value: string | number | boolean | string[]) => {
@@ -316,9 +312,9 @@ export default function CustomersPage() {
       prev.map((f) =>
         f.id === id
           ? {
-              ...f,
-              [field]: field === 'required' ? value === 'true' : field === 'options' ? (value as string[]).filter(Boolean) : value,
-            }
+            ...f,
+            [field]: field === 'required' ? value === 'true' : field === 'options' ? (value as string[]).filter(Boolean) : value,
+          }
           : f
       )
     );
@@ -437,7 +433,7 @@ export default function CustomersPage() {
                 className={inputStyle}
               />
             </div>
-  
+
             <div className="flex gap-2">
               <Button
                 variant="outline"
@@ -457,72 +453,82 @@ export default function CustomersPage() {
               </Button>
             </div>
           </div>
-
           <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <TableRow key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <TableHead key={header.id}>
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(header.column.columnDef.header, header.getContext())}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableHeader>
-              <TableBody>
-                {table.getRowModel().rows.length ? (
-                  table.getRowModel().rows.map((row) => (
-                    <TableRow key={row.id}>
-                      {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id}>
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
+            {
+              paginatedCustomers.length === 0 ?
+                (<div className="col-span-full text-center text-gray-500 py-16 border-2 border-dashed border-gray-200 rounded-lg">
+                  <p className="text-xl font-semibold mb-2">No Leads records found!</p>
+                  <p>Adjust your filters or add a new Leads.</p>
+                </div>
                 ) : (
-                  <TableRow>
-                    <TableCell colSpan={columns.length} className="h-24 text-center">
-                      {error || 'No customers found!'}
-                    </TableCell>
-                  </TableRow>
+                  <>
+                    <Table>
+                      <TableHeader>
+                        {table.getHeaderGroups().map((headerGroup) => (
+                          <TableRow key={headerGroup.id}>
+                            {headerGroup.headers.map((header) => (
+                              <TableHead key={header.id}>
+                                {header.isPlaceholder
+                                  ? null
+                                  : flexRender(header.column.columnDef.header, header.getContext())}
+                              </TableHead>
+                            ))}
+                          </TableRow>
+                        ))}
+                      </TableHeader>
+                      <TableBody>
+                        {table.getRowModel().rows.length ? (
+                          table.getRowModel().rows.map((row) => (
+                            <TableRow key={row.id}>
+                              {row.getVisibleCells().map((cell) => (
+                                <TableCell key={cell.id}>
+                                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                </TableCell>
+                              ))}
+                            </TableRow>
+                          ))
+                        ) : (
+                          <TableRow>
+                            <TableCell colSpan={columns.length} className="h-24 text-center">
+                              {error || 'No customers found!'}
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </TableBody>
+                    </Table>
+                    {totalPages > 1 && (
+                      <div className="flex justify-between items-center mt-4">
+                        <Button
+                          variant="outline"
+                          onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
+                          disabled={page === 1}
+                        >
+                          Previous
+                        </Button>
+                        <div className="flex gap-2">
+                          {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+                            <Button
+                              key={pageNum}
+                              variant={page === pageNum ? 'default' : 'outline'}
+                              onClick={() => setPage(pageNum)}
+                            >
+                              {pageNum}
+                            </Button>
+                          ))}
+                        </div>
+                        <Button
+                          variant="outline"
+                          onClick={() => setPage((prev) => Math.min(prev + 1, totalPages))}
+                          disabled={page === totalPages}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    )}
+                  </>
                 )}
-              </TableBody>
-            </Table>
           </div>
-          {totalPages > 1 && (
-            <div className="flex justify-between items-center mt-4">
-              <Button
-                variant="outline"
-                onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
-                disabled={page === 1}
-              >
-                Previous
-              </Button>
-              <div className="flex gap-2">
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                  <Button
-                    key={pageNum}
-                    variant={page === pageNum ? 'default' : 'outline'}
-                    onClick={() => setPage(pageNum)}
-                  >
-                    {pageNum}
-                  </Button>
-                ))}
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => setPage((prev) => Math.min(prev + 1, totalPages))}
-                disabled={page === totalPages}
-              >
-                Next
-              </Button>
-            </div>
-          )}
+
           <Dialog open={showForm} onOpenChange={setShowForm}>
             <DialogContent className="max-w-6xl">
               <DialogHeader>
