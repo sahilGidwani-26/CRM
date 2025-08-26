@@ -19,6 +19,56 @@ export const tenantRegistrationSchema = z.object({
   modules: z.array(z.enum(['inventory', 'sales', 'leads', 'customers', 'quotations', 'sales-orders', 'amcs', 'tasks', 'expenses', 'employee'])).optional(),
 });
 
+// export const registerTenant = async (req: Request, res: Response) => {
+//   try {
+//     const {
+//       companyName,
+//       subscriptionPlanId,
+//       adminName,
+//       adminEmail,
+//       adminPassword,
+//       logoUrl,
+//       billingCycle,
+//       modules,
+//     } = tenantRegistrationSchema.parse(req.body);
+
+//     const plan = await SubscriptionPlan.findOne({ _id: subscriptionPlanId, status: 'active' });
+//     if (!plan) {
+//       return errorResponse(res, null, 'Subscription plan not found or inactive', 404);
+//     }
+
+//     const tenant = new Tenant({
+//       companyName,
+//       status: 'active',
+//       subscriptionPlan: subscriptionPlanId,
+//       logoUrl,
+//       billingCycle,
+//       modules: modules || plan.modules,
+//       subscriptionStart: new Date(),
+//     });
+
+//     await tenant.save();
+
+//     const hashedPassword = await bcrypt.hash(adminPassword, 10);
+//     const user = new UserModel({
+//       tenantId: tenant._id,
+//       name: adminName,
+//       email: adminEmail,
+//       password: hashedPassword,
+//       role: 'admin',
+//     });
+
+//     await user.save();
+
+//     logger.info(`Tenant created: ${companyName}`);
+//     return successResponse(res, { tenantId: tenant._id, admin: { name: adminName, email: adminEmail } }, 'Tenant created successfully');
+//   } catch (error) {
+//     logger.error(`Register tenant error: ${error}`);
+//     return errorResponse(res, error, 'Failed to register tenant', 500);
+//   }
+// };
+
+
 export const registerTenant = async (req: Request, res: Response) => {
   try {
     const {
@@ -37,6 +87,19 @@ export const registerTenant = async (req: Request, res: Response) => {
       return errorResponse(res, null, 'Subscription plan not found or inactive', 404);
     }
 
+    // Generate tenant-specific email addresses (e.g., leads@companyname.com, support@companyname.com)
+    const sanitizedCompanyName = companyName.toLowerCase().replace(/\s+/g, '');
+    const leadEmail = `leads@${sanitizedCompanyName}.com`;
+    const supportEmail = `support@${sanitizedCompanyName}.com`;
+
+    // Check for existing email addresses to avoid duplicates
+    const existingTenant = await Tenant.findOne({
+      $or: [{ leadEmail }, { supportEmail }],
+    });
+    if (existingTenant) {
+      return errorResponse(res, null, 'Email addresses already in use', 409);
+    }
+
     const tenant = new Tenant({
       companyName,
       status: 'active',
@@ -45,6 +108,8 @@ export const registerTenant = async (req: Request, res: Response) => {
       billingCycle,
       modules: modules || plan.modules,
       subscriptionStart: new Date(),
+      leadEmail,
+      supportEmail,
     });
 
     await tenant.save();
@@ -60,13 +125,14 @@ export const registerTenant = async (req: Request, res: Response) => {
 
     await user.save();
 
-    logger.info(`Tenant created: ${companyName}`);
-    return successResponse(res, { tenantId: tenant._id, admin: { name: adminName, email: adminEmail } }, 'Tenant created successfully');
+    logger.info(`Tenant created: ${companyName} with emails ${leadEmail}, ${supportEmail}`);
+    return successResponse(res, { tenantId: tenant._id, admin: { name: adminName, email: adminEmail }, leadEmail, supportEmail }, 'Tenant created successfully');
   } catch (error) {
     logger.error(`Register tenant error: ${error}`);
     return errorResponse(res, error, 'Failed to register tenant', 500);
   }
 };
+
 
 export const updateTenant = async (req: Request, res: Response) => {
   try {

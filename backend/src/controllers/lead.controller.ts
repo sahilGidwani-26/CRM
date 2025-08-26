@@ -537,11 +537,85 @@
 //   }
 // };
 
+// import { Request, Response } from 'express';
+// import z from 'zod';
+// import Lead from '../models/Lead.model';
+// import Quotation from '../models/Quotation.model';
+// import Customer from '../models/Customer.model';
+// import { logger } from '../utils/logger';
+// import { successResponse, errorResponse } from '../utils/response';
+// import { validateCustomFields } from '../utils/customFieldValidation';
+// import mongoose from 'mongoose';
+// import { getNextQuotationNumber } from 'src/utils/getNextQuotationNumber';
+
+// const leadSchema = z.object({
+//   fixedFields: z.object({
+//     name: z.string().min(1, 'Name is required'),
+//     email: z.string().email().optional(),
+//     phone: z.string().optional(),
+//     status: z.enum(['new', 'contacted', 'qualified', 'lost']).optional(),
+//     source: z.string().optional(),
+//     followUpDate: z.string().optional(),
+//     leadType: z.string().optional(),
+//     leadSource: z.string().optional(),
+//     referredBy: z.string().optional(),
+//     nextFollowUp: z.string().optional(),
+//     assignee: z.string().optional(),
+//   }),
+//   customFields: z.record(z.any()).optional(),
+// });
+
+// const updateLeadSchema = z.object({
+//   fixedFields: z.object({
+//     name: z.string().min(1, 'Name is required').optional(),
+//     email: z.string().email().optional(),
+//     phone: z.string().optional(),
+//     status: z.enum(['new', 'contacted', 'qualified', 'lost']).optional(),
+//     source: z.string().optional(),
+//     followUpDate: z.string().optional(),
+//     leadType: z.string().optional(),
+//     leadSource: z.string().optional(),
+//     referredBy: z.string().optional(),
+//     nextFollowUp: z.string().optional(),
+//     assignee: z.string().optional(),
+//   }).optional(),
+//   customFields: z.record(z.any()).optional(),
+// });
+
+// export const createLead = async (req: Request, res: Response) => {
+//   try {
+//     const tenantId = req.tenant?._id;
+//     if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
+
+//     const { fixedFields, customFields } = leadSchema.parse(req.body);
+
+//     // Validate custom fields
+//     const { isValid, errors } = await validateCustomFields(tenantId.toString(), 'leads', customFields);
+//     if (!isValid) {
+//       return errorResponse(res, null, `Custom field validation failed: ${errors.join('; ')}`, 400);
+//     }
+
+//     const lead = new Lead({
+//       tenantId,
+//       fixedFields,
+//       customFields,
+//     });
+//     await lead.save();
+
+//     logger.info(`Lead created: ${lead._id} for tenant ${tenantId}`);
+//     return successResponse(res, lead, 'Lead created successfully', 201);
+//   } catch (error) {
+//     logger.error(`Create lead error: ${error}`);
+//     return errorResponse(res, error, 'Failed to create lead', 500);
+//   }
+// };
+
+
 import { Request, Response } from 'express';
 import z from 'zod';
 import Lead from '../models/Lead.model';
-import Quotation from '../models/Quotation.model';
 import Customer from '../models/Customer.model';
+import Quotation from '../models/Quotation.model';
 import { logger } from '../utils/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import { validateCustomFields } from '../utils/customFieldValidation';
@@ -597,16 +671,32 @@ export const createLead = async (req: Request, res: Response) => {
 
     const lead = new Lead({
       tenantId,
-      fixedFields,
-      customFields,
+      fixedFields: {
+        ...fixedFields,
+        followUpDate: fixedFields.followUpDate ? new Date(fixedFields.followUpDate) : undefined,
+        nextFollowUp: fixedFields.nextFollowUp ? new Date(fixedFields.nextFollowUp) : undefined,
+      },
+      customFields: customFields || {},
     });
+
     await lead.save();
 
-    logger.info(`Lead created: ${lead._id} for tenant ${tenantId}`);
-    return successResponse(res, lead, 'Lead created successfully', 201);
+    logger.info(`Lead created: ${fixedFields.name} for tenant ${tenantId}`);
+    return successResponse(
+      res,
+      {
+        id: lead._id,
+        tenantId: lead.tenantId,
+        fixedFields: lead.fixedFields,
+        customFields: lead.customFields,
+        createdAt: lead.createdAt,
+      },
+      'Lead created successfully',
+      201
+    );
   } catch (error) {
     logger.error(`Create lead error: ${error}`);
-    return errorResponse(res, error, 'Failed to create lead', 500);
+    return errorResponse(res, error, 'Failed to create lead', 400);
   }
 };
 

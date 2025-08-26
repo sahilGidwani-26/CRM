@@ -68,11 +68,42 @@
 // runFix();
 
 
+// import mongoose from 'mongoose';
+// import dotenv from 'dotenv';
+// import Tenant from '../src/models/Tenant.model';
+// import Quotation from '../src/models/Quotation.model';
+
+// dotenv.config();
+
+// const runFix = async () => {
+//   try {
+//     await mongoose.connect(process.env.MONGO_URI!, {
+//       useNewUrlParser: true,
+//       useUnifiedTopology: true,
+//     });
+//     console.log('Connected to MongoDB');
+
+//     await Quotation.updateMany({}, { $set: { assignee: null } });
+//     console.log('Migration complete');
+
+//     await mongoose.disconnect();
+//     console.log('Disconnected from MongoDB');
+//   } catch (error) {
+//     console.error('Migration error:', error);
+//     process.exit(1);
+//   }
+// };
+
+// runFix();
+
+
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import Tenant from '../src/models/Tenant.model';
 import Quotation from '../src/models/Quotation.model';
-
+import SalesOrder from '../src/models/SalesOrder.model'; // Assuming you have this model for SalesOrder
+import CustomerModel from '../src/models/Customer.model';
+import LeadModel from '../src/models/Lead.model';
 dotenv.config();
 
 const runFix = async () => {
@@ -83,8 +114,19 @@ const runFix = async () => {
     });
     console.log('Connected to MongoDB');
 
-    await Quotation.updateMany({}, { $set: { assignee: null } });
-    console.log('Migration complete');
+    // Deleting all entries from the 'quotations' collection
+    // await Quotation.deleteMany({});
+    // console.log('All entries from the Quotations collection deleted');
+
+     await LeadModel.deleteMany({});
+    console.log('All entries from the Leads collection deleted');
+
+     await CustomerModel.deleteMany({});
+    console.log('All entries from the Customers collection deleted');
+
+    // Deleting all entries from the 'salesorder' collection
+    // await SalesOrder.deleteMany({});
+    // console.log('All entries from the SalesOrder collection deleted');
 
     await mongoose.disconnect();
     console.log('Disconnected from MongoDB');

@@ -1,7 +1,6 @@
 export interface TenantData {
   _id: string;
   companyName: string;
-  subdomain: string;
   status: 'active' | 'inactive' | 'suspended';
   logoUrl: string;
   primaryColor: string;

@@ -209,17 +209,27 @@ export const getQuotations = async (req: Request, res: Response) => {
     if (!req.user?.id) return errorResponse(res, null, 'User not authenticated', 401);
 
     // const query: { tenantId: mongoose.Types.ObjectId; assignee?: string } = { tenantId };
+    // const query: {
+    //   // if (req.user.role !== 'admin') {
+    //   //   query.assignee = req.user.id.toString(); // Filter by employee ID
+    //   // }
+    //   tenantId: string | mongoose.Types.ObjectId;
+    //   'fixedFields.assignee'?: string;
+    // } = { tenantId };
+
+    // if (req.user.role !== 'admin') {
+    //   query['fixedFields.assignee'] = req.user.id.toString();
+    // }
+
     const query: {
-      // if (req.user.role !== 'admin') {
-      //   query.assignee = req.user.id.toString(); // Filter by employee ID
-      // }
       tenantId: string | mongoose.Types.ObjectId;
-      'fixedFields.assignee'?: string;
+      assignee?: string;
     } = { tenantId };
 
     if (req.user.role !== 'admin') {
-      query['fixedFields.assignee'] = req.user.id.toString();
+      query.assignee = req.user.id.toString();
     }
+
 
     const quotations = await Quotation.find(query)
       .populate('customerId')
