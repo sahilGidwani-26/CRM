@@ -213,7 +213,8 @@ export const getCRMDashboard = async (req: Request, res: Response) => {
       id: lead.id || lead._id?.toString(),
       status: lead.fixedFields?.status || "unknown",
       email: lead.fixedFields?.email || "",
-      amount: formatCurrency(lead?.amount || 0)
+      amount: formatCurrency(0)
+      // amount: formatCurrency(lead!.amount || 0)
     }));
 
     // Tasks (formatted)
