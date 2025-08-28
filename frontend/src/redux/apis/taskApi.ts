@@ -51,6 +51,9 @@ export const taskApi = createApi({
     prepareHeaders: (headers) => {
       const token = localStorage.getItem('token');
       const tenantId = localStorage.getItem('tenantId');
+      const loginData = localStorage.getItem('loginData');
+      
+      console.log(loginData)
 
       if (!token) {
         console.error('No authentication token found. Please log in.');
