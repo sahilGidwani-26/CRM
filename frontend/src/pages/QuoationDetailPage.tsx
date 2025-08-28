@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Download, Copy } from 'lucide-react';
+import { Check, X, Download, Copy } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 
 interface Quotation {
@@ -29,11 +29,12 @@ interface Quotation {
   pdfUrl?: string;
 }
 
-const API_BASE_URL = 'http://localhost:5000/api/quotations';
+const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/quotations`;
 
 export default function QuotationDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [quotation, setQuotation] = useState<Quotation | null>(null);
+  const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -41,97 +42,68 @@ export default function QuotationDetailPage() {
   useEffect(() => {
     const fetchQuotation = async () => {
       try {
-        const response = await axios.get(`${API_BASE_URL}/${id}`);
+        const response = await axios.get(`${API_BASE_URL}/${id}`, {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+        });
         setQuotation(response.data.data);
         if (response.data.data.pdfUrl) {
           setPdfUrl(response.data.data.pdfUrl);
         } else {
           // Fetch PDF if not already generated
-          const pdfResponse = await axios.post(`${API_BASE_URL}/${id}/generate-pdf`);
-          console.log('QuotationDetail PDF response:', pdfResponse.data);
-          setPdfUrl(pdfResponse.data.data.pdfUrl);
+          const pdfResponse = await axios.post(`${API_BASE_URL}/${id}/generate-pdf`, {}, {
+            headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+          });
+          setPdfUrl(pdfResponse.data.pdfUrl);
         }
       } catch (err: any) {
-        console.error('Fetch quotation error:', err);
-        setError('Failed to load quotation or PDF. Check server logs.');
+        setError(err.response?.data?.message || 'Failed to fetch quotation');
       } finally {
         setLoading(false);
       }
     };
+
     fetchQuotation();
   }, [id]);
 
-  // const handleAction = async (action: 'accepted' | 'rejected') => {
-  //   if (!quotation) return;
-  //   try {
-  //     await axios.put(
-  //       `${API_BASE_URL}/${id}/status`,
-  //       { status: action, notes }
-  //     );
-  //     alert(`Quotation ${action} successfully!`);
-  //     setQuotation({ ...quotation, status: action, notes });
-  //   } catch (err: any) {
-  //     console.error('Action error:', err);
-  //     setError('Failed to process action. Check server logs.');
-  //   }
-  // };
+  const handleAction = async (action: 'accept' | 'reject') => {
+    try {
+      const response = await axios.put(`${API_BASE_URL}/${id}/status`, { status: action, notes }, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+      });
+      setQuotation(response.data.quotation);
+      setNotes('');
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to update status');
+    }
+  };
 
-
-
-  if (loading) return <div className="p-4">Loading...</div>;
-  if (error) return <div className="p-4 text-red-500">{error}</div>;
-  if (!quotation) return <div className="p-4">Quotation not found.</div>;
+  if (loading) return <p>Loading...</p>;
+  if (error) return <p className="text-red-500">{error}</p>;
+  if (!quotation) return <p>No quotation found</p>;
 
   return (
-    <div className="p-4 max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold mb-4">Quotation Details</h1>
-      <div className="space-y-4">
-        <div>
-          <label className="text-sm font-medium">Quotation Number:</label>
-          <Input value={quotation.quotationNumber} disabled readOnly className="border rounded-md p-2 mt-1" />
-
-           <label className="text-sm font-medium">Quotation Category:</label>
-          <Input value={quotation.category} disabled readOnly className="border rounded-md p-2 mt-1" />
-       
-        </div>
+    <div className="p-6 bg-white shadow rounded-lg">
+      <h1 className="text-2xl font-bold mb-4">Quotation {quotation.quotationNumber}</h1>
+      <div className="grid grid-cols-2 gap-4 mb-6">
         <div>
           <label className="text-sm font-medium">Customer:</label>
-          <Input value={quotation.customerId.fixedFields.name} disabled readOnly className="border rounded-md p-2 mt-1" />
+          <Input value={quotation.customerId.fixedFields.name} readOnly className="border rounded-md p-2 mt-1" />
         </div>
         <div>
-          <label className="text-sm font-medium">Items:</label>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Description</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Unit Price (₹)</TableHead>
-                <TableHead>Total (₹)</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {quotation.items.map((item, index) => (
-                <TableRow key={index}>
-                  <TableCell>{item.description}</TableCell>
-                  <TableCell>{item.quantity}</TableCell>
-                  <TableCell>{item.unitPrice.toFixed(2)}</TableCell>
-                  <TableCell>{item.total.toFixed(2)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <label className="text-sm font-medium">Date:</label>
+          <Input value={new Date(quotation.createdAt).toLocaleDateString()} readOnly className="border rounded-md p-2 mt-1" />
         </div>
         <div>
           <label className="text-sm font-medium">Total Amount:</label>
-          <Input value={quotation.totalAmount.toFixed(2)} disabled readOnly className="border rounded-md p-2 mt-1" />
+          <Input value={`${quotation.totalAmount.toFixed(2)}`} readOnly className="border rounded-md p-2 mt-1" />
         </div>
         <div>
           <label className="text-sm font-medium">GST Applied:</label>
-          <Input value={quotation.gstApplied ? 'Yes' : 'No'} disabled readOnly className="border rounded-md p-2 mt-1" />
+          <Input value={quotation.gstApplied ? 'Yes' : 'No'} readOnly className="border rounded-md p-2 mt-1" />
         </div>
         <div>
           <label className="text-sm font-medium">Status:</label>
-          <Input value={quotation.status} disabled readOnly className="border rounded-md p-2 mt-1" />
+          <Input value={quotation.status} readOnly className="border rounded-md p-2 mt-1" />
         </div>
         {pdfUrl && (
           <div>
@@ -152,8 +124,55 @@ export default function QuotationDetailPage() {
             </div>
           </div>
         )}
-
+        {quotation.status === 'sent' && (
+          <div className="space-y-2">
+            <Button
+              variant="default"
+              onClick={() => handleAction('accept')}
+              className="flex items-center gap-2"
+            >
+              <Check className="h-4 w-4" /> Accept
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="destructive"
+                onClick={() => handleAction('reject')}
+                className="flex items-center gap-2"
+              >
+                <X className="h-4 w-4" /> Reject
+              </Button>
+              <Input
+                placeholder="Add notes (optional)"
+                className="border rounded-md p-2"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
       </div>
+      <h2 className="text-xl font-bold mb-2">Items</h2>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Description</TableHead>
+            <TableHead>Quantity</TableHead>
+            <TableHead>Unit Price</TableHead>
+            <TableHead>Total</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {quotation.items.map((item, index) => (
+            <TableRow key={index}>
+              <TableCell>{item.description}</TableCell>
+              <TableCell>{item.quantity}</TableCell>
+              <TableCell>{item.unitPrice.toFixed(2)}</TableCell>
+              <TableCell>{item.total.toFixed(2)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <p className="text-sm text-gray-500 mt-4">{quotation.notes}</p>
     </div>
   );
 }

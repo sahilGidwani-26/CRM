@@ -1,4 +1,3 @@
-// src/types/tenant.ts
 export interface Tenant {
   id: string;
   companyName: string;
@@ -7,4 +6,10 @@ export interface Tenant {
   modules?: string[];
   primaryColor?: string;
   secondaryColor?: string;
+  subscriptionPlan?: string;
+  billingCycle?: string;
+  subscriptionStart?: string;
+  subscriptionEnd?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }

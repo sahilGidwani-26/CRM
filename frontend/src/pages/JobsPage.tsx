@@ -1547,10 +1547,10 @@ interface TempCustomField {
   options?: string[];
 }
 
-const API_BASE_URL = 'http://localhost:5000/api/jobs';
-const CUSTOM_FIELDS_URL = 'http://localhost:5000/api/custom-fields?module=jobs';
-const USERS_API_URL = 'http://localhost:5000/api/employee/getemployee';
-const CLIENTS_API_URL = 'http://localhost:5000/api/customers';
+const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/jobs`;
+const CUSTOM_FIELDS_URL = `${import.meta.env.VITE_API_URL}/api/custom-fields?module=jobs`;
+const USERS_API_URL = `${import.meta.env.VITE_API_URL}/api/employees/`;
+const CLIENTS_API_URL = `${import.meta.env.VITE_API_URL}/api/customers`;
 
 export default function JobsPage() {
   const { token } = useContext(AuthContext);

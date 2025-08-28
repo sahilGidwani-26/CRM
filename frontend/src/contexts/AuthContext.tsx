@@ -1,8 +1,5 @@
 import { createContext, useState, useEffect, type ReactNode } from 'react';
-import axios from 'axios';
-
-import type { Tenant } from '@/types/tenant';
-
+import { type Tenant } from '@/types/tenant';
 
 interface AuthContextType {
   token: string | null;
@@ -11,6 +8,7 @@ interface AuthContextType {
   setTenant: (tenant: Tenant | null) => void;
   userType: 'admin' | 'employee' | null;
   setUserType: (userType: 'admin' | 'employee' | null) => void;
+  isLoading: boolean;
 }
 
 export const AuthContext = createContext<AuthContextType>({
@@ -20,6 +18,7 @@ export const AuthContext = createContext<AuthContextType>({
   setTenant: () => {},
   userType: null,
   setUserType: () => {},
+  isLoading: true,
 });
 
 interface AuthProviderProps {
@@ -27,64 +26,71 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider = ({ children }: AuthProviderProps) => {
-  const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
-  const [tenant, setTenant] = useState<Tenant | null>(() => {
-    const tenantData = localStorage.getItem('tenant');
-    return tenantData ? JSON.parse(tenantData) : null;
-  });
-  const [userType, setUserType] = useState<'admin' | 'employee' | null>(localStorage.getItem('userType') as 'admin' | 'employee' | null);
-
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  const [token, setToken] = useState<string | null>(null);
+  const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [userType, setUserType] = useState<'admin' | 'employee' | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (token) {
-      localStorage.setItem('token', token);
-      if (!tenant) {
-        const fetchTenant = async () => {
-          try {
-            const response = await axios.get<{ success: boolean; data: Tenant } | { tenant: Tenant }>(
-              `${apiUrl}/api/tenants/me`,
-              {
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                },
-              }
-            );
-            let tenantData: Tenant;
-            if ('success' in response.data && response.data.success && response.data.data) {
-              tenantData = response.data.data;
-            } else if ('tenant' in response.data) {
-              tenantData = response.data.tenant;
-            } else {
-              throw new Error('No tenant data returned');
-            }
-            setTenant(tenantData);
-            localStorage.setItem('tenant', JSON.stringify(tenantData));
-          } catch (error: any) {
-            console.error('Failed to fetch tenant:', error.response?.data || error.message);
-            if (error.response?.status === 401 || error.response?.status === 403) {
-              setToken(null);
-              setTenant(null);
-              setUserType(null);
-              localStorage.removeItem('token');
-              localStorage.removeItem('tenant');
-              localStorage.removeItem('userType');
-            }
-          }
-        };
-        fetchTenant();
+    // Initialize from localStorage
+    const loginData = localStorage.getItem('loginData');
+    if (loginData) {
+      try {
+        const parsed = JSON.parse(loginData);
+        if (parsed?.data?.token && parsed?.data?.user && parsed?.data?.tenant) {
+          console.log('AuthContext: Initializing from loginData', parsed.data);
+          setToken(parsed.data.token);
+          setTenant(parsed.data.tenant);
+          setUserType(parsed.data.user.userType);
+          // Ensure localStorage is consistent
+          localStorage.setItem('token', parsed.data.token);
+          localStorage.setItem('tenant', JSON.stringify(parsed.data.tenant));
+          localStorage.setItem('userType', parsed.data.user.userType);
+        } else {
+          console.log('AuthContext: Invalid loginData structure, clearing');
+          localStorage.removeItem('loginData');
+          localStorage.removeItem('token');
+          localStorage.removeItem('tenant');
+          localStorage.removeItem('userType');
+        }
+      } catch (error) {
+        console.error('AuthContext: Failed to parse loginData', error);
+        localStorage.removeItem('loginData');
+        localStorage.removeItem('token');
+        localStorage.removeItem('tenant');
+        localStorage.removeItem('userType');
       }
     } else {
-      setTenant(null);
-      setUserType(null);
+      console.log('AuthContext: No loginData found');
+    }
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    // Sync localStorage when state changes
+    if (token && tenant && userType) {
+      console.log('AuthContext: Syncing localStorage with state');
+      localStorage.setItem('token', token);
+      localStorage.setItem('tenant', JSON.stringify(tenant));
+      localStorage.setItem('userType', userType);
+      localStorage.setItem('loginData', JSON.stringify({
+        data: {
+          token,
+          tenant,
+          user: { userType },
+        },
+      }));
+    } else if (!token) {
+      console.log('AuthContext: No token, ensuring localStorage is clear');
       localStorage.removeItem('token');
       localStorage.removeItem('tenant');
       localStorage.removeItem('userType');
+      localStorage.removeItem('loginData');
     }
-  }, [token, apiUrl]);
+  }, [token, tenant, userType]);
 
   return (
-    <AuthContext.Provider value={{ token, setToken, tenant, setTenant, userType, setUserType }}>
+    <AuthContext.Provider value={{ token, setToken, tenant, setTenant, userType, setUserType, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

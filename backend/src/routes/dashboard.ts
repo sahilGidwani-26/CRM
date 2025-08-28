@@ -1,15 +1,12 @@
 import { Router } from 'express';
-import { getSalesDashboard } from 'src/controllers/salesDashboard';
-import { getCRMDashboard } from 'src/controllers/salesDashboard';
-import { authMiddleware } from 'src/middleware/auth.middleware';
-import { roleMiddleware } from 'src/middleware/role.middleware';
-import { tenantMiddleware } from 'src/middleware/tenant.middleware';
+import { getSalesDashboard, getCRMDashboard } from '../controllers/salesDashboard';
+import { authMiddleware } from '../middleware/auth.middleware';
+import { tenantMiddleware } from '../middleware/tenant.middleware';
+import { roleMiddleware } from '../middleware/role.middleware';
 
 const router = Router();
 
-// GET /api/dashboard
-// router.get('/',authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), getDashboardData);
-router.get('/sales',getSalesDashboard);
-router.get('/crm',getCRMDashboard);
+router.get('/sales', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), getSalesDashboard);
+router.get('/crm', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), getCRMDashboard);
 
 export default router;

@@ -1,8 +1,8 @@
-import { Request, Response, NextFunction } from 'express-serve-static-core';
+import { Request, Response, NextFunction } from 'express';
 import Tenant from '../models/Tenant.model';
 import { logger } from '../utils/logger';
 
-export const tenantMiddleware = async (req: Request, res: Response, next: NextFunction) => {
+export const tenantMiddleware = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     let tenant;
     if (req.user?.tenantId) {
@@ -19,6 +19,6 @@ export const tenantMiddleware = async (req: Request, res: Response, next: NextFu
     next();
   } catch (error: any) {
     logger.error(`Tenant middleware error: ${error.message}`);
-    res.status(500).json({ success: false, message: 'Server error', error: 'Internal server error' });
+    next(error);
   }
 };

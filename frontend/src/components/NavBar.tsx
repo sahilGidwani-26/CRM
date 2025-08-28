@@ -58,9 +58,7 @@ export default function NavBar({ onLogout, tenant }: NavBarProps) {
         )}
 
         {/* Main Logout Button (outside) */}
-        {
-          JSON.stringify(tenant)
-        }
+        {tenant?.companyName        }
       </div>
     </div>
   );

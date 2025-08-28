@@ -1,25 +1,16 @@
-// controllers/task.controller.ts
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import z from 'zod';
 import Task from '../models/Task.model';
 import { logger } from '../utils/logger';
 import { errorResponse, successResponse } from '../utils/response';
-import { taskSchema } from 'src/validators/schemas';
+import { taskSchema, updateTaskSchema } from 'src/validators/schemas';
 
-const updateTaskSchema = z.object({
-  assignedTo: z.string().min(1, 'Assigned user ID is required').optional(),
-  title: z.string().min(1, 'Title is required').optional(),
-  description: z.string().optional(),
-  dueDate: z.string().optional(),
-  status: z.enum(['open', 'in-progress', 'completed']).optional(),
-  priority: z.enum(['low', 'medium', 'high']).optional(),
-});
-
-export const createTask = async (req: Request, res: Response) => {
+export const createTask = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
     if (!tenantId) {
-      return errorResponse(res, null, 'Tenant not found', 401);
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
     }
 
     const data = taskSchema.parse(req.body);
@@ -32,48 +23,36 @@ export const createTask = async (req: Request, res: Response) => {
     await task.save();
 
     logger.info(`Task created: ${data.title} for tenant ${tenantId}`);
-    return successResponse(
-      res,
-      {
-        id: task._id,
-        assignedTo: task.assignedTo,
-        title: task.title,
-        description: task.description,
-        dueDate: task.dueDate,
-        status: task.status,
-        priority: task.priority,
-        customer: task.customer,
-      },
-      'Task created successfully',
-      201
-    );
+    res.status(201).json({ message: 'Task created successfully', task });
   } catch (error) {
     logger.error(`Create task error: ${error}`);
-    return errorResponse(res, error, 'Failed to create task', 400);
+    next(error);
   }
 };
 
-export const getTasks = async (req: Request, res: Response) => {
+export const getTasks = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
     if (!tenantId) {
-      return errorResponse(res, null, 'Tenant not found', 401);
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
     }
 
     const tasks = await Task.find({ tenantId }).populate('assignedTo customer');
     logger.info(`Fetched tasks for tenant ${tenantId}`);
-    return successResponse(res, tasks, 'Tasks fetched successfully');
+    res.json({ message: 'Tasks fetched successfully', tasks });
   } catch (error) {
     logger.error(`Get tasks error: ${error}`);
-    return errorResponse(res, error, 'Failed to fetch tasks', 500);
+    next(error);
   }
 };
 
-export const updateTask = async (req: Request, res: Response) => {
+export const updateTask = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
     if (!tenantId) {
-      return errorResponse(res, null, 'Tenant not found', 401);
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
     }
 
     const taskId = req.params.taskId;
@@ -87,47 +66,38 @@ export const updateTask = async (req: Request, res: Response) => {
     ).populate('assignedTo');
 
     if (!updatedTask) {
-      return errorResponse(res, null, 'Task not found', 404);
+      res.status(404).json({ message: 'Task not found' });
+      return;
     }
 
     logger.info(`Task updated: ${updatedTask.title} for tenant ${tenantId}`);
-    return successResponse(
-      res,
-      {
-        id: updatedTask._id,
-        assignedTo: updatedTask.assignedTo,
-        title: updatedTask.title,
-        description: updatedTask.description,
-        dueDate: updatedTask.dueDate,
-        status: updatedTask.status,
-        priority: updatedTask.priority,
-      },
-      'Task updated successfully'
-    );
+    res.json({ message: 'Task updated successfully', updatedTask });
   } catch (error) {
     logger.error(`Update task error: ${error}`);
-    return errorResponse(res, error, 'Failed to update task', 400);
+    next(error);
   }
 };
 
-export const deleteTask = async (req: Request, res: Response) => {
+export const deleteTask = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
     if (!tenantId) {
-      return errorResponse(res, null, 'Tenant not found', 401);
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
     }
 
     const taskId = req.params.taskId;
     const task = await Task.findOneAndDelete({ _id: taskId, tenantId });
 
     if (!task) {
-      return errorResponse(res, null, 'Task not found', 404);
+      res.status(404).json({ message: 'Task not found' });
+      return;
     }
 
     logger.info(`Task deleted: ${taskId} for tenant ${tenantId}`);
-    return successResponse(res, null, 'Task deleted successfully');
+    res.json({ message: 'Task deleted successfully' });
   } catch (error) {
     logger.error(`Delete task error: ${error}`);
-    return errorResponse(res, error, 'Failed to delete task', 500);
+    next(error);
   }
 };

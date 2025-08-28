@@ -38,7 +38,7 @@ interface Job {
   assignedTo?: string;
 }
 
-const API_BASE_URL = "http://localhost:5000/api/employee";
+const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/employees`;
 
 export default function EmployeesPage() {
   const { token, tenant } = useContext(AuthContext);
@@ -64,7 +64,7 @@ export default function EmployeesPage() {
     const fetchData = async () => {
       if (!token || !tenantId) return;
       try {
-        const employeesResponse = await fetch(`${API_BASE_URL}/getemployee`, {
+        const employeesResponse = await fetch(`${API_BASE_URL}/`, {
           headers: {
             Authorization: `Bearer ${token}`,
             "x-tenant-id": tenantId,

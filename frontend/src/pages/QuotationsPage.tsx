@@ -633,13 +633,51 @@ interface Inventory {
   customFields?: Record<string, any>;
 }
 
+// interface Quotation {
+//   _id: string;
+//   tenantId: string;
+//   customerId: string | { _id: string; fixedFields: { name: string; email?: string } };
+//   leadId?: string | { _id: string; fixedFields: { name: string; email?: string } };
+//   quotationNumber: string;
+//   items: { inventoryId?: string; description: string; quantity: number; unitPrice: number; total: number }[];
+//   totalAmount: number;
+//   gstApplied: boolean;
+//   category: 'jobs' | 'leads';
+//   status: 'draft' | 'sent' | 'accepted' | 'rejected';
+//   createdAt: string;
+//   notes?: string;
+//   pdfUrl?: string;
+// }
+
+// const quotationSchema = z.object({
+//   customerId: z.string().optional(),
+//   leadId: z.string().optional(),
+//   quotationNumber: z.string().min(1, 'Quotation number is required'),
+//   items: z
+//     .array(
+//       z.object({
+//         inventoryId: z.string().optional(),
+//         description: z.string().min(1, 'Description is required'),
+//         quantity: z.number().min(1, 'Quantity must be at least 1'),
+//         unitPrice: z.number().min(0, 'Unit price must be non-negative'),
+//         total: z.number().min(0, 'Total must be non-negative'),
+//       })
+//     )
+//     .min(1, 'At least one item is required'),
+//   totalAmount: z.number().min(0, 'Total amount must be non-negative'),
+//   gstApplied: z.boolean(),
+//   notes: z.string().optional(),
+//   category: z.enum(['jobs', 'leads']).optional(),
+// });
+
+
 interface Quotation {
   _id: string;
   tenantId: string;
-  customerId: string | { _id: string; fixedFields: { name: string; email?: string } };
-  // leadId?: string;
+  customerId: string | { _id: string; fixedFields: { name: string; email: string; phone?: string; address?: string; company?: string } };
+  leadId: string | { _id: string; fixedFields: { name: string; email: string; phone?: string; address?: string; company?: string } };
   quotationNumber: string;
-  items: { inventoryId?: string; description: string; quantity: number; unitPrice: number; total: number }[];
+  items: { description: string; quantity: number; unitPrice: number; total: number }[];
   totalAmount: number;
   gstApplied: boolean;
   category: 'jobs' | 'leads';
@@ -649,29 +687,44 @@ interface Quotation {
   pdfUrl?: string;
 }
 
-const quotationSchema = z.object({
-  customerId: z.string().min(1, 'Customer or Lead is required'),
-  // leadId: z.string().optional(),
-  quotationNumber: z.string().min(1, 'Quotation number is required'),
-  items: z
-    .array(
-      z.object({
-        inventoryId: z.string().optional(),
-        description: z.string().min(1, 'Description is required'),
-        quantity: z.number().min(1, 'Quantity must be at least 1'),
-        unitPrice: z.number().min(0, 'Unit price must be non-negative'),
-        total: z.number().min(0, 'Total must be non-negative'),
-      })
-    )
-    .min(1, 'At least one item is required'),
-  totalAmount: z.number().min(0, 'Total amount must be non-negative'),
-  gstApplied: z.boolean(),
-  notes: z.string().optional(),
-  category: z.enum(['jobs', 'leads']).optional(),
-});
+const quotationSchema = z
+  .object({
+    customerId: z.string().optional(),
+    leadId: z.string().optional(),
+    quotationNumber: z.string().min(1, 'Quotation number is required').optional(),
+    items: z
+      .array(
+        z.object({
+          inventoryId: z.string().optional(),
+          description: z.string().min(1, 'Description is required'),
+          quantity: z.number().min(1, 'Quantity must be at least 1'),
+          unitPrice: z.number().min(0, 'Unit price must be non-negative'),
+          total: z.number().min(0, 'Total must be non-negative'),
+        })
+      )
+      .min(1, 'At least one item is required'),
+    totalAmount: z.number().min(0, 'Total amount must be non-negative'),
+    gstApplied: z.boolean(),
+    notes: z.string().optional(),
+    category: z.enum(['jobs', 'leads']),
+  })
+  .refine(
+    (data) => (data.category === 'jobs' ? !!data.customerId : !!data.leadId),
+    {
+      message: 'Customer is required for jobs, Lead is required for leads',
+      path: ['customerId'],
+    }
+  )
+  .refine(
+    (data) => !(data.customerId && data.leadId),
+    {
+      message: 'Only one of customerId or leadId can be provided',
+      path: ['customerId'],
+    }
+  );
 
-const API_BASE_URL = 'http://localhost:5000/api/quotations';
-const LEADS_API_URL = 'http://localhost:5000/api/leads';
+const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/quotations`;
+const LEADS_API_URL = `${import.meta.env.VITE_API_URL}/api/leads`;
 
 export default function QuotationsPage() {
   const { token } = useContext(AuthContext);
@@ -688,7 +741,7 @@ export default function QuotationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     customerId: '',
-    // leadId: '',
+    leadId: '',
     quotationNumber: `QUO-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     items: [{ inventoryId: '', description: '', quantity: 1, unitPrice: 0, total: 0 }],
     totalAmount: 0,
@@ -709,9 +762,9 @@ export default function QuotationsPage() {
           axios.get('http://localhost:5000/api/inventory', { headers: { Authorization: `Bearer ${token}` } }),
         ]);
         setQuotations(quotationsRes.data.data);
-        setCustomers(customersRes.data.data);
-        setLeads(leadsRes.data.data.filter((lead: Lead) => lead.fixedFields.status === 'qualified'));
-        setInventory(inventoryRes.data.data);
+        setCustomers(customersRes.data.customers);
+        setLeads(leadsRes.data.leads.filter((lead: Lead) => lead.fixedFields.status === 'qualified'));
+        setInventory(inventoryRes.data.inventory);
       } catch (err) {
         console.error('Fetch data error:', err);
         setError('Failed to load data. Please check the server connection.');
@@ -793,14 +846,21 @@ export default function QuotationsPage() {
         setFormErrors(errors);
         return;
       }
-      const response = await axios.post(API_BASE_URL, formData, {
+
+      const payload = {
+        ...formData,
+        customerId: formData.category === 'jobs' ? formData.customerId : undefined,
+        leadId: formData.category === 'leads' ? formData.leadId : undefined,
+      };
+
+      const response = await axios.post(API_BASE_URL, payload, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setQuotations((prev) => [...prev, response.data.data]);
       setShowCreateDialog(false);
       setFormData({
         customerId: '',
-        // leadId: '',
+        leadId: '',
         quotationNumber: `QUO-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         items: [{ inventoryId: '', description: '', quantity: 1, unitPrice: 0, total: 0 }],
         totalAmount: 0,
@@ -822,21 +882,43 @@ export default function QuotationsPage() {
       cell: ({ row }) => (
         <div>
           <Link to={`quotationsdetails/${row.original._id}`}>
-          {row.original.quotationNumber}
+            {row.original.quotationNumber}
           </Link>
         </div>
       )
     },
     // {
-    //   accessorKey: 'customerId.fixedFields.name',
     //   header: 'Customer/Lead',
-    //   cell: ({ row }) =>
-    //     typeof row.original.customerId === 'string'
-    //       ? 'Loading...'
-    //       : row.original.leadId
-    //       ? leads.find((lead) => lead._id === row.original.leadId)?.fixedFields.name || row.original.customerId.fixedFields.name
-    //       : row.original.customerId.fixedFields.name,
+    //   cell: ({ row }) => {
+    //     const quotation = row.original;
+    //     if (quotation.category === 'jobs') {
+    //       if (typeof quotation.customerId === 'object' && quotation.customerId) {
+    //         return quotation.customerId.fixedFields.name || 'Unknown Customer';
+    //       }
+    //       return customers.find((c) => c._id === quotation.customerId)?.fixedFields.name || 'Unknown Customer';
+    //     } else {
+    //       if (typeof quotation.leadId === 'object' && quotation.leadId) {
+    //         return quotation.leadId.fixedFields.name || 'Unknown Lead';
+    //       }
+    //       return leads.find((l) => l._id === quotation.leadId)?.fixedFields.name || 'Unknown Lead';
+    //     }
+    //   },
     // },
+    {
+      header: 'Customer/Lead',
+      cell: ({ row }) => {
+        const quotation = row.original;
+        if (quotation.category === 'jobs') {
+          return typeof quotation.customerId === 'object' && quotation.customerId
+            ? quotation.customerId.fixedFields.name
+            : customers.find((c) => c._id === quotation.customerId)?.fixedFields.name || 'Unknown Customer';
+        } else {
+          return typeof quotation.leadId === 'object' && quotation.leadId
+            ? quotation.leadId.fixedFields.name
+            : 'Unknown Lead'; // Add leads data fetch if needed
+        }
+      },
+    },
     {
       accessorKey: 'category',
       header: 'Category',
@@ -925,7 +1007,14 @@ export default function QuotationsPage() {
               <label className="text-sm font-medium">Category</label>
               <Select
                 value={formData.category}
-                onValueChange={(value) => setFormData({ ...formData, category: value as 'leads' | 'jobs' | 'leads' })}
+                onValueChange={(value) => {
+                  setFormData({
+                    ...formData,
+                    category: value as 'jobs' | 'leads',
+                    customerId: '',
+                    leadId: '',
+                  });
+                }}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select category" />
@@ -939,50 +1028,64 @@ export default function QuotationsPage() {
             <div>
               <label className="text-sm font-medium">Customer/Lead</label>
               <Select
-                value={formData.customerId}
+                value={formData.category === 'jobs' ? formData.customerId : formData.leadId}
                 onValueChange={(value) => {
-                  const isLead = leads.some((lead) => lead._id === value);
-                  console.log(isLead)
                   setFormData({
                     ...formData,
-                    customerId: value,
-                    // leadId: isLead ? value : '',
+                    customerId: formData.category === 'jobs' ? value : '',
+                    leadId: formData.category === 'leads' ? value : '',
                   });
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select customer or qualified lead" />
+                  <SelectValue placeholder={`Select ${formData.category === 'jobs' ? 'customer' : 'qualified lead'}`} />
                 </SelectTrigger>
                 <SelectContent>
-                  {customers.map((customer) => (
-                    <SelectItem key={customer._id} value={customer._id}>
-                      {customer.fixedFields.name} (Customer)
-                    </SelectItem>
-                  ))}
-                  {leads.map((lead) => (
-                    <SelectItem key={lead._id} value={lead._id}>
-                      {lead.fixedFields.name} (Lead - {lead.fixedFields.email || 'No email'})
-                    </SelectItem>
-                  ))}
+                  {formData.category === 'jobs'
+                    ? customers.map((customer) => (
+                      <SelectItem key={customer._id} value={customer._id}>
+                        {customer.fixedFields.name} (Customer)
+                      </SelectItem>
+                    ))
+                    : leads.map((lead) => (
+                      <SelectItem key={lead._id} value={lead._id}>
+                        {lead.fixedFields.name} (Lead - {lead.fixedFields.email || 'No email'})
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
-              {formErrors.customerId && <p className="text-red-500 text-sm">{formErrors.customerId}</p>}
+              {(formErrors.customerId || formErrors.leadId) && (
+                <p className="text-red-500 text-sm">{formErrors.customerId || formErrors.leadId}</p>
+              )}
             </div>
-            <div>
+
+            {/* <div>
               <label className="text-sm font-medium">Quotation Number</label>
               <Link
                 to={`/quotationdetails/${formData.customerId}`}
                 className="text-blue-600 underline block mt-1"
 
-                // value={formData.quotationNumber}
-                // onChange={(e) => setFormData({ ...formData, quotationNumber: e.target.value })}
+              // value={formData.quotationNumber}
+              // onChange={(e) => setFormData({ ...formData, quotationNumber: e.target.value })}
               >
-                
+
               </Link>
               {formErrors.quotationNumber && (
                 <p className="text-red-500 text-sm">{formErrors.quotationNumber}</p>
               )}
+            </div> */}
+
+            <div>
+              <label className="text-sm font-medium">Quotation Number</label>
+              <Input
+                value={formData.quotationNumber}
+                onChange={(e) => setFormData({ ...formData, quotationNumber: e.target.value })}
+              />
+              {formErrors.quotationNumber && (
+                <p className="text-red-500 text-sm">{formErrors.quotationNumber}</p>
+              )}
             </div>
+
             <div>
               <label className="text-sm font-medium">Items</label>
               {formData.items.map((item, index) => (

@@ -6,9 +6,9 @@ import { roleMiddleware } from '../middleware/role.middleware';
 
 const router = Router();
 
-router.post('/create-amc', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), createAMC);
-router.get('/getAmc', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales', 'technician']), getAMCs);
-router.get('/updateAmc/:id', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), updateAMC);
-router.get('/deleteAmc/:id', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), deleteAMC);
+router.post('/', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), createAMC);
+router.get('/', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales', 'technician']), getAMCs);
+router.put('/:id', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), updateAMC);
+router.delete('/:id', authMiddleware, tenantMiddleware, roleMiddleware(['admin', 'sales']), deleteAMC);
 
 export default router;

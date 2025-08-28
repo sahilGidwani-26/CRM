@@ -470,7 +470,7 @@ const TargetProgress: React.FC<TargetProgressProps> = ({ value }) => (
 );
 // Main Dashboard Component
 export default function Dashboard() {
-  const API_BASE_URL = import.meta.env.VITE_BASE_URL || "http://localhost:5000";
+  const API_BASE_URL = `${import.meta.env.VITE_API_URL}`;
   const { token } = useContext(AuthContext);
 
   const [crmDashboard, setCrmDashboard] = useState<CRMDashboardResponse>();

@@ -73,6 +73,15 @@ export const taskSchema = z.object({
   customer: z.string().optional(), // Customer ID
 });
 
+export const updateTaskSchema = z.object({
+  assignedTo: z.string().min(1, 'Assigned user ID is required'),
+  title: z.string().min(1, 'Title is required'),
+  description: z.string().optional(),
+  dueDate: z.string().optional(),
+  status: z.enum(['open', 'in-progress', 'completed']).optional().default('open'),
+  priority: z.enum(['low', 'medium', 'high']).optional().default('medium'),
+  customer: z.string().optional(), // Customer ID
+});
 
 export const salesOrderSchema = z.object({
   customerId: z.string().min(1),

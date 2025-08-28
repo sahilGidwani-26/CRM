@@ -1,20 +1,16 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import z from 'zod';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-
 import Tenant from '../models/Tenant.model';
 import User from '../models/User.model';
 import Customer from '../models/Customer.model';
 import Lead from '../models/Lead.model';
 import { SubscriptionPlan } from '../models/SubscriptionPlan.model';
-
 import { logger } from '../utils/logger';
-import { subscriptionPlanSchema, createTenantSchema } from '../validators/schemas';
-import { BillingCycleEnum } from 'src/constants/enums';
 import { errorResponse, successResponse } from 'src/utils/response';
+import { subscriptionPlanSchema } from '../validators/schemas';
 
-// Validation Schemas
 const superAdminRegisterSchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
@@ -26,21 +22,10 @@ const superAdminLoginSchema = z.object({
   password: z.string().min(6),
 });
 
-const subscriptionSchema = z.object({
-  tenantId: z.string().min(1),
-  plan: z.string().min(1),
-  billingCycle: z.enum(BillingCycleEnum),
-  startDate: z.string(),
-  endDate: z.string().optional(),
-  name: z.string().min(1),
-  email: z.string().email(),
-  password: z.string().min(6),
-});
-
 const createSubscriptionSchema = z.object({
   companyName: z.string().min(1),
   plan: z.string().min(1),
-  billingCycle: z.enum(BillingCycleEnum),
+  billingCycle: z.enum(['monthly', 'yearly', 'quarterly', 'half-yearly']),
   startDate: z.string(),
   endDate: z.string().optional(),
   adminName: z.string().min(1),
@@ -48,12 +33,14 @@ const createSubscriptionSchema = z.object({
   adminPassword: z.string().min(6),
 });
 
-// Super Admin
-export const registerSuperAdmin = async (req: Request, res: Response) => {
+export const registerSuperAdmin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { name, email, password } = superAdminRegisterSchema.parse(req.body);
     const existing = await User.findOne({ email });
-    if (existing) return res.status(400).json({ message: 'Email already exists' });
+    if (existing) {
+      res.status(400).json({ message: 'Email already exists' });
+      return;
+    }
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const superadmin = new User({ name, email, password: hashedPassword, role: 'superadmin' });
@@ -63,177 +50,98 @@ export const registerSuperAdmin = async (req: Request, res: Response) => {
     res.status(201).json({ message: 'SuperAdmin created' });
   } catch (error) {
     logger.error(`SuperAdmin registration error: ${error}`);
-    res.status(500).json({ message: 'Error creating SuperAdmin', error });
+    next(error);
   }
 };
 
-export const loginSuperAdmin = async (req: Request, res: Response) => {
+export const loginSuperAdmin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     console.log("🟡 Login body =>", req.body);
     const { email, password } = superAdminLoginSchema.parse(req.body);
-    const user = await User.findOne({ email, role: 'superadmin' });
 
-    if (!user || !(await bcrypt.compare(password, user.password))) {
-      return res.status(401).json({ message: 'Invalid credentials' });
+    const user = await User.findOne({ email });
+    if (!user || user.role !== 'superadmin') {
+      res.status(401).json({ message: 'Invalid credentials' });
+      return;
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      res.status(401).json({ message: 'Invalid credentials' });
+      return;
     }
 
     const token = jwt.sign(
-      { id: user._id, tenantId: user.tenantId, role: user.role, email: user.email },
-      process.env.JWT_SECRET!,
-      { expiresIn: '1h' }
+      { id: user._id, email: user.email, role: user.role },
+      process.env.JWT_SECRET || 'defaultSecret',
+      { expiresIn: '24h' }
     );
+
     logger.info(`SuperAdmin logged in: ${email}`);
     res.json({ token });
   } catch (error) {
     logger.error(`SuperAdmin login error: ${error}`);
-    // res.status(400).json({ message: 'Validation error', error });
-    return errorResponse(res, "", 'superadmin login error', 400);
+    next(error);
   }
 };
 
-export const createSubscription = async (req: Request, res: Response) => {
-  try {
-    const {
-      companyName, plan, billingCycle,
-      startDate, endDate, adminName, adminEmail, adminPassword,
-    } = createSubscriptionSchema.parse(req.body);
-
-    const subscriptionPlan = await SubscriptionPlan.findOne({ name: plan, billingCycle });
-    if (!subscriptionPlan || subscriptionPlan.status !== 'active') {
-      return errorResponse(res, "", 'Invalid or inactive subscription plan', 400);
-    }
-
-    const tenant = new Tenant({
-      companyName,
-      subscriptionPlan: subscriptionPlan._id,
-      billingCycle,
-      subscriptionStart: new Date(startDate),
-      subscriptionEnd: endDate ? new Date(endDate) : undefined,
-      status: 'active',
-    });
-
-    await tenant.save();
-
-    const hashedPassword = await bcrypt.hash(adminPassword, 10);
-    const user = new User({
-      tenantId: tenant._id,
-      name: adminName,
-      email: adminEmail,
-      password: hashedPassword,
-      role: 'admin',
-    });
-
-    await user.save();
-
-    logger.info(`Subscription created for tenant: ${tenant}`);
-    return successResponse(res, {
-      message: 'Subscription created',
-      tenantId: tenant._id,
-      admin: { name: adminName, email: adminEmail },
-    }, 'Subscription created successfully', 201);
-  } catch (error) {
-    logger.error(`Create subscription error: ${error}`);
-    return errorResponse(res, "", 'Error creating subscription', 500);
-  }
-};
-
-
-export const updateSubscription = async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const data = req.body;
-    const tenant = await Tenant.findById(id).populate('subscriptionPlan');
-    if (!tenant) {
-      return errorResponse(res, null, 'Tenant not found', 404);
-    }
-    if (data.modules) {
-      const plan = tenant.subscriptionPlan as any;
-      const invalidModules = data.modules.filter((module: string) => !plan.modules.includes(module));
-      if (invalidModules.length > 0) {
-        return errorResponse(res, null, `Invalid modules: ${invalidModules.join(', ')}`, 400);
-      }
-    }
-    const updatedTenant = await Tenant.findByIdAndUpdate(id, data, { new: true, runValidators: true });
-    if (!updatedTenant) {
-      return errorResponse(res, null, 'Tenant not found', 404);
-    }
-    logger.info(`Subscription updated: ${id}`);
-    return successResponse(res, updatedTenant, 'Subscription updated successfully');
-  } catch (error) {
-    logger.error(`Update subscription error: ${error}`);
-    return errorResponse(res, error, 'Failed to update subscription', 500);
-  }
-};
-
-// Only Superadmin can call this
-export const createSubscriptionPlan = async (req: Request, res: Response) => {
+export const createSubscriptionPlan = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const data = subscriptionPlanSchema.parse(req.body);
-    console.log("tenat data from create tenant controller", data);
+
     const exists = await SubscriptionPlan.findOne({ name: data.name });
-    if (exists) return res.status(409).json({ message: 'Plan name already exists' });
+    if (exists) {
+      res.status(409).json({ message: 'Plan name already exists' });
+      return;
+    }
 
-    const plan = new SubscriptionPlan({
-      ...data,
-      status: 'active',
-    });
-
+    const plan = new SubscriptionPlan(data);
     await plan.save();
+
+    logger.info(`Subscription plan created: ${data.name}`);
     res.status(201).json({ message: 'Plan created', plan });
   } catch (error) {
-    logger.error(`Create plan error: ${error}`);
-    // res.status(500).json({ message: 'Error creating plan', error });
-    return errorResponse(res, "", 'error creating plan', 500);
+    logger.error(`Create subscription plan error: ${error}`);
+    next(error);
   }
 };
 
-
-export const updateSubscriptionPlan = async (req: Request, res: Response) => {
+export const updateSubscriptionPlan = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { id } = req.params;
     const data = subscriptionPlanSchema.parse(req.body);
 
     const plan = await SubscriptionPlan.findByIdAndUpdate(id, data, { new: true });
-    if (!plan) return res.status(404).json({ message: 'Subscription plan not found' });
+    if (!plan) {
+      res.status(404).json({ message: 'Subscription plan not found' });
+      return;
+    }
 
-    logger.info(`Subscription plan updated: ${data.name}`);
     res.json({ message: 'Subscription plan updated', plan });
   } catch (error) {
     logger.error(`Update subscription plan error: ${error}`);
-    // res.status(500).json({ message: 'Error updating subscription plan', error });
-    return errorResponse(res, "", 'error updating subscription plan', 400);
+    next(error);
   }
 };
 
-export const getSubscriptionPlans = async (_: Request, res: Response) => {
-  try {
-    const plans = await SubscriptionPlan.find();
-    res.json(plans);
-  } catch (error) {
-    logger.error(`Get subscription plans error: ${error}`);
-    // res.status(500).json({ message: 'Error fetching subscription plans', error });
-    return errorResponse(res, "", 'superadmin login error', 400);
-  }
-};
-
-// Tenant Management
-export const createTenant = async (req: Request, res: Response) => {
+export const createSubscription = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const data = createSubscriptionSchema.parse(req.body);
 
-    const plan = await SubscriptionPlan.findOne({ _id: data.plan });
-    if (!plan) return errorResponse(res, null, 'Invalid subscription plan', 400);
+    const plan = await SubscriptionPlan.findById(data.plan);
+    if (!plan) {
+      res.status(404).json({ message: 'Subscription plan not found' });
+      return;
+    }
 
     const tenant = new Tenant({
       companyName: data.companyName,
       subscriptionPlan: data.plan,
-      status: 'active',
       billingCycle: data.billingCycle,
       subscriptionStart: new Date(data.startDate),
       subscriptionEnd: data.endDate ? new Date(data.endDate) : undefined,
+      status: 'active',
       modules: plan.modules,
-      primaryColor: '#000000',
-      secondaryColor: '#FFFFFF',
     });
 
     await tenant.save();
@@ -249,26 +157,15 @@ export const createTenant = async (req: Request, res: Response) => {
 
     await user.save();
 
-    logger.info(`Tenant created: ${data.companyName}`);
-    return successResponse(res, { tenantId: tenant._id, admin: { name: data.adminName, email: data.adminEmail } }, 'Tenant created successfully');
+    logger.info(`Subscription created for company: ${data.companyName}`);
+    res.status(201).json({ message: 'Subscription created successfully', tenant });
   } catch (error) {
-    logger.error(`Create tenant error: ${error}`);
-    return errorResponse(res, error, 'Error creating tenant', 500);
+    logger.error(`Create subscription error: ${error}`);
+    next(error);
   }
 };
 
-export const getTenants = async (_: Request, res: Response) => {
-  try {
-    const tenants = await Tenant.find().populate('subscriptionPlan');
-    return successResponse(res, tenants, 'Tenants fetched successfully');
-  } catch (error) {
-    logger.error(`Get tenants error: ${error}`);
-    return errorResponse(res, error, 'Error fetching tenants', 500);
-  }
-};
-
-// Analytics
-export const getAnalytics = async (_: Request, res: Response) => {
+export const getAnalytics = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantCount = await Tenant.countDocuments();
     const userCount = await User.countDocuments();
@@ -282,7 +179,21 @@ export const getAnalytics = async (_: Request, res: Response) => {
     res.json({ tenantCount, userCount, customerCount, leadCount, tenantBreakdown });
   } catch (error) {
     logger.error(`Get analytics error: ${error}`);
-    // res.status(500).json({ message: 'Error fetching analytics', error });
-    return errorResponse(res, "", 'error fetching analytics', 500);
+    next(error);
+  }
+};
+
+
+export const getSubscriptionPlans = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const plans = await SubscriptionPlan.find().lean();
+    logger.info('Fetched all subscription plans');
+    res.status(200).json({
+      success: true,
+      data: plans,
+    });
+  } catch (error: any) {
+    logger.error(`Error fetching subscription plans: ${error.message}`);
+    next(error);
   }
 };
