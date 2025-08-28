@@ -12,30 +12,50 @@ import nodemailer from 'nodemailer';
 import mongoose from 'mongoose';
 import path from 'path';
 import fs from 'fs';
+
+import CustomerModel from 'src/models/Customer.model';
+
+
 import LeadModel from 'src/models/Lead.model';
 const GST_RATE = 0.18; // 18% GST
 
-const quotationSchema = z.object({
-  customerId: z.string().min(1, 'Customer ID is required'),
-  // leadId: z.string().optional(),
-  quotationNumber: z.string().min(1, 'Quotation number is required'),
-  items: z
-    .array(
-      z.object({
-        inventoryId: z.string().optional(), // Optional for manual items
-        description: z.string().min(1, 'Description is required'),
-        quantity: z.number().min(1, 'Quantity must be at least 1'),
-        unitPrice: z.number().min(0, 'Unit price must be non-negative'),
-        total: z.number().min(0, 'Total must be non-negative'),
-      })
-    )
-    .optional(),
-  totalAmount: z.number().min(0, 'Total amount must be non-negative').optional(),
-  gstApplied: z.boolean().optional(),
-  status: z.enum(['draft', 'sent', 'accepted', 'rejected']).optional(),
-  category: z.enum(['jobs', 'leads']).optional(),
-  notes: z.string().optional(),
-});
+// quotation.controller.ts
+const quotationSchema = z
+  .object({
+    customerId: z.string().optional(),
+    leadId: z.string().optional(),
+    quotationNumber: z.string().min(1, 'Quotation number is required'),
+    items: z
+      .array(
+        z.object({
+          inventoryId: z.string().optional(),
+          description: z.string().min(1, 'Description is required'),
+          quantity: z.number().min(1, 'Quantity must be at least 1'),
+          unitPrice: z.number().min(0, 'Unit price must be non-negative'),
+          total: z.number().min(0, 'Total must be non-negative'),
+        })
+      )
+      .min(1, 'At least one item is required'),
+    totalAmount: z.number().min(0, 'Total amount must be non-negative').optional(),
+    gstApplied: z.boolean().optional(),
+    status: z.enum(['draft', 'sent', 'accepted', 'rejected']).optional(),
+    category: z.enum(['jobs', 'leads']).optional(),
+    notes: z.string().optional(),
+  })
+  .refine(
+    (data) => (data.category === 'jobs' ? !!data.customerId : !!data.leadId),
+    {
+      message: 'Customer ID is required for jobs, Lead ID is required for leads',
+      path: ['customerId'],
+    }
+  )
+  .refine(
+    (data) => !(data.customerId && data.leadId),
+    {
+      message: 'Only one of customerId or leadId can be provided',
+      path: ['customerId'],
+    }
+  );
 
 // export const createQuotation = async (req: Request, res: Response) => {
 //   try {
@@ -136,6 +156,7 @@ const quotationSchema = z.object({
 // };
 
 
+
 export const createQuotation = async (req: Request, res: Response) => {
   try {
     if (!req.tenant?._id) {
@@ -148,12 +169,27 @@ export const createQuotation = async (req: Request, res: Response) => {
     const data = quotationSchema.parse(req.body);
     const { items = [], gstApplied = false } = data;
 
+    // Validate customerId or leadId existence
+    if (data.category === 'jobs' && data.customerId) {
+      const customer = await CustomerModel.findById(data.customerId);
+      if (!customer) {
+        return errorResponse(res, null, 'Customer not found', 400);
+      }
+    } else if (data.category === 'leads' && data.leadId) {
+      const lead = await LeadModel.findById(data.leadId);
+      if (!lead) {
+        return errorResponse(res, null, 'Lead not found', 400);
+      }
+    } else {
+      return errorResponse(res, null, 'Customer ID or Lead ID is required based on category', 400);
+    }
+
     // Set quotationNumber if not provided
     if (!data.quotationNumber) {
       data.quotationNumber = await getNextQuotationNumber(req.tenant._id.toString());
     }
 
-    // Validate inventory items
+    // Validate and update items
     for (const item of items) {
       if (item.inventoryId) {
         const inventory = await Inventory.findById(item.inventoryId);
@@ -171,7 +207,7 @@ export const createQuotation = async (req: Request, res: Response) => {
       }
     }
 
-    const subtotal = items.reduce((sum, item) => sum + (item.total ?? 0), 0);
+    const subtotal = items.reduce((sum, item) => sum + item.total, 0);
     const totalAmount = gstApplied ? subtotal * (1 + GST_RATE) : subtotal;
 
     const quotation = new Quotation({
@@ -179,16 +215,17 @@ export const createQuotation = async (req: Request, res: Response) => {
       tenantId: req.tenant._id,
       items,
       totalAmount: data.totalAmount || totalAmount,
-      assignee: req.user.id.toString(), // Set assignee to the logged-in employee
+      assignee: req.user.id.toString(),
     });
     await quotation.save();
     logger.info(`Quotation created: ${data.quotationNumber} for tenant ${req.tenant._id} by employee ${req.user.id}`);
     return successResponse(res, quotation, 'Quotation created successfully', 201);
-  } catch (error) {
-    logger.error(`Create quotation error: ${error}`);
+  } catch (error: any) {
+    logger.error(`Create quotation error: ${error.message || error}`);
     return errorResponse(res, error, 'Failed to create quotation', 500);
   }
 };
+
 
 // export const getQuotations = async (req: Request, res: Response) => {
 //   try {
@@ -203,24 +240,12 @@ export const createQuotation = async (req: Request, res: Response) => {
 // };
 
 
+// quotation.controller.ts
 export const getQuotations = async (req: Request, res: Response) => {
   try {
     const tenantId = req.tenant?._id;
     if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
     if (!req.user?.id) return errorResponse(res, null, 'User not authenticated', 401);
-
-    // const query: { tenantId: mongoose.Types.ObjectId; assignee?: string } = { tenantId };
-    // const query: {
-    //   // if (req.user.role !== 'admin') {
-    //   //   query.assignee = req.user.id.toString(); // Filter by employee ID
-    //   // }
-    //   tenantId: string | mongoose.Types.ObjectId;
-    //   'fixedFields.assignee'?: string;
-    // } = { tenantId };
-
-    // if (req.user.role !== 'admin') {
-    //   query['fixedFields.assignee'] = req.user.id.toString();
-    // }
 
     const query: {
       tenantId: string | mongoose.Types.ObjectId;
@@ -231,13 +256,38 @@ export const getQuotations = async (req: Request, res: Response) => {
       query.assignee = req.user.id.toString();
     }
 
+    const populateOptions = [
+      {
+        path: 'customerId',
+        model: 'Customer',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'jobs'] } },
+      },
+      {
+        path: 'leadId',
+        model: 'Lead',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'leads'] } },
+      },
+      {
+        path: 'items.inventoryId',
+        model: 'Inventory',
+        select: 'fixedFields',
+      },
+    ];
 
     const quotations = await Quotation.find(query)
-      .populate('customerId')
-      .populate('items.inventoryId');
+      .populate(populateOptions)
+      .exec();
+
+    // Debug log
+    quotations.forEach((q) => {
+      logger.info(`Quotation ${q.quotationNumber}: category=${q.category}, customerId=${q.customerId?._id || 'null'}, leadId=${q.leadId?._id || 'null'}`);
+    });
+
     return successResponse(res, quotations, 'Quotations fetched successfully', 200);
-  } catch (error) {
-    logger.error(`Get quotations error: ${error}`);
+  } catch (error: any) {
+    logger.error(`Get quotations error: ${error.message}`);
     return errorResponse(res, error, 'Failed to fetch quotations', 500);
   }
 };
@@ -246,18 +296,42 @@ export const getQuotations = async (req: Request, res: Response) => {
 export const getQuotationById = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+
+    const populateOptions = [
+      {
+        path: 'customerId',
+        model: 'Customer',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'jobs'] } },
+      },
+      {
+        path: 'leadId',
+        model: 'Lead',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'leads'] } },
+      },
+      {
+        path: 'items.inventoryId',
+        model: 'Inventory',
+        select: 'fixedFields',
+      },
+    ];
+
     const quotation = await Quotation.findById(id)
-      .populate('customerId')
-      .populate('items.inventoryId');
-    if (!quotation) {
-      return errorResponse(res, null, 'Quotation not found By ID', 404);
+      .populate(populateOptions)
+      .exec();
+
+    if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
+      return errorResponse(res, null, 'Quotation not found', 404);
     }
+
     return successResponse(res, quotation, 'Quotation fetched successfully', 200);
-  } catch (error) {
-    logger.error(`Get quotation by ID error: ${error}`);
+  } catch (error: any) {
+    logger.error(`Get quotation by ID error: ${error.message}`);
     return errorResponse(res, error, 'Failed to fetch quotation', 500);
   }
 };
+
 
 // export const updateQuotation = async (req: Request, res: Response) => {
 //   try {
@@ -374,6 +448,24 @@ export const updateQuotation = async (req: Request, res: Response) => {
     const data = quotationSchema.parse(req.body);
     const { items = [], gstApplied = false } = data;
 
+    // Validate customerId or leadId
+    if (data.category === 'jobs') {
+      if (data.customerId) {
+        const customer = await CustomerModel.findById(data.customerId);
+        if (!customer) {
+          return errorResponse(res, null, 'Customer not found', 400);
+        }
+      }
+    } else if (data.category === 'leads') {
+      if (data.leadId) {
+        const lead = await LeadModel.findById(data.leadId);
+        if (!lead) {
+          return errorResponse(res, null, 'Lead not found', 400);
+        }
+      }
+    }
+
+    // Validate inventory items
     for (const item of items) {
       if (item.inventoryId) {
         const inventory = await Inventory.findById(item.inventoryId);
@@ -394,11 +486,33 @@ export const updateQuotation = async (req: Request, res: Response) => {
     const subtotal = items.reduce((sum, item) => sum + (item.total ?? 0), 0);
     const totalAmount = gstApplied ? subtotal * (1 + GST_RATE) : subtotal;
 
+    const populateOptions = [
+      {
+        path: 'customerId',
+        model: 'Customer',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'jobs'] } },
+      },
+      {
+        path: 'leadId',
+        model: 'Lead',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'leads'] } },
+      },
+      {
+        path: 'items.inventoryId',
+        model: 'Inventory',
+        select: 'fixedFields',
+      },
+    ];
+
     const quotation = await Quotation.findOneAndUpdate(
       { _id: id, tenantId: req.tenant._id },
       { ...data, items, totalAmount },
       { new: true }
-    ).populate('customerId');
+    )
+      .populate(populateOptions)
+      .exec();
 
     if (!quotation) {
       return errorResponse(res, null, 'Quotation not found', 404);
@@ -414,8 +528,8 @@ export const updateQuotation = async (req: Request, res: Response) => {
 
     logger.info(`Quotation updated: ${data.quotationNumber} for tenant ${req.tenant._id}`);
     return successResponse(res, quotation, 'Quotation updated successfully', 200);
-  } catch (error) {
-    logger.error(`Update quotation error: ${error}`);
+  } catch (error: any) {
+    logger.error(`Update quotation error: ${error.message}`);
     return errorResponse(res, error, 'Failed to update quotation', 500);
   }
 };
@@ -424,25 +538,66 @@ export const updateQuotation = async (req: Request, res: Response) => {
 export const publicUpdateQuotationStatus = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { status } = z.object({
-      status: z.enum(['accepted', 'rejected', 'sent',]),
-    }).parse(req.body);
+    const { status } = z
+      .object({
+        status: z.enum(['accepted', 'rejected', 'sent']),
+      })
+      .parse(req.body);
 
-    const quotation = await Quotation.findByIdAndUpdate(
-      id,
-      { status },
-      { new: true }
-    );
+    const populateOptions = [
+      {
+        path: 'customerId',
+        model: 'Customer',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'jobs'] } },
+      },
+      {
+        path: 'leadId',
+        model: 'Lead',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'leads'] } },
+      },
+      {
+        path: 'items.inventoryId',
+        model: 'Inventory',
+        select: 'fixedFields',
+      },
+    ];
+
+    const quotation = await Quotation.findByIdAndUpdate(id, { status }, { new: true })
+      .populate(populateOptions)
+      .exec();
 
     if (!quotation) {
       return errorResponse(res, null, 'Quotation not found', 404);
     }
 
-    // If accepted, create sales order
     if (status === 'accepted') {
+      let customerId = quotation.customerId;
+      if (quotation.category === 'leads' && quotation.leadId) {
+        // Convert lead to customer
+        const lead = await LeadModel.findById(quotation.leadId);
+        if (!lead) {
+          return errorResponse(res, null, 'Lead not found', 404);
+        }
+        const customer = await CustomerModel.create({
+          tenantId: quotation.tenantId,
+          fixedFields: {
+            name: lead.fixedFields.name,
+            email: lead.fixedFields.email,
+            phone: lead.fixedFields.phone,
+          },
+        });
+        customerId = customer._id;
+        // Update quotation to reference the new customer
+        quotation.customerId = customerId;
+        quotation.leadId = undefined;
+        await quotation.save();
+      }
+
       const salesOrderData = {
         tenantId: quotation.tenantId,
-        customerId: quotation.customerId,
+        customerId,
         orderNumber: `SO-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         quotationId: quotation._id,
         items: quotation.items.map((item) => ({
@@ -460,11 +615,12 @@ export const publicUpdateQuotationStatus = async (req: Request, res: Response) =
       };
 
       await SalesOrder.create(salesOrderData);
+      logger.info(`Sales order created from quotation: ${quotation.quotationNumber}`);
     }
 
     return successResponse(res, quotation, 'Quotation status updated successfully', 200);
-  } catch (error) {
-    logger.error(`Public quotation update error: ${error}`);
+  } catch (error: any) {
+    logger.error(`Public quotation update error: ${error.message}`);
     return errorResponse(res, error, 'Failed to update quotation status', 500);
   }
 };
@@ -720,51 +876,187 @@ export const publicUpdateQuotationStatus = async (req: Request, res: Response) =
 // };
 
 
-interface Customer {
+// export const generatePdf = async (req: Request, res: Response) => {
+//   try {
+//     const { id } = req.params;
+//     const quotation = await Quotation.findById(id)
+//       .populate<{ customerId: Customer }>('customerId')
+//       .populate('items.inventoryId');
+//     if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
+//       return errorResponse(res, null, 'Quotation not found', 404);
+//     }
+
+//     const tenant = await TenantModel.findById(quotation.tenantId);
+//     if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
+
+//     let pdfUrl = quotation.pdfUrl;
+//     if (!pdfUrl) {
+//       const pdfBuffer = await generateQuotationPDF(quotation, tenant);
+//       pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
+//       console.log("Laxman PDF Generated", pdfUrl);
+//       if (!pdfUrl.startsWith('http')) {
+//         logger.error(`Invalid PDF URL generated: ${pdfUrl}`);
+//         throw new Error('Invalid PDF URL generated');
+//       }
+//       quotation.pdfUrl = pdfUrl;
+//       await quotation.save();
+//     }
+
+//     return successResponse(res, { pdfUrl }, 'PDF generated successfully', 200);
+//   } catch (error: any) {
+//     logger.error(`Generate PDF error: ${error.message}`);
+//     return errorResponse(res, error, 'Failed to generate PDF', 500);
+//   }
+// };
+
+// export const sendQuotation = async (req: Request, res: Response) => {
+//   try {
+//     const { id } = req.params;
+//     const quotation = await Quotation.findById(id)
+//       .populate<{ customerId: Customer }>('customerId')
+//       .populate('items.inventoryId');
+//     if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
+//       return errorResponse(res, null, 'Quotation not found', 404);
+//     }
+
+//     const tenant = await TenantModel.findById(quotation.tenantId);
+//     if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
+
+//     if (!quotation.customerId || !('fixedFields' in quotation.customerId)) {
+//       return errorResponse(res, null, 'Customer data not found', 404);
+//     }
+
+//     if (!quotation.customerId.fixedFields.email) {
+//       return errorResponse(res, null, 'Customer email not provided', 400);
+//     }
+
+//     let pdfUrl = quotation.pdfUrl;
+//     let pdfPath: string | null = null;
+//     if (!pdfUrl) {
+//       const pdfBuffer = await generateQuotationPDF(quotation, tenant);
+//       pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
+//       pdfPath = path.join('/media/hdd/thepro/induxCRM/backend/uploads/Quotations', quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
+//       if (!pdfUrl.startsWith('http')) {
+//         logger.error(`Invalid PDF URL generated: ${pdfUrl}`);
+//         throw new Error('Invalid PDF URL generated');
+//       }
+//       quotation.pdfUrl = pdfUrl;
+//       await quotation.save();
+//     } else {
+//       pdfPath = path.join('/media/hdd/thepro/induxCRM/backend/uploads/Quotations', quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
+//     }
+
+//     console.log(`Checking PDF at: ${pdfPath}`);
+//     if (!fs.existsSync(pdfPath)) {
+//       logger.error(`PDF file not found at: ${pdfPath}`);
+//       return errorResponse(res, null, 'PDF file not found', 404);
+//     }
+
+//     quotation.status = 'sent';
+//     await quotation.save();
+
+//     const transporter = nodemailer.createTransport({
+//       service: 'gmail',
+//       auth: {
+//         user: 'laxmanjadhavjl@gmail.com',
+//         pass: 'tqyeozjjslxwzsyz',
+//       },
+//     });
+
+//     await transporter.verify().catch((err) => {
+//       logger.error(`Nodemailer verification failed: ${err.message}`);
+//       throw new Error(`Email configuration error: ${err.message}`);
+//     });
+
+//     try {
+//       const info = await transporter.sendMail({
+//         from: `"Indux Technology" <laxmanjadhavjl@gmail.com>`,
+//         to: quotation.customerId.fixedFields.email,
+//         subject: `Quotation ${quotation.quotationNumber}`,
+//         text: `Dear ${quotation.customerId.fixedFields.name},\n\nPlease find attached your quotation.\n\nView online: ${req.protocol}://${req.get('host')}/quotation/${id}\nDownload PDF: ${pdfUrl}`,
+//         attachments: [{ filename: `${quotation.quotationNumber}.pdf`, path: pdfPath }],
+//       });
+//       logger.info(`Email sent: ${info.messageId}`);
+//     } catch (emailError: any) {
+//       logger.error(`Email sending failed: ${emailError.message}`);
+//       return errorResponse(res, emailError, `Failed to send email: ${emailError.message}`, 500);
+//     }
+
+//     const acceptanceUrl = `${req.protocol}://${req.get('host')}/quotation/${id}`;
+//     return successResponse(res, { quotation, pdfUrl, acceptanceUrl }, 'Quotation sent successfully', 200);
+//   } catch (error: any) {
+//     logger.error(`Send quotation error: ${error.message}`);
+//     return errorResponse(res, error, 'Failed to send quotation', 500);
+//   }
+// };
+
+interface CustomerFixedFields {
+  name: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  company?: string;
+}
+
+interface LeadFixedFields {
+  name: string;
+  email?: string;
+  phone?: string;
+  status: string;
+}
+
+interface Customer extends Document {
   _id: mongoose.Types.ObjectId;
-  fixedFields: { name: string; email: string; phone?: string; address?: string; company?: string };
+  fixedFields: CustomerFixedFields;
 }
 
 
-export const generatePdf = async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    const quotation = await Quotation.findById(id)
-      .populate<{ customerId: Customer }>('customerId')
-      .populate('items.inventoryId');
-    if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
-      return errorResponse(res, null, 'Quotation not found', 404);
-    }
+interface Lead extends Document {
+  _id: mongoose.Types.ObjectId;
+  fixedFields: LeadFixedFields;
+}
 
     const tenant = await TenantModel.findById(quotation.leadId);
     if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
 
-    let pdfUrl = quotation.pdfUrl;
-    if (!pdfUrl) {
-      const pdfBuffer = await generateQuotationPDF(quotation, tenant);
-      pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
-      console.log("Laxman PDF Generated", pdfUrl);
-      if (!pdfUrl.startsWith('http')) {
-        logger.error(`Invalid PDF URL generated: ${pdfUrl}`);
-        throw new Error('Invalid PDF URL generated');
-      }
-      quotation.pdfUrl = pdfUrl;
-      await quotation.save();
-    }
+// Type guards
+function isCustomer(recipient: any): recipient is Customer {
+  return recipient && 'fixedFields' in recipient && typeof recipient.fixedFields === 'object' && 'name' in recipient.fixedFields;
+}
 
-    return successResponse(res, { pdfUrl }, 'PDF generated successfully', 200);
-  } catch (error: any) {
-    logger.error(`Generate PDF error: ${error.message}`);
-    return errorResponse(res, error, 'Failed to generate PDF', 500);
-  }
-};
+function isLead(recipient: any): recipient is Lead {
+  return recipient && 'fixedFields' in recipient && typeof recipient.fixedFields === 'object' && 'name' in recipient.fixedFields && 'status' in recipient.fixedFields;
+}
 
 export const sendQuotation = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
+
+    // Define population options
+    const populateOptions = [
+      {
+        path: 'customerId',
+        model: 'Customer',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'jobs'] } },
+      },
+      {
+        path: 'leadId',
+        model: 'Lead',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'leads'] } },
+      },
+      {
+        path: 'items.inventoryId',
+        model: 'Inventory',
+        select: 'fixedFields',
+      },
+    ];
+
     const quotation = await Quotation.findById(id)
-      .populate<{ customerId: Customer }>('customerId')
-      .populate('items.inventoryId');
+      .populate(populateOptions)
+      .exec();
+
     if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
       return errorResponse(res, null, 'Quotation not found', 404);
     }
@@ -772,12 +1064,13 @@ export const sendQuotation = async (req: Request, res: Response) => {
     const tenant = await TenantModel.findById(quotation.tenantId);
     if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
 
-    if (!quotation.customerId || !('fixedFields' in quotation.customerId)) {
-      return errorResponse(res, null, 'Customer data not found', 404);
+    const recipient = quotation.category === 'jobs' ? quotation.customerId : quotation.leadId;
+    if (!recipient || !(isCustomer(recipient) || isLead(recipient))) {
+      return errorResponse(res, null, `${quotation.category === 'jobs' ? 'Customer' : 'Lead'} data not found`, 404);
     }
 
-    if (!quotation.customerId.fixedFields.email) {
-      return errorResponse(res, null, 'Customer email not provided', 400);
+    if (!recipient.fixedFields.email) {
+      return errorResponse(res, null, `${quotation.category === 'jobs' ? 'Customer' : 'Lead'} email not provided`, 400);
     }
 
     let pdfUrl = quotation.pdfUrl;
@@ -808,8 +1101,8 @@ export const sendQuotation = async (req: Request, res: Response) => {
     const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
-        user: 'laxmanjadhavjl@gmail.com',
-        pass: 'tqyeozjjslxwzsyz',
+        user: process.env.EMAIL_USER || 'laxmanjadhavjl@gmail.com',
+        pass: process.env.EMAIL_PASS || 'tqyeozjjslxwzsyz',
       },
     });
 
@@ -820,10 +1113,10 @@ export const sendQuotation = async (req: Request, res: Response) => {
 
     try {
       const info = await transporter.sendMail({
-        from: `"Indux Technology" <laxmanjadhavjl@gmail.com>`,
-        to: quotation.customerId.fixedFields.email,
+        from: `"Indux Technology" <${process.env.EMAIL_USER || 'laxmanjadhavjl@gmail.com'}>`,
+        to: recipient.fixedFields.email,
         subject: `Quotation ${quotation.quotationNumber}`,
-        text: `Dear ${quotation.customerId.fixedFields.name},\n\nPlease find attached your quotation.\n\nView online: ${req.protocol}://${req.get('host')}/quotation/${id}\nDownload PDF: ${pdfUrl}`,
+        text: `Dear ${recipient.fixedFields.name},\n\nPlease find attached your quotation.\n\nView online: ${req.protocol}://${req.get('host')}/quotation/${id}\nDownload PDF: ${pdfUrl}`,
         attachments: [{ filename: `${quotation.quotationNumber}.pdf`, path: pdfPath }],
       });
       logger.info(`Email sent: ${info.messageId}`);
@@ -837,5 +1130,66 @@ export const sendQuotation = async (req: Request, res: Response) => {
   } catch (error: any) {
     logger.error(`Send quotation error: ${error.message}`);
     return errorResponse(res, error, 'Failed to send quotation', 500);
+  }
+};
+
+export const generatePdf = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    // Define population options
+    const populateOptions = [
+      {
+        path: 'customerId',
+        model: 'Customer',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'jobs'] } },
+      },
+      {
+        path: 'leadId',
+        model: 'Lead',
+        select: 'fixedFields',
+        // match: { $expr: { $eq: ['$category', 'leads'] } },
+      },
+      {
+        path: 'items.inventoryId',
+        model: 'Inventory',
+        select: 'fixedFields',
+      },
+    ];
+
+    const quotation = await Quotation.findById(id)
+      .populate(populateOptions)
+      .exec();
+
+    if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
+      return errorResponse(res, null, 'Quotation not found', 404);
+    }
+
+    const tenant = await TenantModel.findById(quotation.tenantId);
+    if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
+
+    const recipient = quotation.category === 'jobs' ? quotation.customerId : quotation.leadId;
+    if (!recipient || !(isCustomer(recipient) || isLead(recipient))) {
+      return errorResponse(res, null, `${quotation.category === 'jobs' ? 'Customer' : 'Lead'} data not found`, 404);
+    }
+
+    let pdfUrl = quotation.pdfUrl;
+    if (!pdfUrl) {
+      const pdfBuffer = await generateQuotationPDF(quotation, tenant);
+      pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
+      console.log('PDF Generated:', pdfUrl);
+      if (!pdfUrl.startsWith('http')) {
+        logger.error(`Invalid PDF URL generated: ${pdfUrl}`);
+        throw new Error('Invalid PDF URL generated');
+      }
+      quotation.pdfUrl = pdfUrl;
+      await quotation.save();
+    }
+
+    return successResponse(res, { pdfUrl }, 'PDF generated successfully', 200);
+  } catch (error: any) {
+    logger.error(`Generate PDF error: ${error.message}`);
+    return errorResponse(res, error, 'Failed to generate PDF', 500);
   }
 };

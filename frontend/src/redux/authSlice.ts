@@ -1,5 +1,4 @@
-import { createSlice } from '@reduxjs/toolkit';
-import type { PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 interface AuthState {
   token: string | null;
@@ -24,21 +23,21 @@ const authSlice = createSlice({
       if (action.payload.tenantId) {
         localStorage.setItem('tenantId', action.payload.tenantId);
       } else {
-        localStorage.removeItem('tenantId');
+        // localStorage.removeItem('tenantId');
       }
       if (action.payload.userType) {
         localStorage.setItem('userType', action.payload.userType);
       } else {
-        localStorage.removeItem('userType');
+        // localStorage.removeItem('userType');
       }
     },
     logout(state) {
       state.token = null;
       state.tenantId = null;
       state.userType = null;
-      localStorage.removeItem('token');
-      localStorage.removeItem('tenantId');
-      localStorage.removeItem('userType');
+      // localStorage.removeItem('token');
+      // localStorage.removeItem('tenantId');
+      // localStorage.removeItem('userType');
     },
   },
 });

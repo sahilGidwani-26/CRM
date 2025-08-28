@@ -90,8 +90,8 @@ interface ApiResponse<T> {
   error: string | null;
 }
 
-const API_BASE_URL = 'http://localhost:5000/api/inventory';
-const CUSTOM_FIELDS_URL = 'http://localhost:5000/api/custom-fields?module=inventory';
+const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/inventory`;
+const CUSTOM_FIELDS_URL = `${import.meta.env.VITE_API_URL}/api/custom-fields?module=inventory`;
 
 export default function InventoryPage() {
   const { token } = useContext(AuthContext);

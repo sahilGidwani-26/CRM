@@ -1,14 +1,10 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import z from 'zod';
 import { isValidObjectId } from 'mongoose';
 import Inventory from '../models/Inventory.model';
 import { validateCustomFields } from '../utils/customFieldValidation';
 import { logger } from '../utils/logger';
 import { errorResponse, successResponse } from '../utils/response';
-
-const objectIdSchema = z.string().refine((val) => isValidObjectId(val), {
-  message: 'Invalid ObjectId format',
-});
 
 const inventorySchema = z.object({
   fixedFields: z.object({
@@ -20,17 +16,21 @@ const inventorySchema = z.object({
   customFields: z.record(z.any()).optional(),
 });
 
-export const createInventory = async (req: Request, res: Response) => {
+export const createInventory = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
-    if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
+    if (!tenantId) {
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
+    }
 
     const { fixedFields, customFields = {} } = inventorySchema.parse(req.body);
 
     // Validate custom fields
     const { isValid, errors } = await validateCustomFields(tenantId.toString(), 'inventory', customFields);
     if (!isValid) {
-      return errorResponse(res, null, `Custom field validation failed: ${errors.join('; ')}`, 400);
+      res.status(400).json({ message: `Custom field validation failed: ${errors.join('; ')}` });
+      return;
     }
 
     const inventory = new Inventory({
@@ -41,44 +41,51 @@ export const createInventory = async (req: Request, res: Response) => {
     await inventory.save();
 
     logger.info(`Inventory created: ${fixedFields.productName} for tenant ${tenantId}`);
-    return successResponse(res, inventory, 'Inventory created successfully', 201);
-  } catch (error: any) {
+    res.status(201).json({ message: 'Inventory created successfully', inventory });
+  } catch (error) {
     logger.error(`Create inventory error: ${error}`);
-    if (error.code === 11000) {
-      return errorResponse(res, error, 'This SKU already exists. Please use a unique SKU.', 400);
-    }
-    return errorResponse(res, error, 'Failed to create inventory', 400);
+    next(error);
   }
 };
 
-export const getInventory = async (req: Request, res: Response) => {
+export const getInventory = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
-    if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
+    if (!tenantId) {
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
+    }
 
     const inventory = await Inventory.find({ tenantId }).select('-__v');
     logger.info(`Fetched inventory for tenant ${tenantId}`);
-    return successResponse(res, inventory, 'Inventory fetched successfully');
+    res.json({ message: 'Inventory fetched successfully', inventory });
   } catch (error) {
     logger.error(`Get inventory error: ${error}`);
-    return errorResponse(res, error, 'Failed to fetch inventory', 500);
+    next(error);
   }
 };
 
-export const updateInventory = async (req: Request, res: Response) => {
+export const updateInventory = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
-    if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
+    if (!tenantId) {
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
+    }
 
     const inventoryId = req.params.id;
-    if (!isValidObjectId(inventoryId)) return errorResponse(res, null, 'Invalid Inventory ID', 400);
+    if (!isValidObjectId(inventoryId)) {
+      res.status(400).json({ message: 'Invalid Inventory ID' });
+      return;
+    }
 
     const { fixedFields, customFields = {} } = inventorySchema.parse(req.body);
 
     // Validate custom fields
     const { isValid, errors } = await validateCustomFields(tenantId.toString(), 'inventory', customFields);
     if (!isValid) {
-      return errorResponse(res, null, `Custom field validation failed: ${errors.join('; ')}`, 400);
+      res.status(400).json({ message: `Custom field validation failed: ${errors.join('; ')}` });
+      return;
     }
 
     const inventory = await Inventory.findOneAndUpdate(
@@ -88,38 +95,43 @@ export const updateInventory = async (req: Request, res: Response) => {
     );
 
     if (!inventory) {
-      return errorResponse(res, null, 'Inventory not found or not authorized to update', 404);
+      res.status(404).json({ message: 'Inventory not found or not authorized to update' });
+      return;
     }
 
     logger.info(`Inventory updated: ${inventoryId} for tenant ${tenantId}`);
-    return successResponse(res, inventory, 'Inventory updated successfully');
-  } catch (error: any) {
+    res.json({ message: 'Inventory updated successfully', inventory });
+  } catch (error) {
     logger.error(`Update inventory error: ${error}`);
-    if (error.code === 11000) {
-      return errorResponse(res, error, 'This SKU already exists. Please use a unique SKU.', 400);
-    }
-    return errorResponse(res, error, 'Failed to update inventory', 400);
+    next(error);
   }
 };
 
-export const deleteInventory = async (req: Request, res: Response) => {
+export const deleteInventory = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
-    if (!tenantId) return errorResponse(res, null, 'Tenant not found', 401);
+    if (!tenantId) {
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
+    }
 
     const inventoryId = req.params.id;
-    if (!isValidObjectId(inventoryId)) return errorResponse(res, null, 'Invalid Inventory ID', 400);
+    if (!isValidObjectId(inventoryId)) {
+      res.status(400).json({ message: 'Invalid Inventory ID' });
+      return;
+    }
 
     const inventory = await Inventory.findOneAndDelete({ _id: inventoryId, tenantId });
 
     if (!inventory) {
-      return errorResponse(res, null, 'Inventory not found', 404);
+      res.status(404).json({ message: 'Inventory not found' });
+      return;
     }
 
     logger.info(`Inventory deleted: ${inventoryId} for tenant ${tenantId}`);
-    return successResponse(res, null, 'Inventory deleted successfully');
+    res.json({ message: 'Inventory deleted successfully' });
   } catch (error) {
     logger.error(`Delete inventory error: ${error}`);
-    return errorResponse(res, error, 'Failed to delete inventory', 500);
+    next(error);
   }
 };

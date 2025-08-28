@@ -18,12 +18,12 @@ import expensesRoutes from './routes/expenses.routes';
 import employeeRoutes from './routes/employee.route';
 import jobRoutes from './routes/job.route';
 import customFieldRoutes from './routes/customField.routes';
+import dashboardRoutes from './routes/dashboard';
 import { errorMiddleware } from './middleware/error.middleware';
 import { setupCronJobs } from './utils/cron';
 import fs from 'fs';
-import dashboardRoutes from './routes/dashboard';
 import path from 'path';
-import './smtpServer'; // Import the SMTP server
+import './smtpServer';
 
 dotenv.config();
 
@@ -31,7 +31,6 @@ const app = express();
 
 connectDB();
 
-// Configure Helmet with custom CSP
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -39,8 +38,8 @@ app.use(
         defaultSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         scriptSrc: ["'self'", "'unsafe-eval'"],
-        imgSrc: ["'self'", 'data:'],
-        frameAncestors: ["'self'", 'http://localhost:5173'], // Allow frontend origin
+        imgSrc: ["'self'", 'data:', 'http://localhost:5000'],
+        frameAncestors: ["'self'", 'http://localhost:5173'],
       },
     },
   })
@@ -52,21 +51,15 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 
 const uploadsPath = '/media/hdd/thepro/induxCRM/backend/uploads';
-console.log(`Serving static files from: ${uploadsPath}`);
 if (!fs.existsSync(uploadsPath)) {
-  console.error(`Uploads directory does not exist: ${uploadsPath}`);
   fs.mkdirSync(uploadsPath, { recursive: true });
-  console.log(`Created uploads directory: ${uploadsPath}`);
 }
 app.use('/uploads', express.static(uploadsPath));
 
-// Debug route to list files
 app.get('/debug/uploads', (req: Request, res: Response) => {
-  const dirPath = path.join(uploadsPath, 'Quotations/687e22457d7e94b99a86c566');
-  console.log(`Debugging directory: ${dirPath}`);
+  const dirPath = path.join(uploadsPath, 'Quotations', req.query.tenantId as string || 'default');
   fs.readdir(dirPath, (err, files) => {
     if (err) {
-      console.error(`Debug uploads error: ${err.message}`);
       return res.status(500).json({ error: 'Failed to read directory', details: err.message });
     }
     res.json({ files });
@@ -84,7 +77,7 @@ app.use('/api/amcs', amcRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/superadmin', superadminRoutes);
 app.use('/api/expenses', expensesRoutes);
-app.use('/api/employee', employeeRoutes);
+app.use('/api/employees', employeeRoutes);
 app.use('/api/jobs', jobRoutes);
 app.use('/api/custom-fields', customFieldRoutes);
 app.use('/api/dashboard', dashboardRoutes);

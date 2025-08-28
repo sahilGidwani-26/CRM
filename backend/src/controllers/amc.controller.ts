@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import z from 'zod';
 import { Types } from 'mongoose';
 import AMC from '../models/AMC.model';
@@ -18,13 +18,13 @@ const amcSchema = z.object({
   serviceFrequency: z.enum(['monthly', 'annually', 'quarterly', 'half-yearly', 'yearly']).optional(),
 });
 
-export const createAMC = async (req: Request, res: Response) => {
+export const createAMC = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
     if (!tenantId) {
-      return errorResponse(res, null, 'Tenant not found', 401);
+      res.status(400).json({ message: 'Tenant ID missing' });
+      return;
     }
-
     const data = amcSchema.parse(req.body);
     const amc = new AMC({
       ...data,
@@ -41,60 +41,47 @@ export const createAMC = async (req: Request, res: Response) => {
     );
 
     logger.info(`AMC created: ${data.contractNumber} for tenant ${tenantId}`);
-    return successResponse(
-      res,
-      {
-        id: amc._id,
-        customerId: amc.customerId,
-        contractNumber: amc.contractNumber,
-        customername: amc.customername,
-        startDate: amc.startDate,
-        endDate: amc.endDate,
-        price: amc.price,
-        details: amc.details,
-        status: amc.status,
-        serviceFrequency: amc.serviceFrequency,
-      },
-      'AMC created successfully',
-      201
-    );
+
+    res.status(201).json({ message: 'AMC created', data });
   } catch (error) {
     logger.error(`Create AMC error: ${error}`);
-    return errorResponse(res, error, 'Failed to create AMC', 400);
+    next(error);
   }
 };
 
-export const getAMCs = async (req: Request, res: Response) => {
+export const getAMCs = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
     if (!tenantId) {
-      return errorResponse(res, null, 'Tenant not found', 401);
+      res.status(400).json({ message: 'Tenant ID missing' });
+      return;
     }
-
     const amcs = await AMC.find({ tenantId }).populate('customerId');
-    logger.info(`Fetched AMCs for tenant ${tenantId}`);
-    return successResponse(res, amcs, 'AMCs fetched successfully');
+    res.status(201).json({ message: 'AMCs fetched successfully', data: amcs });
   } catch (error) {
     logger.error(`Get AMCs error: ${error}`);
-    return errorResponse(res, error, 'Failed to fetch AMCs', 500);
+    next(error);
   }
 };
 
-export const updateAMC = async (req: Request, res: Response) => {
+export const updateAMC = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
     if (!tenantId) {
-      return errorResponse(res, null, 'Tenant not found', 401);
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
     }
 
     const { id } = req.params;
     if (!Types.ObjectId.isValid(id)) {
-      return errorResponse(res, null, 'Invalid AMC ID', 400);
+      res.status(400).json({ message: 'Invalid AMC ID' });
+      return;
     }
 
     const updateData = amcSchema.partial().parse(req.body);
     if (updateData.contractNumber) {
-      return errorResponse(res, null, 'Contract number cannot be updated', 400);
+      res.status(400).json({ message: 'Contract number cannot be updated' });
+      return;
     }
 
     // Transform dates for Mongoose update
@@ -113,53 +100,53 @@ export const updateAMC = async (req: Request, res: Response) => {
     ).populate('customerId');
 
     if (!updatedAMC) {
-      return errorResponse(res, null, 'AMC not found', 404);
+      res.status(404).json({ message: 'AMC not found' });
+      return;
     }
 
     logger.info(`AMC updated: ${id} for tenant ${tenantId}`);
-    return successResponse(
-      res,
-      {
-        id: updatedAMC._id,
-        customerId: updatedAMC.customerId,
-        contractNumber: updatedAMC.contractNumber,
-        customername: updatedAMC.customername,
-        startDate: updatedAMC.startDate,
-        endDate: updatedAMC.endDate,
-        price: updatedAMC.price,
-        details: updatedAMC.details,
-        status: updatedAMC.status,
-        serviceFrequency: updatedAMC.serviceFrequency,
-      },
-      'AMC updated successfully'
-    );
+    res.json({
+      id: updatedAMC._id,
+      customerId: updatedAMC.customerId,
+      contractNumber: updatedAMC.contractNumber,
+      customername: updatedAMC.customername,
+      startDate: updatedAMC.startDate,
+      endDate: updatedAMC.endDate,
+      price: updatedAMC.price,
+      details: updatedAMC.details,
+      status: updatedAMC.status,
+      serviceFrequency: updatedAMC.serviceFrequency,
+    });
   } catch (error) {
     logger.error(`Update AMC error: ${error}`);
-    return errorResponse(res, error, 'Failed to update AMC', 400);
+    next(error);
   }
 };
 
-export const deleteAMC = async (req: Request, res: Response) => {
+export const deleteAMC = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
     if (!tenantId) {
-      return errorResponse(res, null, 'Tenant not found', 401);
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
     }
 
     const { id } = req.params;
     if (!Types.ObjectId.isValid(id)) {
-      return errorResponse(res, null, 'Invalid AMC ID', 400);
+      res.status(400).json({ message: 'Invalid AMC ID' });
+      return;
     }
 
     const deletedAMC = await AMC.findOneAndDelete({ _id: id, tenantId });
     if (!deletedAMC) {
-      return errorResponse(res, null, 'AMC not found', 404);
+      res.status(404).json({ message: 'AMC not found' });
+      return;
     }
 
     logger.info(`AMC deleted: ${id} for tenant ${tenantId}`);
-    return successResponse(res, null, 'AMC deleted successfully');
+    res.json({ message: 'AMC deleted successfully' });
   } catch (error) {
     logger.error(`Delete AMC error: ${error}`);
-    return errorResponse(res, error, 'Failed to delete AMC', 500);
+    next(error);
   }
 };

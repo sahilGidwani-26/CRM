@@ -1,11 +1,5 @@
-import Login from "@/components/Login"
+import Login from '@/components/Login';
 
 export default function Page() {
-  return (
-    <div className="flex min-h-svh w-full items-center justify-center">
-      <div className="w-full">
-        <Login />
-      </div>
-    </div>
-  )
+  return <Login />;
 }

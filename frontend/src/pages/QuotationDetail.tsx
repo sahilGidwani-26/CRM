@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams} from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import axios from 'axios';
 import {
   Table,
@@ -17,7 +17,7 @@ interface Quotation {
   _id: string;
   tenantId: string;
   customerId: { _id: string; fixedFields: { name: string; email: string; phone?: string; address?: string; company?: string } };
-  leadId?: string;
+  leadId: string | { _id: string; fixedFields: { name: string; email: string; phone?: string; address?: string; company?: string } };
   quotationNumber: string;
   items: { description: string; quantity: number; unitPrice: number; total: number }[];
   totalAmount: number;
@@ -29,7 +29,7 @@ interface Quotation {
   pdfUrl?: string;
 }
 
-const API_BASE_URL = 'http://localhost:5000/api/quotations';
+const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/quotations`;
 
 export default function QuotationDetail() {
   const { id } = useParams<{ id: string }>();
@@ -117,14 +117,26 @@ export default function QuotationDetail() {
 
 
           <Input value={quotation.quotationNumber} className="border rounded-md p-2 mt-1" />
-        
-           <label className="text-sm font-medium">Quotation Category:</label>
+
+          <label className="text-sm font-medium">Quotation Category:</label>
           <Input value={quotation.category} readOnly className="border rounded-md p-2 mt-1" />
-       
         </div>
         <div>
           <label className="text-sm font-medium">Customer:</label>
-          <Input value={quotation.customerId.fixedFields.name} readOnly className="border rounded-md p-2 mt-1" />
+          {/* <Input value={quotation.customerId.fixedFields.name} readOnly className="border rounded-md p-2 mt-1" /> */}
+           <Input
+            value={
+              quotation.category === 'jobs'
+                ? typeof quotation.customerId === 'object' && quotation.customerId
+                  ? quotation.customerId.fixedFields.name
+                  : 'Unknown Customer'
+                : typeof quotation.leadId === 'object' && quotation.leadId
+                  ? quotation.leadId.fixedFields.name
+                  : 'Unknown Lead'
+            }
+            readOnly
+            className="border rounded-md p-2 mt-1"
+          />
         </div>
         <div>
           <label className="text-sm font-medium">Items:</label>

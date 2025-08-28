@@ -4,7 +4,6 @@ import App from './App';
 import './index.css';
 import { Provider } from 'react-redux';
 import reduxStore from './services/store';
-import { AuthProvider } from './contexts/AuthContext';
 
 const rootElement = document.getElementById('root');
 
@@ -13,9 +12,7 @@ if (rootElement) {
   root.render(
     <React.StrictMode>
       <Provider store={reduxStore}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <App />
       </Provider>
     </React.StrictMode>
   );

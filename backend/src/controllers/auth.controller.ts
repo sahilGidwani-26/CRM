@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import z from 'zod';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -8,7 +8,6 @@ import { SubscriptionPlan } from '../models/SubscriptionPlan.model';
 import { logger } from '../utils/logger';
 import { successResponse, errorResponse } from '../utils/response';
 import Employee from '../models/Employee.model';
-
 
 const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -23,31 +22,32 @@ const registerSchema = z.object({
   tenantId: z.string().min(1, 'Tenant ID is required'),
 });
 
-export const login = async (req: Request, res: Response) => {
+export const login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { email, password } = loginSchema.parse(req.body);
 
     // Find user by email
-    // const user = await User.findOne({ email }).populate('tenantId');
-     const user = await Employee.findOne({ email });
-     console.log(user)
+    const user = await Employee.findOne({ email });
     if (!user) {
       logger.error(`Login failed: User not found for email ${email}`);
-      return errorResponse(res, null, 'Invalid email or password', 401);
+      res.status(401).json({ message: 'Invalid email or password' });
+      return;
     }
 
     // Verify tenant
     const tenant = await Tenant.findById(user.tenantId);
     if (!tenant || tenant.status !== 'active') {
       logger.error(`Login failed: Tenant not found or inactive for user ${email}`);
-      return errorResponse(res, null, 'Tenant not found or inactive', 404);
+      res.status(404).json({ message: 'Tenant not found or inactive' });
+      return;
     }
 
     // Verify password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       logger.error(`Login failed: Invalid password for email ${email}`);
-      return errorResponse(res, null, 'Invalid email or password', 401);
+      res.status(401).json({ message: 'Invalid email or password' });
+      return;
     }
 
     // Generate JWT
@@ -58,22 +58,18 @@ export const login = async (req: Request, res: Response) => {
     );
 
     logger.info(`User logged in: ${email}`);
-    return successResponse(
-      res,
-      {
-        token,
-        user: { id: user._id, name: user.name, email: user.email, role: user.role },
-        tenant: { id: tenant._id, companyName: tenant.companyName },
-      },
-      'User logged in successfully'
-    );
+    res.json({
+      token,
+      user: { id: user._id, name: user.name, email: user.email, role: user.role },
+      tenant: { id: tenant._id, companyName: tenant.companyName },
+    });
   } catch (error) {
     logger.error(`Login error: ${error}`);
-    return errorResponse(res, error, 'Failed to log in', 500);
+    next(error);
   }
 };
 
-export const register = async (req: Request, res: Response) => {
+export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { name, email, password, role, tenantId } = registerSchema.parse(req.body);
     const requesterRole = req.user?.role;
@@ -82,31 +78,36 @@ export const register = async (req: Request, res: Response) => {
     const tenant = await Tenant.findById(tenantId);
     if (!tenant || tenant.status !== 'active') {
       logger.error(`Registration failed: Tenant not found or inactive for tenantId ${tenantId}`);
-      return errorResponse(res, null, 'Tenant not found or inactive', 404);
+      res.status(404).json({ message: 'Tenant not found or inactive' });
+      return;
     }
 
     // Ensure tenant admin can only register users for their own tenant
     if (requesterRole === 'admin' && req.user?.tenantId?.toString() !== tenant._id.toString()) {
       logger.error(`Unauthorized: Admin ${req.user?.email} cannot register users for tenant ${tenantId}`);
-      return errorResponse(res, null, 'Unauthorized to register users for this tenant', 403);
+      res.status(403).json({ message: 'Unauthorized to register users for this tenant' });
+      return;
     }
 
     // Check user limit
     const plan = await SubscriptionPlan.findById(tenant.subscriptionPlan);
     if (!plan) {
-      return errorResponse(res, null, 'Subscription plan not found', 400);
+      res.status(400).json({ message: 'Subscription plan not found' });
+      return;
     }
     const userCount = await User.countDocuments({ tenantId: tenant._id });
     if (plan.maxUsers && userCount >= plan.maxUsers) {
       logger.warn(`Registration blocked: Max users reached for tenant ${tenant._id}`);
-      return errorResponse(res, null, 'Maximum user limit reached', 400);
+      res.status(400).json({ message: 'Maximum user limit reached' });
+      return;
     }
 
     // Check for existing user
     const existingUser = await User.findOne({ email, tenantId: tenant._id });
     if (existingUser) {
       logger.error(`Registration failed: Email ${email} already exists`);
-      return errorResponse(res, null, 'Email already exists', 409);
+      res.status(409).json({ message: 'Email already exists' });
+      return;
     }
 
     // Create user
@@ -122,19 +123,14 @@ export const register = async (req: Request, res: Response) => {
     await user.save();
 
     logger.info(`User registered: ${email} for tenant ${tenantId}`);
-    return successResponse(
-      res,
-      { id: user._id, name, email, role },
-      'User registered successfully',
-      201
-    );
+    res.status(201).json({ message: 'User registered successfully', user });
   } catch (error) {
     logger.error(`Register error: ${error}`);
-    return errorResponse(res, error, 'Failed to register user', 500);
+    next(error);
   }
 };
 
-export const unifiedLogin = async (req: Request, res: Response) => {
+export const unifiedLogin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { email, password } = loginSchema.parse(req.body);
 
@@ -151,38 +147,35 @@ export const unifiedLogin = async (req: Request, res: Response) => {
 
     if (!loginUser) {
       logger.error(`Unified login failed: No user/employee found for email ${email}`);
-      return errorResponse(res, null, 'Invalid email or password', 401);
+      res.status(401).json({ message: 'Invalid email or password' });
+      return;
     }
 
     // Verify tenant
     const tenant = await Tenant.findById(loginUser.tenantId);
-    if (!tenant || tenant.status !== 'active') {
+    if (!tenant) {
       logger.error(`Unified login failed: Tenant not found or inactive for email ${email}`);
-      return errorResponse(res, null, 'Tenant not found or inactive', 404);
+      res.status(404).json({ message: 'Tenant not found or inactive' });
+      return;
     }
 
     // Verify password
     const isMatch = await bcrypt.compare(password, loginUser.password);
     if (!isMatch) {
       logger.error(`Unified login failed: Invalid password for email ${email}`);
-      return errorResponse(res, null, 'Invalid email or password', 401);
+      res.status(401).json({ message: 'Invalid email or password' });
+      return;
     }
 
     // Generate JWT
     const token = jwt.sign(
-      {
-        id: loginUser._id,
-        email: loginUser.email,
-        role: loginUser.role,
-        tenantId: loginUser.tenantId,
-        userType,
-      },
+      { id: loginUser._id, email: loginUser.email, role: loginUser.role, tenantId: loginUser.tenantId, userType },
       process.env.JWT_SECRET || 'defaultSecret',
       { expiresIn: '24h' }
     );
 
-    // Prepare response
-    const responseData = {
+    logger.info(`${userType.charAt(0).toUpperCase() + userType.slice(1)} logged in: ${email}`);
+    res.json({
       token,
       user: {
         id: loginUser._id,
@@ -199,16 +192,10 @@ export const unifiedLogin = async (req: Request, res: Response) => {
       tenant: {
         id: tenant._id,
         companyName: tenant.companyName,
-        logoUrl: tenant.logoUrl,
-        status: tenant.status,
-        modules: tenant.modules,
       },
-    };
-
-    logger.info(`${userType.charAt(0).toUpperCase() + userType.slice(1)} logged in: ${email}`);
-    return successResponse(res, responseData, `${userType.charAt(0).toUpperCase() + userType.slice(1)} logged in successfully`);
+    });
   } catch (error) {
     logger.error(`Unified login error: ${error}`);
-    return errorResponse(res, error, 'Failed to log in', 500);
+    next(error);
   }
 };

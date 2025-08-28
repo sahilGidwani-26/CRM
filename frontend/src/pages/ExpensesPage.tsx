@@ -14,7 +14,7 @@ interface Expense {
   createdAt: string;
 }
 
-const API_BASE_URL = "http://localhost:5000/api/expenses";
+const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/expenses`;
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);

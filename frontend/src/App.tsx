@@ -1,13 +1,14 @@
-import { useContext } from 'react';
+import { useContext, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthContext, AuthProvider } from './contexts/AuthContext';
-import Login from './pages/login/page';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
 import { SidebarProvider, useSidebar } from './components/ui/sidebar';
 import { AppSidebar } from './components/AppSidebar';
 import NavBar from './components/NavBar';
 import { cn } from '@/lib/utils';
+import Cookies from 'js-cookie';
+import Login from './pages/login/page';
+import Register from './pages/Register';
+import Dashboard from './pages/Dashboard';
 import JobsPage from './pages/JobsPage';
 import CustomersPage from './pages/CustomersPage';
 import SalesPage from './pages/SalesPage';
@@ -19,16 +20,13 @@ import InventoryPage from './pages/InventoryPage';
 import AmcPage from './pages/AMCPage';
 import LeadsPage from './pages/LeadsPage';
 import QuotationPrint from './pages/QuotationPrint';
-// import * as Cookies from 'js-cookie';
-import Cookies from 'js-cookie';
 import QuotationDetail from './pages/QuotationDetail';
-
 import Profile from './components/Profile';
-
 import QuotationDetailPage from './pages/QuoationDetailPage';
 
 export default function App() {
   const defaultOpen = Cookies.get('sidebar_state') === 'true';
+
   return (
     <AuthProvider>
       <SidebarProvider defaultOpen={defaultOpen}>
@@ -40,11 +38,17 @@ export default function App() {
   );
 }
 
-
 function Layout() {
-  const { token, tenant } = useContext(AuthContext);
+  const { token, tenant, isLoading } = useContext(AuthContext);
   const { state } = useSidebar();
 
+  useEffect(() => {
+    console.log('Layout: Token=', token, 'Tenant=', tenant, 'IsLoading=', isLoading);
+  }, [token, tenant, isLoading]);
+
+  if (isLoading) {
+    return <div>Loading...</div>;
+  }
 
   return (
     <div className="flex min-h-screen w-full overflow-hidden relative">
@@ -53,15 +57,19 @@ function Layout() {
         <div
           className={cn(
             'flex-1 flex flex-col transition-all duration-300',
-            token && state === 'expanded' ? 'ml-[var(--sidebar-width)]' : 'ml-[var(--sidebar-width-mobile)]'
+            token ? (state === 'expanded' ? 'ml-[var(--sidebar-width)]' : 'ml-[var(--sidebar-width-mobile)]') : ''
           )}
         >
           {token && (
             <NavBar
               tenant={tenant}
               onLogout={() => {
+                console.log('Layout: Logging out');
                 localStorage.removeItem('token');
-                window.location.href = '/';
+                localStorage.removeItem('tenant');
+                localStorage.removeItem('userType');
+                localStorage.removeItem('loginData');
+                window.location.href = '/login';
               }}
             />
           )}
@@ -74,163 +82,40 @@ function Layout() {
   );
 }
 
-
 function AppRoutes() {
-  const { token } = useContext(AuthContext);
+  const { token, isLoading } = useContext(AuthContext);
+
+  useEffect(() => {
+    console.log('AppRoutes: Token=', token, 'IsLoading=', isLoading);
+  }, [token, isLoading]);
+
+  if (isLoading) {
+    return <div>Loading...</div>;
+  }
+
   return (
     <Routes>
-      <Route path="/" element={token ? <Navigate to="/dashboard" /> : <Login />} />
-      <Route path="/login" element={<Login />} />
+      <Route path="/" element={token ? <Navigate to="/dashboard" replace /> : <Login />} />
+      <Route path="/login" element={token ? <Navigate to="/dashboard" replace /> : <Login />} />
       <Route path="/register" element={<Register />} />
-      <Route path="/dashboard" element={token ? <Dashboard /> : <Navigate to="/" />} />
-      <Route path="/jobs" element={token ? <JobsPage /> : <Navigate to="/" />} />
-      <Route path="/amc" element={token ? <AmcPage /> : <Navigate to="/" />} />
-      <Route path="/customers" element={token ? <CustomersPage /> : <Navigate to="/" />} />
-      <Route path="/sales" element={token ? <SalesPage /> : <Navigate to="/" />} />
-      <Route path="/quotations" element={token ? <QuotationsPage /> : <Navigate to="/" />} />
-      <Route path="/quotations/:id" element={<QuotationDetail/ >}/>
-      <Route path="/inventory" element={token ? <InventoryPage /> : <Navigate to="/" />} />
-      <Route path="/quotationsPrint" element={<QuotationPrint />} />
-      <Route path="/employees" element={token ? <EmployeesPage /> : <Navigate to="/" />} />
-      <Route path="/tasks" element={token ? <TasksPage /> : <Navigate to="/" />} />
-      <Route path="/leads" element={token ? <LeadsPage /> : <Navigate to="/" />} />
-      <Route path="/expenses" element={token ? <ExpensesPage /> : <Navigate to="/" />} />
-      <Route path='/quotations/quotationsdetails/:id' element={<QuotationDetailPage />} />
-
-      <Route
-        path="/logout"
-        element={<Navigate to="/" replace state={{ logout: true }} />}
-      />
-      <Route path="/account" element={<div>Account Page</div>} />
-      <Route path="/download-app" element={<div>Download App Page</div>} />
-      <Route path="/profile" element={<Profile />} />
+      <Route path="/dashboard" element={token ? <Dashboard /> : <Navigate to="/login" replace />} />
+      <Route path="/jobs" element={token ? <JobsPage /> : <Navigate to="/login" replace />} />
+      <Route path="/amc" element={token ? <AmcPage /> : <Navigate to="/login" replace />} />
+      <Route path="/customers" element={token ? <CustomersPage /> : <Navigate to="/login" replace />} />
+      <Route path="/sales" element={token ? <SalesPage /> : <Navigate to="/login" replace />} />
+      <Route path="/quotations" element={token ? <QuotationsPage /> : <Navigate to="/login" replace />} />
+      <Route path="/inventory" element={token ? <InventoryPage /> : <Navigate to="/login" replace />} />
+      <Route path="/quotationsPrint" element={token ? <QuotationPrint /> : <Navigate to="/login" replace />} />
+      <Route path="/employees" element={token ? <EmployeesPage /> : <Navigate to="/login" replace />} />
+      <Route path="/tasks" element={token ? <TasksPage /> : <Navigate to="/login" replace />} />
+      <Route path="/leads" element={token ? <LeadsPage /> : <Navigate to="/login" replace />} />
+      <Route path="/expenses" element={token ? <ExpensesPage /> : <Navigate to="/login" replace />} />
+      <Route path="/quotations/quotationsdetails/:id" element={token ? <QuotationDetailPage /> : <Navigate to="/login" replace />} />
+      <Route path="/profile" element={token ? <Profile /> : <Navigate to="/login" replace />} />
+      <Route path="/logout" element={<Navigate to="/login" replace state={{ logout: true }} />} />
+      <Route path="/account" element={token ? <div>Account Page</div> : <Navigate to="/login" replace />} />
+      <Route path="/download-app" element={token ? <div>Download App Page</div> : <Navigate to="/login" replace />} />
+      <Route path="/quotations/:id" element={token ? <QuotationDetail /> : <Navigate to="/login" replace /> } />
     </Routes>
   );
 }
-
-
-
-// import { useContext } from "react";
-// import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
-// import { AuthContext, AuthProvider } from "./contexts/AuthContext";
-// import { SidebarProvider, useSidebar } from "./components/ui/sidebar";
-// import Cookies from "js-cookie";
-
-// // Layouts
-// import { AppSidebar } from "./components/AppSidebar";
-// import NavBar from "./components/NavBar";
-// import StandaloneLayout from "./layouts/StandaloneLayout";
-
-// // Pages
-// import Login from "./pages/login/page";
-// import Register from "./pages/Register";
-// import Dashboard from "./pages/Dashboard";
-// import JobsPage from "./pages/JobsPage";
-// import CustomersPage from "./pages/CustomersPage";
-// import SalesPage from "./pages/SalesPage";
-// import QuotationsPage from "./pages/QuotationsPage";
-// import EmployeesPage from "./pages/EmployeesPage";
-// import TasksPage from "./pages/TasksPage";
-// import ExpensesPage from "./pages/ExpensesPage";
-// import InventoryPage from "./pages/InventoryPage";
-// import AmcPage from "./pages/AMCPage";
-// import LeadsPage from "./pages/LeadsPage";
-// import QuotationPrint from "./pages/QuotationPrint";
-// import QuotationDetail from "./pages/QuotationDetail";
-
-// import { cn } from "@/lib/utils";
-
-// // =================== Main Layout ===================
-// function Layout() {
-//   const { token, tenant } = useContext(AuthContext);
-//   const { state } = useSidebar();
-
-//   return (
-//     <div className="flex min-h-screen w-full overflow-hidden relative">
-//       {token && tenant && <AppSidebar />}
-//       <div
-//         className={cn(
-//           "flex-1 transition-all duration-300",
-//           token && tenant && state === "expanded"
-//             ? "ml-[var(--sidebar-width)]"
-//             : token && tenant
-//             ? "ml-[var(--sidebar-width-mobile)]"
-//             : ""
-//         )}
-//       >
-//         {token && tenant && (
-//           <NavBar
-//             tenant={tenant}
-//             onLogout={() => {
-//               localStorage.removeItem("token");
-//               localStorage.removeItem("tenantId");
-//               localStorage.removeItem("tenant");
-//               window.location.href = "/";
-//             }}
-//           />
-//         )}
-//         <main className="flex-1 overflow-y-auto w-full">
-//           <Outlet />
-//         </main>
-//       </div>
-//     </div>
-//   );
-// }
-
-// // =================== Routes ===================
-// function AppRoutes() {
-//   const { token } = useContext(AuthContext);
-
-//   return (
-//     <Routes>
-//       {/* Standalone route without navbar/sidebar */}
-//       <Route
-//         path="/quotation/:id"
-//         element={
-//           <StandaloneLayout>
-//             <QuotationDetail />
-//           </StandaloneLayout>
-//         }
-//       />
-
-//       {/* All routes that use Layout */}
-//       <Route path="/*" element={<Layout />}>
-//         <Route
-//           index
-//           element={token ? <Navigate to="/dashboard" /> : <Login />}
-//         />
-//         <Route path="register" element={<Register />} />
-//         <Route path="dashboard" element={token ? <Dashboard /> : <Navigate to="/" />} />
-//         <Route path="jobs" element={token ? <JobsPage /> : <Navigate to="/" />} />
-//         <Route path="amc" element={token ? <AmcPage /> : <Navigate to="/" />} />
-//         <Route path="customers" element={token ? <CustomersPage /> : <Navigate to="/" />} />
-//         <Route path="sales" element={token ? <SalesPage /> : <Navigate to="/" />} />
-//         <Route path="quotations" element={token ? <QuotationsPage /> : <Navigate to="/" />} />
-//         <Route path="inventory" element={token ? <InventoryPage /> : <Navigate to="/" />} />
-//         <Route path="quotationsPrint" element={<QuotationPrint />} />
-//         <Route path="employees" element={token ? <EmployeesPage /> : <Navigate to="/" />} />
-//         <Route path="tasks" element={token ? <TasksPage /> : <Navigate to="/" />} />
-//         <Route path="leads" element={token ? <LeadsPage /> : <Navigate to="/" />} />
-//         <Route path="expenses" element={token ? <ExpensesPage /> : <Navigate to="/" />} />
-//         <Route path="logout" element={<Navigate to="/" replace state={{ logout: true }} />} />
-//         <Route path="account" element={<div>Account Page</div>} />
-//         <Route path="download-app" element={<div>Download App Page</div>} />
-//       </Route>
-//     </Routes>
-//   );
-// }
-
-// // =================== App Wrapper ===================
-// export default function App() {
-//   const defaultOpen = Cookies.get("sidebar_state") === "true";
-
-//   return (
-//     <AuthProvider>
-//       <SidebarProvider defaultOpen={defaultOpen}>
-//         <BrowserRouter>
-//           <AppRoutes />
-//         </BrowserRouter>
-//       </SidebarProvider>
-//     </AuthProvider>
-//   );
-// }

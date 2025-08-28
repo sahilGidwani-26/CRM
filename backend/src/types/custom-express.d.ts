@@ -1,15 +1,17 @@
-import type { Tenant } from '../models/Tenant.model';
-import { Request } from 'express-serve-static-core';
+import { Request, Response } from 'express';
+import { Types } from 'mongoose';
 
 declare module 'express-serve-static-core' {
   interface Request {
     user?: {
-      id: string;
-      tenantId?: string;
+      id: Types.ObjectId | string;
       role: string;
-      email: string;
-      user: string;
+      email?: string;
+      tenantId?: Types.ObjectId | string;
     };
-    tenant?: Tenant;
+    tenant?: {
+      _id: Types.ObjectId | string;
+      [key: string]: any;
+    };
   }
 }
