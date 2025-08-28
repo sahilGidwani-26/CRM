@@ -76,7 +76,7 @@ const TasksPage: React.FC = () => {
   const [updateTask] = useUpdateTaskMutation();
   const [deleteTask] = useDeleteTaskMutation();
 
-  // const [tasks, setTasks] = useState<Task[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [filterStatus, setFilterStatus] = useState<string>("All");
   const [filterPriority, setFilterPriority] = useState<string>("All");
@@ -91,15 +91,15 @@ const TasksPage: React.FC = () => {
   const [taskStatus, setTaskStatus] = useState<Task["status"]>("open");
   const [taskPriority, setTaskPriority] = useState<Task["priority"]>("low");
 
-  // useEffect(() => {
-  //   setTasks(tasksData);
-  // }, [tasksData]);
+  useEffect(() => {
+    setTasks(tasksData);
+  }, [tasksData]);
 
-  // useEffect(() => {
-  //   if (JSON.stringify(tasksData) !== JSON.stringify(tasks)) {
-  //     setTasks(tasksData);
-  //   }
-  // }, [tasksData]);
+  useEffect(() => {
+    if (JSON.stringify(tasksData) !== JSON.stringify(tasks)) {
+      setTasks(tasksData);
+    }
+  }, [tasksData]);
 
   useEffect(() => {
     if (editingTask) {
@@ -159,9 +159,9 @@ const TasksPage: React.FC = () => {
   };
 
   const filteredAndSearchedTasks = useMemo(() => {
-    if (!Array.isArray(tasksData)) return [];
+    if (!Array.isArray(tasks)) return [];
 
-    let result = [...tasksData];
+    let result = [...tasks];
 
     if (filterStatus !== "All") {
       result = result.filter((task) => task.status === filterStatus);
@@ -207,7 +207,7 @@ const TasksPage: React.FC = () => {
 
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
-  }, [tasksData, filterStatus, filterPriority, searchTerm]);
+  }, [tasks, filterStatus, filterPriority, searchTerm]);
   // console.log("Filtered tasks to be rendered:", filteredAndSearchedTasks);
 
   if (isLoading) return <p>Loading tasks...</p>;
@@ -488,5 +488,6 @@ const TasksPage: React.FC = () => {
     </div>
   );
 };
+
 
 export default TasksPage;
