@@ -33,12 +33,15 @@ export const createTask = async (req: Request, res: Response, next: NextFunction
 export const getTasks = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
+    // console.log("Querying tasks for tenantId", tenantId);
     if (!tenantId) {
       res.status(401).json({ message: 'Tenant not found' });
       return;
     }
 
     const tasks = await Task.find({ tenantId }).populate('assignedTo customer');
+    // const tasks = await Task.find({}).populate('assignedTo customer'); // Temporarily find all tasks
+
     logger.info(`Fetched tasks for tenant ${tenantId}`);
     res.json({ message: 'Tasks fetched successfully', tasks });
   } catch (error) {

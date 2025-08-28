@@ -12,7 +12,10 @@ import nodemailer from 'nodemailer';
 import mongoose from 'mongoose';
 import path from 'path';
 import fs from 'fs';
+
 import CustomerModel from 'src/models/Customer.model';
+
+
 import LeadModel from 'src/models/Lead.model';
 const GST_RATE = 0.18; // 18% GST
 
@@ -1007,10 +1010,14 @@ interface Customer extends Document {
   fixedFields: CustomerFixedFields;
 }
 
+
 interface Lead extends Document {
   _id: mongoose.Types.ObjectId;
   fixedFields: LeadFixedFields;
 }
+
+    const tenant = await TenantModel.findById(quotation.leadId);
+    if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
 
 // Type guards
 function isCustomer(recipient: any): recipient is Customer {

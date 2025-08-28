@@ -68,11 +68,15 @@ const users = [
 
 const TasksPage: React.FC = () => {
   const { data: tasksData = [], isLoading, isError } = useGetTasksQuery();
+  // console.log("--- RTK Query Hook Results ---");
+  // console.log("Is Loading:", isLoading);
+  // console.log("Is Error:", isError);
+  // console.log("Raw tasksData from API:", tasksData);
   const [addTask] = useAddTaskMutation();
   const [updateTask] = useUpdateTaskMutation();
   const [deleteTask] = useDeleteTaskMutation();
 
-  const [tasks, setTasks] = useState<Task[]>([]);
+  // const [tasks, setTasks] = useState<Task[]>([]);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [filterStatus, setFilterStatus] = useState<string>("All");
   const [filterPriority, setFilterPriority] = useState<string>("All");
@@ -91,11 +95,11 @@ const TasksPage: React.FC = () => {
   //   setTasks(tasksData);
   // }, [tasksData]);
 
-  useEffect(() => {
-    if (JSON.stringify(tasksData) !== JSON.stringify(tasks)) {
-      setTasks(tasksData);
-    }
-  }, [tasksData]);
+  // useEffect(() => {
+  //   if (JSON.stringify(tasksData) !== JSON.stringify(tasks)) {
+  //     setTasks(tasksData);
+  //   }
+  // }, [tasksData]);
 
   useEffect(() => {
     if (editingTask) {
@@ -155,9 +159,9 @@ const TasksPage: React.FC = () => {
   };
 
   const filteredAndSearchedTasks = useMemo(() => {
-    if (!Array.isArray(tasks)) return [];
+    if (!Array.isArray(tasksData)) return [];
 
-    let result = [...tasks];
+    let result = [...tasksData];
 
     if (filterStatus !== "All") {
       result = result.filter((task) => task.status === filterStatus);
@@ -203,7 +207,8 @@ const TasksPage: React.FC = () => {
 
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
-  }, [tasks, filterStatus, filterPriority, searchTerm]);
+  }, [tasksData, filterStatus, filterPriority, searchTerm]);
+  // console.log("Filtered tasks to be rendered:", filteredAndSearchedTasks);
 
   if (isLoading) return <p>Loading tasks...</p>;
   if (isError) return <p>Failed to load tasks.</p>;
@@ -364,16 +369,21 @@ const TasksPage: React.FC = () => {
                     </label>
                     <Input
                       id="taskDescription"
-                    >
-                      <textarea
+                      value={taskDescription}
+                      onChange={(e) => setTaskDescription(e.target.value)}
+                      placeholder="Enter task description"
+                      aria-rowcount={4}
+                      aria-colcount={4}
+                     />
+                      {/* <textarea
                         id="taskDescription"
                         value={taskDescription}
                         onChange={(e) => setTaskDescription(e.target.value)}
                         className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-gray-900 min-h-[100px]"
-                        placeholder="Enter task description..."
-                      />
+                        placeholder="Enter task description..." */}
+                      {/* /> */}
 
-                    </Input>
+                    
                   </div>
                   <div>
                     <label htmlFor="taskPriority" className="block text-sm font-medium text-gray-700">

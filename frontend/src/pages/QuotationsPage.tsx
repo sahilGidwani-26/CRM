@@ -674,8 +674,10 @@ interface Inventory {
 interface Quotation {
   _id: string;
   tenantId: string;
+
   customerId: string | { _id: string; fixedFields: { name: string; email: string; phone?: string; address?: string; company?: string } };
   leadId: string | { _id: string; fixedFields: { name: string; email: string; phone?: string; address?: string; company?: string } };
+
   quotationNumber: string;
   items: { description: string; quantity: number; unitPrice: number; total: number }[];
   totalAmount: number;
@@ -792,6 +794,7 @@ export default function QuotationsPage() {
       if (!pdfUrl.startsWith('http')) {
         throw new Error(`Invalid PDF URL: ${pdfUrl}`);
       }
+    
       try {
         await axios.get(pdfUrl, { responseType: 'blob' });
         console.log('PDF URL accessible:', pdfUrl);
@@ -799,6 +802,8 @@ export default function QuotationsPage() {
         console.error('PDF fetch error:', fetchError);
         throw new Error(`Failed to access PDF at ${pdfUrl}: ${fetchError.message}`);
       }
+      
+    
       setPdfUrl(pdfUrl);
     } catch (err: any) {
       console.error('Generate PDF error:', err);
@@ -1032,8 +1037,10 @@ export default function QuotationsPage() {
                 onValueChange={(value) => {
                   setFormData({
                     ...formData,
+
                     customerId: formData.category === 'jobs' ? value : '',
                     leadId: formData.category === 'leads' ? value : '',
+
                   });
                 }}
               >
