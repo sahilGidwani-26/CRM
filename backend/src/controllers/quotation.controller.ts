@@ -989,7 +989,6 @@ export const publicUpdateQuotationStatus = async (req: Request, res: Response) =
 //     return errorResponse(res, error, 'Failed to send quotation', 500);
 //   }
 // };
-
 interface CustomerFixedFields {
   name: string;
   email?: string;
@@ -1010,14 +1009,10 @@ interface Customer extends Document {
   fixedFields: CustomerFixedFields;
 }
 
-
 interface Lead extends Document {
   _id: mongoose.Types.ObjectId;
   fixedFields: LeadFixedFields;
 }
-
-    const tenant = await TenantModel.findById(quotation.leadId);
-    if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
 
 // Type guards
 function isCustomer(recipient: any): recipient is Customer {
@@ -1038,13 +1033,13 @@ export const sendQuotation = async (req: Request, res: Response) => {
         path: 'customerId',
         model: 'Customer',
         select: 'fixedFields',
-        // match: { $expr: { $eq: ['$category', 'jobs'] } },
+        match: { $expr: { $eq: ['$category', 'jobs'] } },
       },
       {
         path: 'leadId',
         model: 'Lead',
         select: 'fixedFields',
-        // match: { $expr: { $eq: ['$category', 'leads'] } },
+        match: { $expr: { $eq: ['$category', 'leads'] } },
       },
       {
         path: 'items.inventoryId',
