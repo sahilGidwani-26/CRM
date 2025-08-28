@@ -86,7 +86,7 @@ interface Inventory {
 interface ApiResponse<T> {
   success: boolean;
   message: string;
-  data: T | null;
+  inventory: T | null;
   error: string | null;
 }
 
@@ -139,7 +139,7 @@ export default function InventoryPage() {
         }
         const inventoryData: ApiResponse<Inventory[]> = await inventoryResponse.json();
         setInventoryItems(
-          inventoryData.data?.filter(
+          inventoryData.inventory?.filter(
             (i) => i && i._id && i.tenantId && i.fixedFields?.productName && i.fixedFields?.sku
           ) || []
         );
@@ -147,7 +147,7 @@ export default function InventoryPage() {
         if (customFieldsResponse.ok) {
           const customFieldsData: ApiResponse<CustomField[]> = await customFieldsResponse.json();
           setCustomFields(
-            customFieldsData.data?.filter((f) => f && f._id && f.name && f.label) || []
+            customFieldsData.inventory?.filter((f) => f && f._id && f.name && f.label) || []
           );
         } else {
           console.error('Failed to fetch custom fields:', await customFieldsResponse.text());
@@ -253,10 +253,10 @@ export default function InventoryPage() {
         const savedItem: ApiResponse<Inventory> = await response.json();
         if (editingItem) {
           setInventoryItems((prev) =>
-            prev.map((i) => (i._id === savedItem.data!._id ? savedItem.data! : i))
+            prev.map((i) => (i._id === savedItem.inventory!._id ? savedItem.inventory! : i))
           );
         } else {
-          setInventoryItems((prev) => [savedItem.data!, ...prev]);
+          setInventoryItems((prev) => [savedItem.inventory!, ...prev]);
         }
         handleCloseForm();
       } catch (error: any) {
