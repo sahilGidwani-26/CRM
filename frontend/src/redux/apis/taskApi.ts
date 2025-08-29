@@ -12,6 +12,7 @@ export interface Task {
   _id: string;
   title: string;
   assignedTo: User;
+  // assignedTo: string;
   description: string;
   status: 'open' | 'in-progress' | 'completed';
   priority: 'low' | 'medium' | 'high';
@@ -75,13 +76,18 @@ export const taskApi = createApi({
   endpoints: (builder) => ({
     getTasks: builder.query<Task[], void>({
       query: () => ({
-        url: '/get-all-tasks',
+        // url: '/get-all-tasks',
+        url: '/',
         method: 'GET',
       }),
-      // transformResponse: (response: { tasks: Task[] }) => response.tasks,
-      transformResponse: (response: ApiResponse<Task[]>) => {
-        return Array.isArray(response.data) ? response.data : [];
+      transformResponse: (response: { tasks: Task[] }) => {
+        console.log("1. Inside transformResponse. API response: ", response);
+        console.log("2. Returning response.tasks", response.tasks);
+       return response.tasks
       },
+      // transformResponse: (response: ApiResponse<Task[]>) => {
+      //   return Array.isArray(response.data) ? response.data : [];
+      // },
       providesTags: ['task'],
       async onQueryStarted(_arg, { queryFulfilled }) {
         try {
