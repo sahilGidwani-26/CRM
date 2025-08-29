@@ -1629,7 +1629,7 @@ export default function JobsPage() {
           throw new Error(errorData.message || 'Failed to fetch jobs');
         }
         const jobsData = await jobsResponse.json();
-        setJobs(jobsData.data?.filter((j: Job) => j && j._id && j.tenantId && j.fixedFields?.title) || []);
+        setJobs(jobsData.jobs?.filter((j: Job) => j && j._id && j.tenantId && j.fixedFields?.title) || []);
 
         if (usersResponse.ok) {
           const usersData = await usersResponse.json();
@@ -1641,7 +1641,7 @@ export default function JobsPage() {
 
         if (clientsResponse.ok) {
           const clientsData = await clientsResponse.json();
-          setClients(clientsData.data?.filter((c: Customer) => c && c._id && c.fixedFields?.name) || []);
+          setClients(clientsData.customers?.filter((c: Customer) => c && c._id && c.fixedFields?.name) || []);
         } else {
           console.error('Failed to fetch clients:', await clientsResponse.text());
           setClients([]);
@@ -1649,7 +1649,7 @@ export default function JobsPage() {
 
         if (customFieldsResponse.ok) {
           const customFieldsData = await customFieldsResponse.json();
-          setCustomFields(customFieldsData.data?.filter((f: CustomField) => f && f._id && f.name && f.label) || []);
+          setCustomFields(customFieldsData.fields?.filter((f: CustomField) => f && f._id && f.name && f.label) || []);
         } else {
           console.error('Failed to fetch job custom fields:', await customFieldsResponse.text());
           setCustomFields([]);
@@ -1657,7 +1657,7 @@ export default function JobsPage() {
 
         if (customerCustomFieldsResponse.ok) {
           const customerCustomFieldsData = await customerCustomFieldsResponse.json();
-          setCustomerCustomFields(customerCustomFieldsData.data?.filter((f: CustomField) => f && f._id && f.name && f.label) || []);
+          setCustomerCustomFields(customerCustomFieldsData.fields?.filter((f: CustomField) => f && f._id && f.name && f.label) || []);
         } else {
           console.error('Failed to fetch customer custom fields:', await customerCustomFieldsResponse.text());
           setCustomerCustomFields([]);
