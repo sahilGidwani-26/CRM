@@ -1164,15 +1164,16 @@ export const generatePdf = async (req: Request, res: Response) => {
     const tenant = await TenantModel.findById(quotation.tenantId);
     if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
 
-    const recipient = quotation.category === 'jobs' ? quotation.customerId : quotation.leadId;
-    if (!recipient || !(isCustomer(recipient) || isLead(recipient))) {
-      return errorResponse(res, null, `${quotation.category === 'jobs' ? 'Customer' : 'Lead'} data not found`, 404);
-    }
+    // const recipient = quotation.category === 'jobs' ? quotation.customerId : quotation.leadId;
+    // if (!recipient || !(isCustomer(recipient) || isLead(recipient))) {
+    //   return errorResponse(res, null, `${quotation.category === 'jobs' ? 'Customer' : 'Lead'} data not found`, 404);
+    // }
 
     let pdfUrl = quotation.pdfUrl;
     if (!pdfUrl) {
       const pdfBuffer = await generateQuotationPDF(quotation, tenant);
       pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
+      console.log("Tenant ID: ", quotation.tenantId.toString());
       console.log('PDF Generated:', pdfUrl);
       if (!pdfUrl.startsWith('http')) {
         logger.error(`Invalid PDF URL generated: ${pdfUrl}`);
