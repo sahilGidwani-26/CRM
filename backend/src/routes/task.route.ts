@@ -13,7 +13,7 @@ const router = Router();
 
 router.use(authMiddleware, tenantMiddleware);
 
-router.post('/', roleMiddleware(['admin', 'technician']), createTask);
+router.post('/create-task', roleMiddleware(['admin', 'technician']), createTask);
 router.get('/', roleMiddleware(['admin', 'technician', 'sales']), getTasks);
 router.put('/:taskId', roleMiddleware(['admin', 'technician']), updateTask);
 router.delete('/:taskId', roleMiddleware(['admin', 'technician']), deleteTask);

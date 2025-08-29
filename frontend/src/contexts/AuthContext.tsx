@@ -1,4 +1,4 @@
-import { createContext, useState, useEffect, type ReactNode } from 'react';
+import { createContext, useState, useEffect, type ReactNode, useRef } from 'react';
 import { type Tenant } from '@/types/tenant';
 
 interface AuthContextType {
@@ -31,6 +31,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [userType, setUserType] = useState<'admin' | 'employee' | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  //create a ref to track if this is the initial component mount
+  const isInitialMount = useRef(true);
   useEffect(() => {
     // Initialize from localStorage
     const loginData = localStorage.getItem('loginData');
@@ -43,22 +45,24 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           setTenant(parsed.data.tenant);
           setUserType(parsed.data.user.userType);
           // Ensure localStorage is consistent
-          localStorage.setItem('token', parsed.data.token);
-          localStorage.setItem('tenant', JSON.stringify(parsed.data.tenant));
-          localStorage.setItem('userType', parsed.data.user.userType);
+          // localStorage.setItem('token', parsed.data.token);
+          // localStorage.setItem('tenant', JSON.stringify(parsed.data.tenant));
+          // localStorage.setItem('userType', parsed.data.user.userType);
         } else {
           console.log('AuthContext: Invalid loginData structure, clearing');
-          localStorage.removeItem('loginData');
-          localStorage.removeItem('token');
-          localStorage.removeItem('tenant');
-          localStorage.removeItem('userType');
+          // localStorage.removeItem('loginData');
+          // localStorage.removeItem('token');
+          // localStorage.removeItem('tenant');
+          // localStorage.removeItem('userType');
+          localStorage.clear();
         }
       } catch (error) {
         console.error('AuthContext: Failed to parse loginData', error);
-        localStorage.removeItem('loginData');
-        localStorage.removeItem('token');
-        localStorage.removeItem('tenant');
-        localStorage.removeItem('userType');
+        // localStorage.removeItem('loginData');
+        // localStorage.removeItem('token');
+        // localStorage.removeItem('tenant');
+        // localStorage.removeItem('userType');
+        localStorage.clear();
       }
     } else {
       console.log('AuthContext: No loginData found');
@@ -68,25 +72,41 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   useEffect(() => {
     // Sync localStorage when state changes
+    if(isInitialMount.current){
+      isInitialMount.current = false;
+      return;
+    }
     if (token && tenant && userType) {
       console.log('AuthContext: Syncing localStorage with state');
-      localStorage.setItem('token', token);
-      localStorage.setItem('tenant', JSON.stringify(tenant));
-      localStorage.setItem('userType', userType);
-      localStorage.setItem('loginData', JSON.stringify({
+      const loginData ={
         data: {
           token,
           tenant,
           user: { userType },
         },
-      }));
-    } else if (!token) {
-      console.log('AuthContext: No token, ensuring localStorage is clear');
-      localStorage.removeItem('token');
-      localStorage.removeItem('tenant');
-      localStorage.removeItem('userType');
-      localStorage.removeItem('loginData');
+      };
+      // localStorage.setItem('token', token);
+      // localStorage.setItem('tenant', JSON.stringify(tenant));
+      // localStorage.setItem('userType', userType);
+      // localStorage.setItem('loginData', JSON.stringify({
+      //   data: {
+      //     token,
+      //     tenant,
+      //     user: { userType },
+      //   },
+      // }));
+      localStorage.setItem('loginData', JSON.stringify(loginData));
+    }else{
+      console.log('AuthContext: Clearing local storage due to missing auth state');
+      localStorage.removeItem('loginData')
     }
+    // } else if (!token) {
+    //   console.log('AuthContext: No token, ensuring localStorage is clear');
+    //   localStorage.removeItem('token');
+    //   localStorage.removeItem('tenant');
+    //   localStorage.removeItem('userType');
+    //   localStorage.removeItem('loginData');
+    // }
   }, [token, tenant, userType]);
 
   return (

@@ -39,7 +39,7 @@ export const getTasks = async (req: Request, res: Response, next: NextFunction):
       return;
     }
 
-    const tasks = await Task.find({ tenantId }).populate('assignedTo customer');
+    const tasks = await Task.find({ tenantId }).populate('assignedTo');
     // const tasks = await Task.find({}).populate('assignedTo customer'); // Temporarily find all tasks
 
     logger.info(`Fetched tasks for tenant ${tenantId}`);

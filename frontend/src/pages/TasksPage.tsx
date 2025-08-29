@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useContext } from "react";
 import type { Task } from "@/redux/apis/taskApi";
 import {
   useAddTaskMutation,
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { AuthContext } from "@/contexts/AuthContext";
 
 const users = [
   {
@@ -67,7 +68,14 @@ const users = [
 ];
 
 const TasksPage: React.FC = () => {
-  const { data: tasksData = [], isLoading, isError } = useGetTasksQuery();
+  const {token, tenant} = useContext(AuthContext);
+  // const token = localStorage.getItem('token');
+  // const tenantId = localStorage.getItem('tenantId');
+  const shouldskip = !token || !tenant?.id;
+  const { data: tasksData = [], isLoading, isError } = useGetTasksQuery(undefined, {
+    skip: shouldskip,
+  });
+  console.log("3. Data received in TasksPage component (tasksData):", tasksData);
   // console.log("--- RTK Query Hook Results ---");
   // console.log("Is Loading:", isLoading);
   // console.log("Is Error:", isError);
@@ -76,7 +84,7 @@ const TasksPage: React.FC = () => {
   const [updateTask] = useUpdateTaskMutation();
   const [deleteTask] = useDeleteTaskMutation();
 
-  const [tasks, setTasks] = useState<Task[]>([]);
+  // const [tasks, setTasks] = useState<Task[]>([]);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [filterStatus, setFilterStatus] = useState<string>("All");
   const [filterPriority, setFilterPriority] = useState<string>("All");
@@ -91,20 +99,20 @@ const TasksPage: React.FC = () => {
   const [taskStatus, setTaskStatus] = useState<Task["status"]>("open");
   const [taskPriority, setTaskPriority] = useState<Task["priority"]>("low");
 
-  useEffect(() => {
-    setTasks(tasksData);
-  }, [tasksData]);
+  // useEffect(() => {
+    // setTasks(tasks);
+  // }, [tasks]);
 
-  useEffect(() => {
-    if (JSON.stringify(tasksData) !== JSON.stringify(tasks)) {
-      setTasks(tasksData);
-    }
-  }, [tasksData]);
+  // useEffect(() => {
+  //   if (JSON.stringify(tasksData) !== JSON.stringify(tasksData)) {
+  //     setTasks(tasksData);
+  //   }
+  // }, [tasksData]);
 
   useEffect(() => {
     if (editingTask) {
       setTaskName(editingTask.title);
-      setTaskAssignedTo(editingTask.assignedTo?._id || "");
+      setTaskAssignedTo( editingTask.assignedTo?._id || "");
       setTaskDescription(editingTask.description || "");
       setTaskStatus(editingTask.status || "open");
       setTaskPriority(editingTask.priority || "low");
@@ -159,9 +167,9 @@ const TasksPage: React.FC = () => {
   };
 
   const filteredAndSearchedTasks = useMemo(() => {
-    if (!Array.isArray(tasks)) return [];
+    if (!Array.isArray(tasksData)) return [];
 
-    let result = [...tasks];
+    let result = [...tasksData];
 
     if (filterStatus !== "All") {
       result = result.filter((task) => task.status === filterStatus);
@@ -207,8 +215,9 @@ const TasksPage: React.FC = () => {
 
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
-  }, [tasks, filterStatus, filterPriority, searchTerm]);
+  }, [tasksData , filterStatus, filterPriority, searchTerm]);
   // console.log("Filtered tasks to be rendered:", filteredAndSearchedTasks);
+  console.log("4. Final data to be rendered (filteredAndSearchedTasks):", filteredAndSearchedTasks);
 
   if (isLoading) return <p>Loading tasks...</p>;
   if (isError) return <p>Failed to load tasks.</p>;
@@ -417,7 +426,7 @@ const TasksPage: React.FC = () => {
           </Dialog>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {/* <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredAndSearchedTasks.length === 0 ? (
             <div className="col-span-full text-center text-gray-500 py-16 border-2 border-dashed border-gray-200 rounded-lg">
               <p className="text-xl font-semibold mb-2">No tasks found!</p>
@@ -483,7 +492,104 @@ const TasksPage: React.FC = () => {
               </div>
             ))
           )}
-        </div>
+        </div> */}
+        {/* Start of replacement code */}
+      <div className="relative overflow-x-auto border shadow-sm sm:rounded-lg">
+        <table className="w-full text-sm text-left text-gray-500">
+          <thead className="text-xs text-gray-700 uppercase bg-gray-50">
+            <tr>
+              <th scope="col" className="px-6 py-3">
+                Task Title
+              </th>
+              <th scope="col" className="px-6 py-3">
+                Status
+              </th>
+              <th scope="col" className="px-6 py-3">
+                Assigned To
+              </th>
+              <th scope="col" className="px-6 py-3">
+                Priority
+              </th>
+              <th scope="col" className="px-6 py-3">
+                Due Date
+              </th>
+              <th scope="col" className="px-6 py-3">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredAndSearchedTasks.length === 0 ? (
+              <tr className="bg-white border-b">
+                <td colSpan={6} className="px-6 py-16 text-center text-gray-500">
+                  <p className="text-xl font-semibold mb-2">No tasks found!</p>
+                  <p>Adjust your filters or add a new task.</p>
+                </td>
+              </tr>
+            ) : (
+              filteredAndSearchedTasks.map((task) => {
+                console.log(task.title,task.assignedTo);
+                return(
+                <tr key={task._id} className="bg-white border-b hover:bg-gray-50">
+                  <th scope="row" className="px-6 py-4 font-medium text-gray-900 whitespace-nowrap">
+                    {task.title}
+                  </th>
+                  <td className="px-6 py-4">
+                    <span
+                      className={`px-2 py-1 text-xs font-semibold rounded-full capitalize ${
+                        task.status === "completed"
+                          ? "bg-green-100 text-green-800"
+                          : task.status === "in-progress"
+                          ? "bg-yellow-100 text-yellow-800"
+                          : "bg-gray-100 text-gray-800"
+                      }`}
+                    >
+                      {task.status.replace('-', ' ')}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">
+                    {users.find((u) => u._id.$oid === task.assignedTo?._id)?.name || "Unassigned"}
+                    {/* {users.find((u) => u._id.$oid === task.assignedTo)?.name || "Unassigned"} */}
+                  </td>
+                  <td className="px-6 py-4 capitalize">
+                    {task.priority}
+                  </td>
+                  <td className="px-6 py-4">
+                    {task.dueDate
+                      ? new Date(task.dueDate).toLocaleDateString("en-IN", {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          timeZone: "Asia/Kolkata",
+                        })
+                      : "No due date"}
+                  </td>
+                  <td className="px-6 py-4 text-right">
+                    <div className="flex gap-2 justify-end">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditingTask(task)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => handleDeleteTask(task._id)}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              )})
+            )}
+          </tbody>
+        </table>
+      </div>
+{/* End of replacement code */}
+        
       </div>
     </div>
   );
