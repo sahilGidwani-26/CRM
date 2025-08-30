@@ -137,3 +137,22 @@ export const loginEmployee = async (req: Request, res: Response, next: NextFunct
     next(error);
   }
 };
+
+export const deleteEmployee = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try{
+      const {id} = req.params;
+
+      const employee = await Employee.findOneAndDelete({_id: id, tenantId: req.tenant?._id}, {returnDocument: 'after'});
+      if(!employee){
+        res.status(404).json({message: "Employee not found"});
+        return;
+      }
+
+      logger.info(`Employee deleted: ${employee.email} for tenant ${req.tenant?._id}`);
+      res.json({ message: 'Employee deleted successfully' });
+
+    }catch(error){
+      logger.error(`Delete employee error: ${error}`);
+      next(error);
+    }
+}

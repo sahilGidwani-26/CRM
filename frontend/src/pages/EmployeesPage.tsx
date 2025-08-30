@@ -80,6 +80,10 @@ export default function EmployeesPage() {
   const [employeeJobTitle, setJobTitle] = useState('');
   const [employeePassword, setPassword] = useState('');
 
+  // Delete Modal
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
+
 
   const mockDepartments = ["Sales", "Marketing", "IT", "HR", "Operations", "Finance"];
   const mockRoles = ["admin", "sales", "technician"];
@@ -97,7 +101,7 @@ export default function EmployeesPage() {
         if (!employeesResponse.ok) {
           throw new Error(`HTTP error! status: ${employeesResponse.status}`);
         }
-        
+
         const employeesData = await employeesResponse.json();
         setEmployees((employeesData.data || []).map((e: any) => ({
           ...e,
@@ -299,6 +303,11 @@ export default function EmployeesPage() {
     emp.department?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     emp.role?.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const handleDeleteClick = (id: string) => {
+    setSelectedEmployeeId(id);
+    setShowDeleteModal(true);
+  }
 
   return (
     <div className="p-6 max-w-[1400px] mx-auto">
@@ -648,7 +657,7 @@ export default function EmployeesPage() {
                     <FilePenLine className="h-4 w-4" />
                   </Button>
                   <Button variant="outline"
-                    onClick={() => handleDeleteEmployee(emp.id)}
+                    onClick={() => handleDeleteClick(emp.id)}
                     size="sm">
                     <Trash2 size={18} />
                   </Button>
@@ -658,6 +667,27 @@ export default function EmployeesPage() {
           </TableBody>
         </Table>
       </div>
+      {
+        showDeleteModal && (
+          <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
+            <DialogContent className="min-w-[400px]">
+              <DialogHeader>
+                <DialogTitle>Confirm Delete</DialogTitle>
+                <DialogDescription>
+                  Are you sure you want to delete this employee?
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button onClick={() => {
+                  if (selectedEmployeeId) handleDeleteEmployee(selectedEmployeeId);
+                  setShowDeleteModal(false);
+                }}>Confirm</Button>
+                <Button variant="outline" onClick={() => setShowDeleteModal(false)}>Cancel</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )
+      }
     </div>
   );
 }
