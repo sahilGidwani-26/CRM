@@ -13,6 +13,7 @@ export interface Task {
   title: string;
   assignedTo: User;
   // assignedTo: string;
+  assignedBy: User;
   description: string;
   status: 'open' | 'in-progress' | 'completed';
   priority: 'low' | 'medium' | 'high';
