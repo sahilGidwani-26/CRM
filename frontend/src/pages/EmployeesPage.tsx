@@ -17,6 +17,16 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+
+import { FilePenLine, Trash2 } from "lucide-react";
 
 interface Employee {
   id: string;
@@ -56,6 +66,7 @@ export default function EmployeesPage() {
   const [employeeRole, setEmployeeRole] = useState("");
   const [employeeJoiningDate, setEmployeeJoiningDate] = useState("");
   const [employeeStatus, setEmployeeStatus] = useState<Employee["status"]>("Active");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const mockDepartments = ["Sales", "Marketing", "IT", "HR", "Operations", "Finance"];
   const mockRoles = ["admin", "sales", "technician"];
@@ -244,13 +255,32 @@ export default function EmployeesPage() {
     }
   }, [editingEmployee]);
 
+  const filteredEmployees = employees.filter(emp => 
+    emp.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    emp.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    emp.department?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    emp.role?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
     <div className="p-6 max-w-[1400px] mx-auto">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Employees</h1>
-        <Button onClick={() => { setShowForm(true); setEditingEmployee(null); resetForm(); }}>
+      </div>
+      <div className="flex gap-4 mb-[30px]">
+        <div className="flex-1">
+          <Input placeholder="Search employee by name" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}></Input>
+        </div>
+        <div>
+          <Button variant="outline" onClick={() => {}}>
+          Clear Search
+        </Button>
+        </div>
+        <div>
+          <Button onClick={() => { setShowForm(true); setEditingEmployee(null); resetForm(); }}>
           Add Employee
         </Button>
+        </div>
       </div>
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="max-w-2xl">
@@ -379,7 +409,7 @@ export default function EmployeesPage() {
           </form>
         </DialogContent>
       </Dialog>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      {/* <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {employees.length === 0 ? (
           <p className="text-center col-span-full">No employees found</p>
         ) : (
@@ -392,10 +422,10 @@ export default function EmployeesPage() {
                 <h3 className="text-lg font-semibold">{employee.name}</h3>
                 <span
                   className={`text-xs font-medium px-2 py-1 rounded-full ${employee.status === "Active"
-                      ? "bg-green-100 text-green-800"
-                      : employee.status === "On Leave"
-                        ? "bg-yellow-100 text-yellow-800"
-                        : "bg-red-100 text-red-800"
+                    ? "bg-green-100 text-green-800"
+                    : employee.status === "On Leave"
+                      ? "bg-yellow-100 text-yellow-800"
+                      : "bg-red-100 text-red-800"
                     }`}
                 >
                   {employee.status || "N/A"}
@@ -459,6 +489,66 @@ export default function EmployeesPage() {
             </div>
           ))
         )}
+      </div> */}
+      <div className="rounded-xl px-[10px] border border-gray-200">
+        <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Email</TableHead>
+            <TableHead>Phone</TableHead>
+            <TableHead>Department</TableHead>
+            <TableHead>Role</TableHead>
+            <TableHead>Joined</TableHead>
+            <TableHead>Assigned Jobs</TableHead>
+            <TableHead>Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {filteredEmployees.map((emp) => (
+            <TableRow key={emp.id}>
+              <TableCell>{emp.name}</TableCell>
+              <TableCell>{emp.email}</TableCell>
+              <TableCell>{typeof emp.phone === "string"
+                ? emp.phone
+                : emp.phone?.primary || "N/A"}</TableCell>
+              <TableCell>{emp.department}</TableCell>
+              <TableCell>{emp.role}</TableCell>
+              <TableCell>{emp.joiningDate
+                ? new Date(emp.joiningDate).toLocaleString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                })
+                : "N/A"}</TableCell>
+              <TableCell>
+                {Array.isArray(employeeJobs[emp.id]) && employeeJobs[emp.id].length > 0 ? (
+                  <ul>
+                    {employeeJobs[emp.id].map(job => (
+                      <li key={job.id}>
+                        {job.title} ({job.status}, Due: {new Date(job.dueDate).toLocaleDateString()});
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span>No Jobs Assigned</span>
+                )}
+              </TableCell>
+              <TableCell className="flex flex-row gap-3">
+                <Button 
+                  variant="outline"
+                  onClick={() => setEditingEmployee(emp)}
+                  size="sm">
+                  <FilePenLine className="h-4 w-4" />
+                </Button>
+                <Button variant="outline"
+                  onClick={() => handleDeleteEmployee(emp.id)}
+                  size="sm">
+                  <Trash2 size={18} />
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
       </div>
     </div>
   );

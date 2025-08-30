@@ -12,7 +12,7 @@ const router = Router();
 
 router.use(authMiddleware, tenantMiddleware);
 
-router.post('/', roleMiddleware(['admin']), createEmployee);
+router.post('/create', roleMiddleware(['admin']), createEmployee);
 router.get('/', roleMiddleware(['admin', 'sales', 'technician']), getEmployees);
 router.post('/login', loginEmployee);
 
