@@ -8,7 +8,7 @@ import Customer from '../models/Customer.model';
 import Lead from '../models/Lead.model';
 import { SubscriptionPlan } from '../models/SubscriptionPlan.model';
 import { logger } from '../utils/logger';
-import { errorResponse, successResponse } from 'src/utils/response';
+import { errorResponse, successResponse } from '../utils/response';
 import { subscriptionPlanSchema } from '../validators/schemas';
 
 const superAdminRegisterSchema = z.object({
