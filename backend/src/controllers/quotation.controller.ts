@@ -1073,7 +1073,7 @@ export const sendQuotation = async (req: Request, res: Response) => {
     if (!pdfUrl) {
       const pdfBuffer = await generateQuotationPDF(quotation, tenant);
       pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
-      pdfPath = path.join('/media/hdd/thepro/induxCRM/backend/uploads/Quotations', quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
+      pdfPath = path.join(__dirname, "../uploads/Quotations", quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
       if (!pdfUrl.startsWith('http')) {
         logger.error(`Invalid PDF URL generated: ${pdfUrl}`);
         throw new Error('Invalid PDF URL generated');
@@ -1081,7 +1081,7 @@ export const sendQuotation = async (req: Request, res: Response) => {
       quotation.pdfUrl = pdfUrl;
       await quotation.save();
     } else {
-      pdfPath = path.join('/media/hdd/thepro/induxCRM/backend/uploads/Quotations', quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
+      pdfPath = path.join(__dirname, "../uploads/Quotations", quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
     }
 
     console.log(`Checking PDF at: ${pdfPath}`);

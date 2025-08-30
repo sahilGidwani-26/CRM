@@ -52,7 +52,9 @@ app.use(express.json());
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 
-const uploadsPath = '/media/hdd/thepro/induxCRM/backend/uploads';
+// const uploadsPath = '/media/hdd/thepro/induxCRM/backend/uploads';
+const uploadsPath = path.resolve(__dirname, '../uploads'); // points to backend/uploads
+
 if (!fs.existsSync(uploadsPath)) {
   fs.mkdirSync(uploadsPath, { recursive: true });
 }
