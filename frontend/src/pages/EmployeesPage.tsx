@@ -616,7 +616,7 @@ export default function EmployeesPage() {
               <TableHead>Phone</TableHead>
               <TableHead>Department</TableHead>
               <TableHead>Role</TableHead>
-              <TableHead>Joined</TableHead>
+              <TableHead>Job Title</TableHead>
               <TableHead>Assigned Jobs</TableHead>
               <TableHead>Actions</TableHead>
             </TableRow>
@@ -631,11 +631,12 @@ export default function EmployeesPage() {
                   : emp.phone?.primary || "N/A"}</TableCell>
                 <TableCell>{emp.department}</TableCell>
                 <TableCell>{emp.role}</TableCell>
-                <TableCell>{emp.joiningDate
+                {/* <TableCell>{emp.joiningDate
                   ? new Date(emp.joiningDate).toLocaleString("en-IN", {
                     timeZone: "Asia/Kolkata",
                   })
-                  : "N/A"}</TableCell>
+                  : "N/A"}</TableCell> */}
+                <TableCell>{emp.jobTitle}</TableCell>
                 <TableCell>
                   {Array.isArray(employeeJobs[emp.id]) && employeeJobs[emp.id].length > 0 ? (
                     <ul>
