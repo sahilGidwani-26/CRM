@@ -1629,6 +1629,7 @@ export default function JobsPage() {
           throw new Error(errorData.message || 'Failed to fetch jobs');
         }
         const jobsData = await jobsResponse.json();
+        console.log(jobsData);
         setJobs(jobsData.jobs?.filter((j: Job) => j && j._id && j.tenantId && j.fixedFields?.title) || []);
 
         if (usersResponse.ok) {
