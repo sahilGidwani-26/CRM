@@ -7,7 +7,7 @@ import Tenant from '../models/Tenant.model';
 import { SubscriptionPlan } from '../models/SubscriptionPlan.model';
 import { logger } from '../utils/logger';
 import { successResponse, errorResponse } from '../utils/response';
-import { createEmployeeSchema } from 'src/validators/schemas';
+import { createEmployeeSchema } from '../validators/schemas';
 
 const loginEmployeeSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -25,7 +25,8 @@ export const createEmployee = async (req: Request, res: Response, next: NextFunc
     const { name, email, phone, aadharNumber, dob, address, bankDetails, password, jobTitle, department, role } = createEmployeeSchema.parse(req.body);
     const data = createEmployeeSchema.parse(req.body);
 
-    if (!tenant.modules.includes('employee')) {
+    console.log(tenant.modules);
+    if (!tenant.modules.includes('employees')) {
       res.status(403).json({ message: 'Employee module not available for this tenant' });
       return;
     }
@@ -76,7 +77,7 @@ export const createEmployee = async (req: Request, res: Response, next: NextFunc
 export const getEmployees = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const employees = await Employee.find({ tenantId: req.tenant?._id }).select(
-      'id name email phone jobTitle department role'
+      'id name email phone jobTitle department role dob aadharNumber address bankDetails'
     );
     res.json({ data: employees });
   } catch (error) {
@@ -137,3 +138,22 @@ export const loginEmployee = async (req: Request, res: Response, next: NextFunct
     next(error);
   }
 };
+
+export const deleteEmployee = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try{
+      const {id} = req.params;
+
+      const employee = await Employee.findOneAndDelete({_id: id, tenantId: req.tenant?._id}, {returnDocument: 'after'});
+      if(!employee){
+        res.status(404).json({message: "Employee not found"});
+        return;
+      }
+
+      logger.info(`Employee deleted: ${employee.email} for tenant ${req.tenant?._id}`);
+      res.json({ message: 'Employee deleted successfully' });
+
+    }catch(error){
+      logger.error(`Delete employee error: ${error}`);
+      next(error);
+    }
+}

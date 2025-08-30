@@ -25,7 +25,9 @@ import fs from 'fs';
 import path from 'path';
 import './smtpServer';
 
-dotenv.config();
+// dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+
 
 const app = express();
 
@@ -50,7 +52,9 @@ app.use(express.json());
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 
-const uploadsPath = '/media/hdd/thepro/induxCRM/backend/uploads';
+// const uploadsPath = '/media/hdd/thepro/induxCRM/backend/uploads';
+const uploadsPath = path.resolve(__dirname, '../uploads'); // points to backend/uploads
+
 if (!fs.existsSync(uploadsPath)) {
   fs.mkdirSync(uploadsPath, { recursive: true });
 }

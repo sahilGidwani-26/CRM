@@ -4,19 +4,19 @@ import Quotation from '../models/Quotation.model';
 import Inventory from '../models/Inventory.model';
 import SalesOrder from '../models/SalesOrder.model';
 import { logger } from '../utils/logger';
-import { errorResponse, successResponse } from 'src/utils/response';
-import { getNextQuotationNumber } from 'src/utils/getNextQuotationNumber';
-import { generateQuotationPDF, storePDF } from 'src/utils/pdfGenerator';
-import TenantModel from 'src/models/Tenant.model';
+import { errorResponse, successResponse } from '../utils/response';
+import { getNextQuotationNumber } from '../utils/getNextQuotationNumber';
+import { generateQuotationPDF, storePDF } from '../utils/pdfGenerator';
+import TenantModel from '../models/Tenant.model';
 import nodemailer from 'nodemailer';
 import mongoose from 'mongoose';
 import path from 'path';
 import fs from 'fs';
 
-import CustomerModel from 'src/models/Customer.model';
+import CustomerModel from '../models/Customer.model';
 
 
-import LeadModel from 'src/models/Lead.model';
+import LeadModel from '../models/Lead.model';
 const GST_RATE = 0.18; // 18% GST
 
 // quotation.controller.ts
@@ -1073,7 +1073,7 @@ export const sendQuotation = async (req: Request, res: Response) => {
     if (!pdfUrl) {
       const pdfBuffer = await generateQuotationPDF(quotation, tenant);
       pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
-      pdfPath = path.join('/media/hdd/thepro/induxCRM/backend/uploads/Quotations', quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
+      pdfPath = path.join(__dirname, "../uploads/Quotations", quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
       if (!pdfUrl.startsWith('http')) {
         logger.error(`Invalid PDF URL generated: ${pdfUrl}`);
         throw new Error('Invalid PDF URL generated');
@@ -1081,7 +1081,7 @@ export const sendQuotation = async (req: Request, res: Response) => {
       quotation.pdfUrl = pdfUrl;
       await quotation.save();
     } else {
-      pdfPath = path.join('/media/hdd/thepro/induxCRM/backend/uploads/Quotations', quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
+      pdfPath = path.join(__dirname, "../uploads/Quotations", quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
     }
 
     console.log(`Checking PDF at: ${pdfPath}`);
