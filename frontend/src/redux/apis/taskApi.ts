@@ -44,6 +44,10 @@ interface ApiResponse<T> {
   data: T;
   error: any;
 }
+interface Employee {
+  _id: string;
+  name: string;
+}
 
 export const taskApi = createApi({
   reducerPath: 'taskApi',
@@ -122,7 +126,7 @@ export const taskApi = createApi({
 
     deleteTask: builder.mutation<{ success: boolean; taskId: string }, { id: string }>({
       query: ({ id }) => ({
-        url: `/delete-task/${id}`,
+        url: `/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['task'],

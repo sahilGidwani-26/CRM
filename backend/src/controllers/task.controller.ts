@@ -14,6 +14,8 @@ export const createTask = async (req: Request, res: Response, next: NextFunction
     }
 
     const data = taskSchema.parse(req.body);
+    console.log(`Attempting to create task and assign to Employee ID: ${data.assignedTo}`);
+
     const task = new Task({
       ...data,
       tenantId,
@@ -39,9 +41,9 @@ export const getTasks = async (req: Request, res: Response, next: NextFunction):
       return;
     }
 
-    const tasks = await Task.find({ tenantId }).populate('assignedTo');
+    const tasks = await Task.find({ tenantId });
     // const tasks = await Task.find({}).populate('assignedTo customer'); // Temporarily find all tasks
-
+    // const tasks = await Task.find();
     logger.info(`Fetched tasks for tenant ${tenantId}`);
     res.json({ message: 'Tasks fetched successfully', tasks });
   } catch (error) {
