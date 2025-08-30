@@ -590,6 +590,9 @@ const TasksPage: React.FC = () => {
                 Status
               </th>
               <th scope="col" className="px-6 py-3">
+                Assigned By
+              </th>
+              <th scope="col" className="px-6 py-3">
                 Assigned To
               </th>
               <th scope="col" className="px-6 py-3">
@@ -598,8 +601,8 @@ const TasksPage: React.FC = () => {
               <th scope="col" className="px-6 py-3">
                 Due Date
               </th>
-              <th scope="col" className="px-6 py-3">
-                <span className="sr-only">Actions</span>
+              <th scope="col" className="px-6 py-3 pl-27">
+                <span className="">Actions</span>
               </th>
             </tr>
           </thead>
@@ -632,6 +635,10 @@ const TasksPage: React.FC = () => {
                       {task.status.replace('-', ' ')}
                     </span>
                   </td>
+                  <td className="px-6 py-4">
+                      {task.assignedBy?.name || 'N/A'}
+                  </td>
+
                   <td className="px-6 py-4">
                     {/* {users.find((u) => u._id.$oid === task.assignedTo?._id)?.name || "Unassigned"} */}
                     {/* {users.find((u) => u._id.$oid === task.assignedTo)?.name || "Unassigned"} */}
