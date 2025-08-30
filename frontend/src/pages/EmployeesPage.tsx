@@ -272,7 +272,7 @@ export default function EmployeesPage() {
           <Input placeholder="Search employee by name" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}></Input>
         </div>
         <div>
-          <Button variant="outline" onClick={() => {}}>
+          <Button variant="outline" onClick={() => {setSearchQuery("")}}>
           Clear Search
         </Button>
         </div>
