@@ -3,7 +3,7 @@ import z from 'zod';
 import Task from '../models/Task.model';
 import { logger } from '../utils/logger';
 import { errorResponse, successResponse } from '../utils/response';
-import { taskSchema, updateTaskSchema } from 'src/validators/schemas';
+import { taskSchema, updateTaskSchema } from '../validators/schemas';
 import { compareSync } from 'bcryptjs';
 interface AuthenticationRequest extends Request{
   user?: {
