@@ -25,7 +25,9 @@ import fs from 'fs';
 import path from 'path';
 import './smtpServer';
 
-dotenv.config();
+// dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+
 
 const app = express();
 

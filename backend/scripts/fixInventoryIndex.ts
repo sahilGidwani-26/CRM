@@ -104,6 +104,7 @@ import Quotation from '../src/models/Quotation.model';
 import SalesOrder from '../src/models/SalesOrder.model'; // Assuming you have this model for SalesOrder
 import CustomerModel from '../src/models/Customer.model';
 import LeadModel from '../src/models/Lead.model';
+import JobsModel from '../src/models/Jobs.model'
 dotenv.config();
 
 const runFix = async () => {
@@ -118,10 +119,12 @@ const runFix = async () => {
     // await Quotation.deleteMany({});
     // console.log('All entries from the Quotations collection deleted');
 
-     await LeadModel.deleteMany({});
-    console.log('All entries from the Leads collection deleted');
+    //  await LeadModel.deleteMany({});
+    // console.log('All entries from the Leads collection deleted');
 
-     await CustomerModel.deleteMany({});
+    //  await CustomerModel.deleteMany({});
+
+    await JobsModel.deleteMany({});
     console.log('All entries from the Customers collection deleted');
 
     // Deleting all entries from the 'salesorder' collection

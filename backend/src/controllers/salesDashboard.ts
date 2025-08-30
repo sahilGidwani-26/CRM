@@ -3,9 +3,9 @@ import SalesOrder from '../models/SalesOrder.model';
 import { Expense } from '../models/Expenses.model';
 import Inventory from '../models/Inventory.model';
 import mongoose from 'mongoose';
-import LeadModel from 'src/models/Lead.model';
-import TaskModel from 'src/models/Task.model';
-import CustomerModel from 'src/models/Customer.model';
+import LeadModel from '../models/Lead.model';
+import TaskModel from '../models/Task.model';
+import CustomerModel from '../models/Customer.model';
 
 import { logger } from '../utils/logger';
 import Lead from '../models/Lead.model';

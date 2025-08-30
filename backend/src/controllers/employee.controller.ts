@@ -7,7 +7,7 @@ import Tenant from '../models/Tenant.model';
 import { SubscriptionPlan } from '../models/SubscriptionPlan.model';
 import { logger } from '../utils/logger';
 import { successResponse, errorResponse } from '../utils/response';
-import { createEmployeeSchema } from 'src/validators/schemas';
+import { createEmployeeSchema } from '../validators/schemas';
 
 const loginEmployeeSchema = z.object({
   email: z.string().email('Invalid email address'),

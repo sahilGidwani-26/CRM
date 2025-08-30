@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { Expense } from '../models/Expenses.model';
-import { logger } from 'src/utils/logger';
+import { logger } from '../utils/logger';
 
 export const createExpense = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {

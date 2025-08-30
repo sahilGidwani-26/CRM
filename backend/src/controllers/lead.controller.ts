@@ -6,7 +6,7 @@ import Quotation from '../models/Quotation.model';
 import { logger } from '../utils/logger';
 import { validateCustomFields } from '../utils/customFieldValidation';
 import mongoose from 'mongoose';
-import { getNextQuotationNumber } from 'src/utils/getNextQuotationNumber';
+import { getNextQuotationNumber } from '../utils/getNextQuotationNumber';
 
 const leadSchema = z.object({
   fixedFields: z.object({

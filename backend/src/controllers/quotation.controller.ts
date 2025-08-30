@@ -4,19 +4,19 @@ import Quotation from '../models/Quotation.model';
 import Inventory from '../models/Inventory.model';
 import SalesOrder from '../models/SalesOrder.model';
 import { logger } from '../utils/logger';
-import { errorResponse, successResponse } from 'src/utils/response';
-import { getNextQuotationNumber } from 'src/utils/getNextQuotationNumber';
-import { generateQuotationPDF, storePDF } from 'src/utils/pdfGenerator';
-import TenantModel from 'src/models/Tenant.model';
+import { errorResponse, successResponse } from '../utils/response';
+import { getNextQuotationNumber } from '../utils/getNextQuotationNumber';
+import { generateQuotationPDF, storePDF } from '../utils/pdfGenerator';
+import TenantModel from '../models/Tenant.model';
 import nodemailer from 'nodemailer';
 import mongoose from 'mongoose';
 import path from 'path';
 import fs from 'fs';
 
-import CustomerModel from 'src/models/Customer.model';
+import CustomerModel from '../models/Customer.model';
 
 
-import LeadModel from 'src/models/Lead.model';
+import LeadModel from '../models/Lead.model';
 const GST_RATE = 0.18; // 18% GST
 
 // quotation.controller.ts
