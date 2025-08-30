@@ -24,7 +24,8 @@ export const createEmployee = async (req: Request, res: Response, next: NextFunc
 
     const { name, email, phone, aadharNumber, dob, address, bankDetails, password, jobTitle, department, role } = createEmployeeSchema.parse(req.body);
 
-    if (!tenant.modules.includes('employee')) {
+    console.log(tenant.modules);
+    if (!tenant.modules.includes('employees')) {
       res.status(403).json({ message: 'Employee module not available for this tenant' });
       return;
     }
@@ -75,7 +76,7 @@ export const createEmployee = async (req: Request, res: Response, next: NextFunc
 export const getEmployees = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const employees = await Employee.find({ tenantId: req.tenant?._id }).select(
-      'id name email phone jobTitle department role'
+      'id name email phone jobTitle department role dob aadharNumber address bankDetails'
     );
     res.json({ data: employees });
   } catch (error) {

@@ -38,6 +38,12 @@ interface Employee {
   joiningDate?: string;
   status?: "Active" | "On Leave" | "Terminated";
   createdAt?: string;
+
+  dob?: string;
+  aadharNumber?: string;
+  address?: { street: string; city: string; state: string; postalCode: string; country: string };
+  bankDetails?: { accountName: string; accountNumber: string; bankName: string; branch: string; ifscCode: string };
+  jobTitle?: string;
 }
 
 interface Job {
@@ -61,12 +67,19 @@ export default function EmployeesPage() {
   // Form States
   const [employeeName, setEmployeeName] = useState("");
   const [employeeEmail, setEmployeeEmail] = useState("");
-  const [employeePhone, setEmployeePhone] = useState("");
+  const [employeePhone, setEmployeePhone] = useState({ primary: '', secondary: '' });
   const [employeeDepartment, setEmployeeDepartment] = useState("");
   const [employeeRole, setEmployeeRole] = useState("");
   const [employeeJoiningDate, setEmployeeJoiningDate] = useState("");
   const [employeeStatus, setEmployeeStatus] = useState<Employee["status"]>("Active");
   const [searchQuery, setSearchQuery] = useState("");
+  const [employeeAddress, setAddress] = useState({ street: '', city: '', state: '', postalCode: '', country: '' });
+  const [employeeBankDetails, setBankDetails] = useState({ accountName: '', accountNumber: '', bankName: '', branch: '', ifscCode: '' });
+  const [employeeDob, setDob] = useState('');
+  const [employeeAadharNumber, setAadharNumber] = useState('');
+  const [employeeJobTitle, setJobTitle] = useState('');
+  const [employeePassword, setPassword] = useState('');
+
 
   const mockDepartments = ["Sales", "Marketing", "IT", "HR", "Operations", "Finance"];
   const mockRoles = ["admin", "sales", "technician"];
@@ -84,8 +97,12 @@ export default function EmployeesPage() {
         if (!employeesResponse.ok) {
           throw new Error(`HTTP error! status: ${employeesResponse.status}`);
         }
+        
         const employeesData = await employeesResponse.json();
-        setEmployees(employeesData.data || []);
+        setEmployees((employeesData.data || []).map((e: any) => ({
+          ...e,
+          id: e.id || e._id
+        })));
 
         const jobsResponse = await fetch(`http://localhost:5000/api/jobs`, {
           headers: {
@@ -126,6 +143,12 @@ export default function EmployeesPage() {
           name: employeeName,
           email: employeeEmail,
           phone: employeePhone,
+          aadharNumber: employeeAadharNumber,
+          dob: employeeDob,
+          address: employeeAddress,
+          bankDetails: employeeBankDetails,
+          password: employeePassword,
+          jobTitle: employeeJobTitle,
           department: employeeDepartment,
           role: employeeRole,
           joiningDate: employeeJoiningDate,
@@ -136,7 +159,8 @@ export default function EmployeesPage() {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
       const newEmployee = await response.json();
-      setEmployees((prev) => [...prev, newEmployee.data]);
+      setEmployees((prev) => [...prev, newEmployee.employee]);
+
       setShowForm(false);
       resetForm();
     } catch (error) {
@@ -179,7 +203,7 @@ export default function EmployeesPage() {
       }
       const updatedEmployee = await response.json();
       setEmployees((prev) =>
-        prev.map((emp) => (emp.id === editingEmployee.id ? updatedEmployee.data : emp))
+        prev.map((emp) => (emp.id === editingEmployee.id ? updatedEmployee.employee : emp))
       );
       setShowForm(false);
       setEditingEmployee(null);
@@ -222,11 +246,17 @@ export default function EmployeesPage() {
   const resetForm = () => {
     setEmployeeName("");
     setEmployeeEmail("");
-    setEmployeePhone("");
+    setEmployeePhone({ primary: '', secondary: '' });
     setEmployeeDepartment("");
     setEmployeeRole("");
     setEmployeeJoiningDate("");
     setEmployeeStatus("Active");
+    setAddress({ street: '', city: '', state: '', postalCode: '', country: '' });
+    setBankDetails({ accountName: '', accountNumber: '', bankName: '', branch: '', ifscCode: '' });
+    setDob('');
+    setAadharNumber('');
+    setJobTitle('');
+    setPassword('');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -244,18 +274,26 @@ export default function EmployeesPage() {
       setEmployeeEmail(editingEmployee.email);
       setEmployeePhone(
         typeof editingEmployee.phone === "string"
-          ? editingEmployee.phone
-          : editingEmployee.phone?.primary || ""
+          ? { primary: editingEmployee.phone, secondary: "" }
+          : {
+            primary: editingEmployee.phone?.primary || "",
+            secondary: editingEmployee.phone?.secondary || "",
+          }
       );
       setEmployeeDepartment(editingEmployee.department || "");
       setEmployeeRole(editingEmployee.role || "");
       setEmployeeJoiningDate(editingEmployee.joiningDate || "");
       setEmployeeStatus(editingEmployee.status || "Active");
+      setDob(editingEmployee.dob || "");
+      setAadharNumber(editingEmployee.aadharNumber || "");
+      setAddress(editingEmployee.address || { street: '', city: '', state: '', postalCode: '', country: '' });
+      setBankDetails(editingEmployee.bankDetails || { accountName: '', accountNumber: '', bankName: '', branch: '', ifscCode: '' });
+      setJobTitle(editingEmployee.jobTitle || "");
       setShowForm(true);
     }
   }, [editingEmployee]);
 
-  const filteredEmployees = employees.filter(emp => 
+  const filteredEmployees = employees.filter(emp =>
     emp.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     emp.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
     emp.department?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -272,18 +310,18 @@ export default function EmployeesPage() {
           <Input placeholder="Search employee by name" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}></Input>
         </div>
         <div>
-          <Button variant="outline" onClick={() => {setSearchQuery("")}}>
-          Clear Search
-        </Button>
+          <Button variant="outline" onClick={() => { setSearchQuery("") }}>
+            Clear Search
+          </Button>
         </div>
         <div>
           <Button onClick={() => { setShowForm(true); setEditingEmployee(null); resetForm(); }}>
-          Add Employee
-        </Button>
+            Add Employee
+          </Button>
         </div>
       </div>
       <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="min-w-[800px]">
           <DialogHeader>
             <DialogTitle>{editingEmployee ? "Edit Employee" : "Add Employee"}</DialogTitle>
             <DialogDescription>
@@ -292,113 +330,264 @@ export default function EmployeesPage() {
                 : "Enter the details for the new employee below."}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="employeeName" className="block text-sm font-medium">
-                Name
-              </label>
-              <Input
-                id="employeeName"
-                value={employeeName}
-                onChange={(e) => setEmployeeName(e.target.value)}
-                placeholder="Enter name"
-                required
-              />
+          <form onSubmit={handleSubmit} className="flex flex-col">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <label htmlFor="employeeName" className="block text-sm font-medium">
+                  Name
+                </label>
+                <Input
+                  id="employeeName"
+                  value={employeeName}
+                  onChange={(e) => setEmployeeName(e.target.value)}
+                  placeholder="Enter name"
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="employeeEmail" className="block text-sm font-medium">
+                  Email
+                </label>
+                <Input
+                  id="employeeEmail"
+                  type="email"
+                  value={employeeEmail}
+                  onChange={(e) => setEmployeeEmail(e.target.value)}
+                  placeholder="Enter email"
+                  required
+                />
+              </div>
+              {/* Phone */}
+              <div>
+                <label htmlFor="employeePhone" className="block text-sm font-medium">
+                  Phone
+                </label>
+                <Input
+                  id="employeePhone"
+                  value={employeePhone.primary}
+                  onChange={(e) => setEmployeePhone({ ...employeePhone, primary: e.target.value })}
+                  placeholder="Enter phone number"
+                />
+              </div>
+              {/* Secondary Phone */}
+              <div>
+                <label className="block text-sm font-medium">Secondary Phone</label>
+                <Input
+                  value={employeePhone.secondary}
+                  onChange={(e) => setEmployeePhone({ ...employeePhone, secondary: e.target.value })}
+                  placeholder="Enter secondary phone"
+                />
+              </div>
+              {/* Date of Birth */}
+              <div>
+                <label className="block text-sm font-medium">Date of Birth</label>
+                <Input
+                  type="date"
+                  value={employeeDob}
+                  onChange={(e) => setDob(e.target.value)}
+                  placeholder="Select DOB"
+                />
+              </div>
+              {/* Aadhar Number */}
+              <div>
+                <label className="block text-sm font-medium">Aadhar Number</label>
+                <Input
+                  value={employeeAadharNumber}
+                  onChange={(e) => setAadharNumber(e.target.value)}
+                  placeholder="Enter Aadhar number"
+                />
+              </div>
+              {/* Job Title */}
+              <div>
+                <label htmlFor="employeeJobTitle" className="block text-sm font-medium">
+                  Job Title
+                </label>
+                <Select
+                  value={employeeJobTitle}
+                  onValueChange={setJobTitle}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select job title" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {mockRoles.map((role) => (
+                      <SelectItem key={role} value={role}>
+                        {role}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {/* Employee Department */}
+              <div>
+                <label htmlFor="employeeDepartment" className="block text-sm font-medium">
+                  Department
+                </label>
+                <Select
+                  value={employeeDepartment}
+                  onValueChange={setEmployeeDepartment}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select department" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {mockDepartments.map((dept) => (
+                      <SelectItem key={dept} value={dept}>
+                        {dept}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {/* Employee Password */}
+              <div>
+                <label className="block text-sm font-medium">Password</label>
+                <Input
+                  type="password"
+                  value={employeePassword}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                />
+              </div>
             </div>
-            <div>
-              <label htmlFor="employeeEmail" className="block text-sm font-medium">
-                Email
-              </label>
-              <Input
-                id="employeeEmail"
-                type="email"
-                value={employeeEmail}
-                onChange={(e) => setEmployeeEmail(e.target.value)}
-                placeholder="Enter email"
-                required
-              />
+            {/* Bank Details */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-[10px]">
+              <div>
+                <label className="block text-sm font-medium">Account Name</label>
+                <Input
+                  value={employeeBankDetails.accountName}
+                  onChange={(e) => setBankDetails({ ...employeeBankDetails, accountName: e.target.value })}
+                  placeholder="Enter account name"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Account Number</label>
+                <Input
+                  value={employeeBankDetails.accountNumber}
+                  onChange={(e) => setBankDetails({ ...employeeBankDetails, accountNumber: e.target.value })}
+                  placeholder="Enter account number"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Bank Name</label>
+                <Input
+                  value={employeeBankDetails.bankName}
+                  onChange={(e) => setBankDetails({ ...employeeBankDetails, bankName: e.target.value })}
+                  placeholder="Enter bank name"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Branch</label>
+                <Input
+                  value={employeeBankDetails.branch}
+                  onChange={(e) => setBankDetails({ ...employeeBankDetails, branch: e.target.value })}
+                  placeholder="Enter branch"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">IFSC Code</label>
+                <Input
+                  value={employeeBankDetails.ifscCode}
+                  onChange={(e) => setBankDetails({ ...employeeBankDetails, ifscCode: e.target.value })}
+                  placeholder="Enter IFSC code"
+                />
+              </div>
             </div>
-            <div>
-              <label htmlFor="employeePhone" className="block text-sm font-medium">
-                Phone
-              </label>
-              <Input
-                id="employeePhone"
-                value={employeePhone}
-                onChange={(e) => setEmployeePhone(e.target.value)}
-                placeholder="Enter phone number"
-              />
-            </div>
-            <div>
-              <label htmlFor="employeeDepartment" className="block text-sm font-medium">
-                Department
-              </label>
-              <Select
-                value={employeeDepartment}
-                onValueChange={setEmployeeDepartment}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select department" />
-                </SelectTrigger>
-                <SelectContent>
-                  {mockDepartments.map((dept) => (
-                    <SelectItem key={dept} value={dept}>
-                      {dept}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label htmlFor="employeeRole" className="block text-sm font-medium">
-                Role
-              </label>
-              <Select
-                value={employeeRole}
-                onValueChange={setEmployeeRole}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select role" />
-                </SelectTrigger>
-                <SelectContent>
-                  {mockRoles.map((role) => (
-                    <SelectItem key={role} value={role}>
-                      {role}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label htmlFor="employeeJoiningDate" className="block text-sm font-medium">
-                Joining Date
-              </label>
-              <Input
-                id="employeeJoiningDate"
-                type="date"
-                value={employeeJoiningDate}
-                onChange={(e) => setEmployeeJoiningDate(e.target.value)}
-                placeholder="Select joining date"
-              />
-            </div>
-            <div>
-              <label htmlFor="employeeStatus" className="block text-sm font-medium">
-                Status
-              </label>
-              <Select
-                value={employeeStatus}
-                onValueChange={(value) => setEmployeeStatus(value as Employee["status"])}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Active">Active</SelectItem>
-                  <SelectItem value="On Leave">On Leave</SelectItem>
-                  <SelectItem value="Terminated">Terminated</SelectItem>
-                </SelectContent>
-              </Select>
 
+            {/* Address Section */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-[10px]">
+              <div>
+                <label className="block text-sm font-medium">Street</label>
+                <Input
+                  value={employeeAddress.street}
+                  onChange={(e) => setAddress({ ...employeeAddress, street: e.target.value })}
+                  placeholder="Enter street"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">City</label>
+                <Input
+                  value={employeeAddress.city}
+                  onChange={(e) => setAddress({ ...employeeAddress, city: e.target.value })}
+                  placeholder="Enter city"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">State</label>
+                <Input
+                  value={employeeAddress.state}
+                  onChange={(e) => setAddress({ ...employeeAddress, state: e.target.value })}
+                  placeholder="Enter state"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Postal Code</label>
+                <Input
+                  value={employeeAddress.postalCode}
+                  onChange={(e) => setAddress({ ...employeeAddress, postalCode: e.target.value })}
+                  placeholder="Enter postal code"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Country</label>
+                <Input
+                  value={employeeAddress.country}
+                  onChange={(e) => setAddress({ ...employeeAddress, country: e.target.value })}
+                  placeholder="Enter country"
+                />
+              </div>
+            </div>
+
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-[10px]">
+              <div>
+                <label htmlFor="employeeRole" className="block text-sm font-medium">
+                  Role
+                </label>
+                <Select value={employeeRole} onValueChange={setEmployeeRole}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select role" className="w-full" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {mockRoles.map((role) => (
+                      <SelectItem key={role} value={role}>
+                        {role}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label htmlFor="employeeJoiningDate" className="block text-sm font-medium">
+                  Joining Date
+                </label>
+                <Input
+                  id="employeeJoiningDate"
+                  type="date"
+                  value={employeeJoiningDate}
+                  onChange={(e) => setEmployeeJoiningDate(e.target.value)}
+                  placeholder="Select joining date"
+                />
+              </div>
+              <div>
+                <label htmlFor="employeeStatus" className="block text-sm font-medium">
+                  Status
+                </label>
+                <Select
+                  value={employeeStatus}
+                  onValueChange={(value) => setEmployeeStatus(value as Employee["status"])}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Active">Active</SelectItem>
+                    <SelectItem value="On Leave">On Leave</SelectItem>
+                    <SelectItem value="Terminated">Terminated</SelectItem>
+                  </SelectContent>
+                </Select>
+
+              </div>
             </div>
             <DialogFooter className="col-span-2">
               <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
@@ -409,146 +598,65 @@ export default function EmployeesPage() {
           </form>
         </DialogContent>
       </Dialog>
-      {/* <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {employees.length === 0 ? (
-          <p className="text-center col-span-full">No employees found</p>
-        ) : (
-          employees.map((employee) => (
-            <div
-              key={employee.id}
-              className="border rounded-lg p-4 bg-white shadow-sm flex flex-col"
-            >
-              <div className="flex justify-between items-center mb-2">
-                <h3 className="text-lg font-semibold">{employee.name}</h3>
-                <span
-                  className={`text-xs font-medium px-2 py-1 rounded-full ${employee.status === "Active"
-                    ? "bg-green-100 text-green-800"
-                    : employee.status === "On Leave"
-                      ? "bg-yellow-100 text-yellow-800"
-                      : "bg-red-100 text-red-800"
-                    }`}
-                >
-                  {employee.status || "N/A"}
-                </span>
-              </div>
-              <div className="text-gray-600 mb-2 text-sm flex-grow">
-                <p>
-                  <strong>{employee.role || "N/A"}</strong>, {employee.department || "N/A"}
-                </p>
-                <p className="text-gray-500">{employee.email}</p>
-                <p className="text-gray-500">
-                  {typeof employee.phone === "string"
-                    ? employee.phone
-                    : employee.phone?.primary || "N/A"}
-                </p>
-              </div>
-              <div className="text-xs text-gray-500 mb-4 pt-3 border-t">
-                Joined:{" "}
-                {employee.joiningDate
-                  ? new Date(employee.joiningDate).toLocaleString("en-IN", {
-                    timeZone: "Asia/Kolkata",
-                  })
-                  : "N/A"}
-              </div>
-              <div className="text-xs text-gray-500 mb-4">
-                <strong>Assigned Jobs:</strong>
-                <ul className="list-disc list-inside mt-1">
-                  {Array.isArray(employeeJobs[employee.id]) && employeeJobs[employee.id].length > 0 ? (
-                    employeeJobs[employee.id].map((job) => (
-                      <li key={job.id}>
-                        {job.title} ({job.status}, Due:{" "}
-                        {new Date(job.dueDate).toLocaleString("en-IN", {
-                          timeZone: "Asia/Kolkata",
-                        })}
-                        )
-                      </li>
-                    ))
-                  ) : (
-                    <li key={`${employee.id}-no-jobs`}>No jobs assigned</li>
-                  )}
-                </ul>
-              </div>
-              <div className="flex justify-end items-center mt-auto pt-3 border-t">
-                <div className="flex gap-2">
-                  <Button
-                    onClick={() => setEditingEmployee(employee)}
-                    variant="outline"
-                    size="sm"
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    onClick={() => handleDeleteEmployee(employee.id)}
-                    variant="destructive"
-                    size="sm"
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ))
-        )}
-      </div> */}
       <div className="rounded-xl px-[10px] border border-gray-200">
         <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Email</TableHead>
-            <TableHead>Phone</TableHead>
-            <TableHead>Department</TableHead>
-            <TableHead>Role</TableHead>
-            <TableHead>Joined</TableHead>
-            <TableHead>Assigned Jobs</TableHead>
-            <TableHead>Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {filteredEmployees.map((emp) => (
-            <TableRow key={emp.id}>
-              <TableCell>{emp.name}</TableCell>
-              <TableCell>{emp.email}</TableCell>
-              <TableCell>{typeof emp.phone === "string"
-                ? emp.phone
-                : emp.phone?.primary || "N/A"}</TableCell>
-              <TableCell>{emp.department}</TableCell>
-              <TableCell>{emp.role}</TableCell>
-              <TableCell>{emp.joiningDate
-                ? new Date(emp.joiningDate).toLocaleString("en-IN", {
-                  timeZone: "Asia/Kolkata",
-                })
-                : "N/A"}</TableCell>
-              <TableCell>
-                {Array.isArray(employeeJobs[emp.id]) && employeeJobs[emp.id].length > 0 ? (
-                  <ul>
-                    {employeeJobs[emp.id].map(job => (
-                      <li key={job.id}>
-                        {job.title} ({job.status}, Due: {new Date(job.dueDate).toLocaleDateString()});
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <span>No Jobs Assigned</span>
-                )}
-              </TableCell>
-              <TableCell className="flex flex-row gap-3">
-                <Button 
-                  variant="outline"
-                  onClick={() => setEditingEmployee(emp)}
-                  size="sm">
-                  <FilePenLine className="h-4 w-4" />
-                </Button>
-                <Button variant="outline"
-                  onClick={() => handleDeleteEmployee(emp.id)}
-                  size="sm">
-                  <Trash2 size={18} />
-                </Button>
-              </TableCell>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Phone</TableHead>
+              <TableHead>Department</TableHead>
+              <TableHead>Role</TableHead>
+              <TableHead>Joined</TableHead>
+              <TableHead>Assigned Jobs</TableHead>
+              <TableHead>Actions</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {filteredEmployees.map((emp) => (
+              <TableRow key={emp.id}>
+                <TableCell>{emp.name}</TableCell>
+                <TableCell>{emp.email}</TableCell>
+                <TableCell>{typeof emp.phone === "string"
+                  ? emp.phone
+                  : emp.phone?.primary || "N/A"}</TableCell>
+                <TableCell>{emp.department}</TableCell>
+                <TableCell>{emp.role}</TableCell>
+                <TableCell>{emp.joiningDate
+                  ? new Date(emp.joiningDate).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                  })
+                  : "N/A"}</TableCell>
+                <TableCell>
+                  {Array.isArray(employeeJobs[emp.id]) && employeeJobs[emp.id].length > 0 ? (
+                    <ul>
+                      {employeeJobs[emp.id].map(job => (
+                        <li key={job.id}>
+                          {job.title} ({job.status}, Due: {new Date(job.dueDate).toLocaleDateString()})
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span>No Jobs Assigned</span>
+                  )}
+                </TableCell>
+                <TableCell className="flex flex-row gap-3">
+                  <Button
+                    variant="outline"
+                    onClick={() => setEditingEmployee(emp)}
+                    size="sm">
+                    <FilePenLine className="h-4 w-4" />
+                  </Button>
+                  <Button variant="outline"
+                    onClick={() => handleDeleteEmployee(emp.id)}
+                    size="sm">
+                    <Trash2 size={18} />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
     </div>
   );
