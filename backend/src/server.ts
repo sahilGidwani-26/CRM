@@ -24,6 +24,7 @@ import { setupCronJobs } from './utils/cron';
 import fs from 'fs';
 import path from 'path';
 import './smtpServer';
+import "./utils/emailListener";
 
 // dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '../.env') });

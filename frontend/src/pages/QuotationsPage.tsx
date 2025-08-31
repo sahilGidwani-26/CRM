@@ -856,6 +856,7 @@ export default function QuotationsPage() {
         ...formData,
         customerId: formData.category === 'jobs' ? formData.customerId : undefined,
         leadId: formData.category === 'leads' ? formData.leadId : undefined,
+        poReceived: false
       };
 
       const response = await axios.post(API_BASE_URL, payload, {
