@@ -196,7 +196,7 @@
 //           fetch(CUSTOM_FIELDS_URL, {
 //             headers: { Authorization: `Bearer ${token}` },
 //           }),
-//           fetch('http://localhost:5000/api/custom-fields?module=customers', {
+//           fetch(`${import.meta.env.VITE_API_URL}/api/custom-fields?module=customers`, { // CHANGED
 //             headers: { Authorization: `Bearer ${token}` },
 //           }),
 //         ]);
@@ -206,7 +206,7 @@
 //           throw new Error(errorData.message || 'Failed to fetch jobs');
 //         }
 //         const jobsData = await jobsResponse.json();
-//         setJobs(jobsData.data?.filter((j: Job) => j && j._id && j.tenantId && j.fixedFields?.title) || []);
+//         setJobs(jobsData.jobs?.filter((j: Job) => j && j._id && j.tenantId && j.fixedFields?.title) || []);
 
 //         if (usersResponse.ok) {
 //           const usersData = await usersResponse.json();
@@ -218,7 +218,7 @@
 
 //         if (clientsResponse.ok) {
 //           const clientsData = await clientsResponse.json();
-//           setClients(clientsData.data?.filter((c: Customer) => c && c._id && c.fixedFields?.name) || []);
+//           setClients(clientsData.customers?.filter((c: Customer) => c && c._id && c.fixedFields?.name) || []);
 //         } else {
 //           console.error('Failed to fetch clients:', await clientsResponse.text());
 //           setClients([]);
@@ -226,7 +226,7 @@
 
 //         if (customFieldsResponse.ok) {
 //           const customFieldsData = await customFieldsResponse.json();
-//           setCustomFields(customFieldsData.data?.filter((f: CustomField) => f && f._id && f.name && f.label) || []);
+//           setCustomFields(customFieldsData.fields?.filter((f: CustomField) => f && f._id && f.name && f.label) || []);
 //         } else {
 //           console.error('Failed to fetch job custom fields:', await customFieldsResponse.text());
 //           setCustomFields([]);
@@ -234,7 +234,7 @@
 
 //         if (customerCustomFieldsResponse.ok) {
 //           const customerCustomFieldsData = await customerCustomFieldsResponse.json();
-//           setCustomerCustomFields(customerCustomFieldsData.data?.filter((f: CustomField) => f && f._id && f.name && f.label) || []);
+//           setCustomerCustomFields(customerCustomFieldsData.fields?.filter((f: CustomField) => f && f._id && f.name && f.label) || []);
 //         } else {
 //           console.error('Failed to fetch customer custom fields:', await customerCustomFieldsResponse.text());
 //           setCustomerCustomFields([]);
@@ -1002,18 +1002,6 @@
 //                           />
 //                         </div>
 //                         <div>
-//                           <label htmlFor="serviceInfo-hardwareConfigurations" className={labelStyle}>
-//                             Hardware Configurations
-//                           </label>
-//                           <Input
-//                             id="serviceInfo-hardwareConfigurations"
-//                             value={fixedFields.serviceInfo.hardwareConfigurations || ''}
-//                             onChange={(e) => handleServiceInfoChange('hardwareConfigurations', e.target.value)}
-//                             placeholder="e.g., 16GB RAM, i7"
-//                             className={inputStyle}
-//                           />
-//                         </div>
-//                         <div>
 //                           <label htmlFor="serviceInfo-remarks" className={labelStyle}>
 //                             Remarks
 //                           </label>
@@ -1619,7 +1607,7 @@ export default function JobsPage() {
           fetch(CUSTOM_FIELDS_URL, {
             headers: { Authorization: `Bearer ${token}` },
           }),
-          fetch('http://localhost:5000/api/custom-fields?module=customers', {
+          fetch(`${import.meta.env.VITE_API_URL}/api/custom-fields?module=customers`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
@@ -1991,17 +1979,6 @@ export default function JobsPage() {
         header: 'Title',
         cell: ({ row }) => row.original.fixedFields.title || 'N/A',
       },
-      // {
-      //   accessorKey: 'fixedFields.customer',
-      //   header: 'Customer',
-      //   cell: ({ row }) => {
-      //     const customer = row.original.fixedFields.customer;
-      //     if (typeof customer === 'string') {
-      //       return clients.find((c) => c._id === customer)?.fixedFields?.name || 'N/A';
-      //     }
-      //     return customer?.fixedFields?.name || 'N/A';
-      //   },
-      // },
       {
         accessorKey: 'fixedFields.customer',
         header: 'Customer',
@@ -2010,17 +1987,6 @@ export default function JobsPage() {
             ? row.original.fixedFields.customer.fixedFields.name
             : 'No Customer',
       },
-      // {
-      //   accessorKey: 'fixedFields.assignee',
-      //   header: 'Assignee',
-      //   cell: ({ row }) => {
-      //     const assignee = row.original.fixedFields.assignee;
-      //     if (typeof assignee === 'string') {
-      //       return users.find((u) => u._id === assignee)?.name || 'N/A';
-      //     }
-      //     return assignee?.name || 'N/A';
-      //   },
-      // },
       {
         accessorKey: 'fixedFields.assignee',
         header: 'Assignee',
@@ -2143,8 +2109,10 @@ export default function JobsPage() {
                           : flexRender(header.column.columnDef.header, header.getContext())}
                       </TableHead>
                     ))}
+
                   </TableRow>
                 ))}
+
               </TableHeader>
               <TableBody>
                 {table.getRowModel().rows.length ? (
@@ -2155,6 +2123,7 @@ export default function JobsPage() {
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </TableCell>
                       ))}
+
                     </TableRow>
                   ))
                 ) : (
@@ -2527,6 +2496,7 @@ export default function JobsPage() {
                         )}
                       </div>
                     ))}
+
                     {tempCustomFields.map((field) => (
                       <div key={field.id} className="md:col-span-3 flex items-center gap-2">
                         <Input
