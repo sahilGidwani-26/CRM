@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
+import {  
   Dialog,
   DialogContent,
   DialogHeader,
@@ -52,6 +52,12 @@ interface Job {
   status: "open" | "in-progress" | "completed";
   dueDate: string;
   assignedTo?: string;
+}
+
+interface Inventory {
+  _id: string;
+  fixedFields: { productName: string; sku: string; quantity: number; unitPrice: number };
+  customFields?: Record<string, any>;
 }
 
 const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/employees`;
