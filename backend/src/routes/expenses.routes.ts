@@ -12,6 +12,6 @@ router.post('/', roleMiddleware(['admin', 'sales']), createExpense);
 router.get('/', roleMiddleware(['admin', 'sales']), getAllExpenses);
 router.get('/:id', roleMiddleware(['admin', 'sales']), getExpenseById);
 router.put('/:id', roleMiddleware(['admin', 'sales']), updateExpense);
-router.delete('/:id', roleMiddleware(['admin']), deleteExpense);
+router.delete('/:id', roleMiddleware(['admin', 'sales']), deleteExpense);
 
 export default router;
