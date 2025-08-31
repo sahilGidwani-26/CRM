@@ -1,4 +1,4 @@
-import CustomFieldModel from 'src/models/CustomField.model';
+import CustomFieldModel from '../models/CustomField.model';
 import { logger } from './logger';
 
 export const validateCustomFields = async (

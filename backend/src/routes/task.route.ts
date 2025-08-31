@@ -15,7 +15,7 @@ router.use(authMiddleware, tenantMiddleware);
 
 router.post('/create-task', roleMiddleware(['admin', 'technician']), createTask);
 router.get('/', roleMiddleware(['admin', 'technician', 'sales']), getTasks);
-router.put('/:taskId', roleMiddleware(['admin', 'technician']), updateTask);
+router.put('/update-task/:taskId', roleMiddleware(['admin', 'technician']), updateTask);
 router.delete('/:taskId', roleMiddleware(['admin', 'technician']), deleteTask);
 
 export default router;

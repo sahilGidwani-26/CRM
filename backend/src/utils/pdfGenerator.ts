@@ -58,7 +58,7 @@ export async function generateQuotationPDF(quotation: any, tenant: any): Promise
 }
 
 // export async function storePDF(pdfBuffer: Buffer, quotationNumber: string, tenantId: string): Promise<string> {
-//   const pdfDir = path.join('/media/hdd/thepro/induxCRM/backend/uploads/Quotations', tenantId);
+//   const pdfDir = path.join(__dirname, "../uploads/Quotations", tenantId);
 //   const pdfPath = path.join(pdfDir, `${quotationNumber}.pdf`);
 
 //   try {

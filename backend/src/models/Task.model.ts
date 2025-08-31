@@ -3,7 +3,10 @@ import { Schema, model } from 'mongoose';
 const TaskSchema = new Schema(
   {
     tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
-    assignedTo: { type: Schema.Types.ObjectId, required: true, ref: 'Employee' },
+    assignedTo: { type: String, required: true, ref: 'Employee' },
+    // assignedTo: { type: Schema.Types.ObjectId, required: true, ref: 'Employee' },
+    assignedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+
     title: { type: String, required: true },
     description: { type: String },
     dueDate: { type: Date },

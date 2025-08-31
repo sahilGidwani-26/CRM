@@ -13,6 +13,7 @@ export interface Task {
   title: string;
   assignedTo: User;
   // assignedTo: string;
+  assignedBy: User;
   description: string;
   status: 'open' | 'in-progress' | 'completed';
   priority: 'low' | 'medium' | 'high';
@@ -43,6 +44,10 @@ interface ApiResponse<T> {
   message: string;
   data: T;
   error: any;
+}
+interface Employee {
+  _id: string;
+  name: string;
 }
 
 export const taskApi = createApi({
@@ -122,7 +127,7 @@ export const taskApi = createApi({
 
     deleteTask: builder.mutation<{ success: boolean; taskId: string }, { id: string }>({
       query: ({ id }) => ({
-        url: `/delete-task/${id}`,
+        url: `/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['task'],

@@ -3,20 +3,31 @@ import z from 'zod';
 import Task from '../models/Task.model';
 import { logger } from '../utils/logger';
 import { errorResponse, successResponse } from '../utils/response';
-import { taskSchema, updateTaskSchema } from 'src/validators/schemas';
+import { taskSchema, updateTaskSchema } from '../validators/schemas';
+
+interface AuthenticationRequest extends Request{
+  user?: {
+    id: string;
+    role: string;
+  }
+}
 
 export const createTask = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
-    if (!tenantId) {
+    const assignerId = req.user?.id;
+    if (!tenantId || !assignerId) {
       res.status(401).json({ message: 'Tenant not found' });
       return;
+      
     }
-
     const data = taskSchema.parse(req.body);
+    console.log(`Attempting to create task and assign to Employee ID: ${data.assignedTo}`);
+
     const task = new Task({
       ...data,
       tenantId,
+      assignedBy: assignerId,
       dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
       customer: data.customer ? data.customer : undefined,
     });
@@ -33,16 +44,25 @@ export const createTask = async (req: Request, res: Response, next: NextFunction
 export const getTasks = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
+    
     // console.log("Querying tasks for tenantId", tenantId);
     if (!tenantId) {
       res.status(401).json({ message: 'Tenant not found' });
       return;
     }
 
-    const tasks = await Task.find({ tenantId }).populate('assignedTo');
-    // const tasks = await Task.find({}).populate('assignedTo customer'); // Temporarily find all tasks
+    const userRole = req.user?.role;
+    const userId = req.user?.id;
 
-    logger.info(`Fetched tasks for tenant ${tenantId}`);
+    const query: {tenantId: any; assignedTo?: string} = {tenantId};
+
+    if(userRole !== 'admin'){
+      query.assignedTo = userId?.toString();
+    }
+    const tasks = await Task.find(query).populate('assignedBy');
+    // const tasks = await Task.find({}).populate('assignedTo customer'); // Temporarily find all tasks
+    // const tasks = await Task.find();
+    logger.info(`Fetched tasks for user ${userId} with role ${userRole} in tenant ${tenantId}`);
     res.json({ message: 'Tasks fetched successfully', tasks });
   } catch (error) {
     logger.error(`Get tasks error: ${error}`);

@@ -2,8 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import z from 'zod';
 import SalesOrder, { ISalesOrder } from '../models/SalesOrder.model';
 import { logger } from '../utils/logger';
-import { errorResponse, successResponse } from 'src/utils/response';
-import { salesOrderSchema } from 'src/validators/schemas';
+import { errorResponse, successResponse } from '../utils/response';
+import { salesOrderSchema } from '../validators/schemas';
 import mongoose from 'mongoose';
 import { ICustomer } from '../models/Customer.model';
 
