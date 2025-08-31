@@ -123,4 +123,4 @@ export const deleteTask = async (req: Request, res: Response, next: NextFunction
     logger.error(`Delete task error: ${error}`);
     next(error);
   }
-};
+};  
