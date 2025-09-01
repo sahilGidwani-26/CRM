@@ -20,7 +20,7 @@ export default function NavBar({ onLogout, tenant }: NavBarProps) {
   };
 
   return (
-    <div className="flex justify-between items-center bg-white p-4 shadow relative z-50">
+    <div className="flex justify-between items-center bg-white p-4 shadow relative">
       <SidebarTrigger />
       <h2 className="text-xl font-bold">InduxCRM</h2>
       
@@ -35,7 +35,7 @@ export default function NavBar({ onLogout, tenant }: NavBarProps) {
 
         {/* Dropdown Menu */}
         {open && (
-          <div className="absolute right-0 top-14 w-40 bg-white shadow-md rounded-md border z-50">
+          <div className="absolute right-0 top-14 w-40 bg-white shadow-md rounded-md border">
             <ul className="flex flex-col">
               <li>
                 <button

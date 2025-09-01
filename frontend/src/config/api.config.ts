@@ -1,4 +1,4 @@
 export const API_CONFIG = {
-  BASE_URL: 'http://localhost:5000/api',
+  BASE_URL: `${import.meta.env.VITE_API_URL}/api`,
   getFullUrl: (endpoint: string) => `${API_CONFIG.BASE_URL}${endpoint}`
 };
