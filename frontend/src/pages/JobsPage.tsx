@@ -1828,7 +1828,7 @@ export default function JobsPage() {
 
       try {
         if (customerTempCustomFields.length > 0) {
-          const customFieldsResponse = await fetch('http://localhost:5000/api/custom-fields', {
+          const customFieldsResponse = await fetch(`${import.meta.env.VITE_API_URL}/api/custom-fields`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

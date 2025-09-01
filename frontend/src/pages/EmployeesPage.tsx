@@ -54,12 +54,6 @@ interface Job {
   assignedTo?: string;
 }
 
-interface Inventory {
-  _id: string;
-  fixedFields: { productName: string; sku: string; quantity: number; unitPrice: number };
-  customFields?: Record<string, any>;
-}
-
 const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/employees`;
 
 export default function EmployeesPage() {
@@ -114,7 +108,7 @@ export default function EmployeesPage() {
           id: e.id || e._id
         })));
 
-        const jobsResponse = await fetch(`http://localhost:5000/api/jobs`, {
+        const jobsResponse = await fetch(`${import.meta.env.VITE_API_URL}/api/jobs`, {
           headers: {
             Authorization: `Bearer ${token}`,
             "x-tenant-id": tenantId,

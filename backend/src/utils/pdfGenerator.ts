@@ -102,7 +102,7 @@ export async function storePDF(
   console.log(`PDF written to: ${pdfPath}`);
 
   // ✅ Return accessible URL
-  const pdfUrl = `${process.env.BASE_URL || "http://localhost:5000"}/uploads/Quotations/${tenantId}/${fileName}`;
+  const pdfUrl = `${process.env.BASE_URL}/uploads/Quotations/${tenantId}/${fileName}`;
   console.log(`Generated PDF URL: ${pdfUrl}`);
 
   return pdfUrl;

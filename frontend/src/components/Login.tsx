@@ -58,7 +58,7 @@ const LoginPage: React.FC = () => {
     setLoading(true);
     setError(null);
 
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    const apiUrl = import.meta.env.VITE_API_URL;
 
     try {
       const response = await axios.post<LoginResponse>(
