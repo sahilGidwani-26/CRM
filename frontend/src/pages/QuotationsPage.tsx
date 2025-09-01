@@ -759,9 +759,9 @@ export default function QuotationsPage() {
       try {
         const [quotationsRes, customersRes, leadsRes, inventoryRes] = await Promise.all([
           axios.get(API_BASE_URL, { headers: { Authorization: `Bearer ${token}` } }),
-          axios.get('http://localhost:5000/api/customers', { headers: { Authorization: `Bearer ${token}` } }),
+          axios.get(`${import.meta.env.VITE_API_URL}/api/customers`, { headers: { Authorization: `Bearer ${token}` } }),
           axios.get(LEADS_API_URL, { headers: { Authorization: `Bearer ${token}` } }),
-          axios.get('http://localhost:5000/api/inventory', { headers: { Authorization: `Bearer ${token}` } }),
+          axios.get(`${import.meta.env.VITE_API_URL}/api/inventory`, { headers: { Authorization: `Bearer ${token}` } }),
         ]);
         setQuotations(quotationsRes.data.data);
         setCustomers(customersRes.data.customers);

@@ -38,22 +38,10 @@ export interface NewTask {
   priority: string;
 }
 
-//Helper Interface
-interface ApiResponse<T> {
-  success: boolean;
-  message: string;
-  data: T;
-  error: any;
-}
-interface Employee {
-  _id: string;
-  name: string;
-}
-
 export const taskApi = createApi({
   reducerPath: 'taskApi',
   baseQuery: fetchBaseQuery({
-    baseUrl: 'http://localhost:5000/api/tasks',
+    baseUrl: `${import.meta.env.VITE_API_URL}/api/tasks`,
     prepareHeaders: (headers) => {
       const token = localStorage.getItem('token');
       const tenantId = localStorage.getItem('tenantId');
