@@ -1033,13 +1033,13 @@ export const sendQuotation = async (req: Request, res: Response) => {
         path: 'customerId',
         model: 'Customer',
         select: 'fixedFields',
-        match: { $expr: { $eq: ['$category', 'jobs'] } },
+        // match: { $expr: { $eq: ['$category', 'jobs'] } },
       },
       {
         path: 'leadId',
         model: 'Lead',
         select: 'fixedFields',
-        match: { $expr: { $eq: ['$category', 'leads'] } },
+        // match: { $expr: { $eq: ['$category', 'leads'] } },
       },
       {
         path: 'items.inventoryId',
@@ -1084,11 +1084,11 @@ export const sendQuotation = async (req: Request, res: Response) => {
       pdfPath = path.join(__dirname, "../uploads/Quotations", quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
     }
 
-    console.log(`Checking PDF at: ${pdfPath}`);
-    if (!fs.existsSync(pdfPath)) {
-      logger.error(`PDF file not found at: ${pdfPath}`);
-      return errorResponse(res, null, 'PDF file not found', 404);
-    }
+    // console.log(`Checking PDF at: ${pdfPath}`);
+    // if (!fs.existsSync(pdfPath)) {
+    //   logger.error(`PDF file not found at: ${pdfPath}`);
+    //   return errorResponse(res, null, 'PDF file not found', 404);
+    // }
 
     quotation.status = 'sent';
     await quotation.save();
@@ -1096,8 +1096,8 @@ export const sendQuotation = async (req: Request, res: Response) => {
     const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
-        user: process.env.EMAIL_USER || 'laxmanjadhavjl@gmail.com',
-        pass: process.env.EMAIL_PASS || 'tqyeozjjslxwzsyz',
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_APP_PASSWORD,
       },
     });
 
@@ -1112,7 +1112,9 @@ export const sendQuotation = async (req: Request, res: Response) => {
         to: recipient.fixedFields.email,
         subject: `Quotation ${quotation.quotationNumber}`,
         text: `Dear ${recipient.fixedFields.name},\n\nPlease find attached your quotation.\n\nView online: ${req.protocol}://${req.get('host')}/quotation/${id}\nDownload PDF: ${pdfUrl}`,
-        attachments: [{ filename: `${quotation.quotationNumber}.pdf`, path: pdfPath }],
+        // attachments: [{ filename: `${quotation.quotationNumber}.pdf`, path: pdfPath }],
+        attachments: [{ filename: `${quotation.quotationNumber}.pdf`, path: pdfUrl }]
+
       });
       logger.info(`Email sent: ${info.messageId}`);
     } catch (emailError: any) {
