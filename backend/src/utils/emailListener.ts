@@ -10,7 +10,7 @@ if (!EMAIL_APP_PASSWORD) {
 }
 
 const imap = new Imap({
-  user: "temp.aryan.patil@gmail.com",
+  user: "shivamsharay123@gmail.com",
   password: EMAIL_APP_PASSWORD,
   host: "imap.gmail.com",
   port: 993,
