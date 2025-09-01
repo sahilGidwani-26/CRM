@@ -78,35 +78,32 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     }
     if (token && tenant && userType) {
       console.log('AuthContext: Syncing localStorage with state');
+      // Preserve existing user object if present (id, name, email, etc.)
+      let existingUser: any = undefined;
+      try {
+        const existing = localStorage.getItem('loginData');
+        if (existing) {
+          const parsed = JSON.parse(existing);
+          existingUser = parsed?.data?.user;
+        }
+      } catch {}
+
+      const userToPersist = existingUser
+        ? { ...existingUser, userType: existingUser.userType || userType }
+        : { userType };
+
       const loginData ={
         data: {
           token,
           tenant,
-          user: { userType },
+          user: userToPersist,
         },
       };
-      // localStorage.setItem('token', token);
-      // localStorage.setItem('tenant', JSON.stringify(tenant));
-      // localStorage.setItem('userType', userType);
-      // localStorage.setItem('loginData', JSON.stringify({
-      //   data: {
-      //     token,
-      //     tenant,
-      //     user: { userType },
-      //   },
-      // }));
       localStorage.setItem('loginData', JSON.stringify(loginData));
     }else{
       console.log('AuthContext: Clearing local storage due to missing auth state');
       localStorage.removeItem('loginData')
     }
-    // } else if (!token) {
-    //   console.log('AuthContext: No token, ensuring localStorage is clear');
-    //   localStorage.removeItem('token');
-    //   localStorage.removeItem('tenant');
-    //   localStorage.removeItem('userType');
-    //   localStorage.removeItem('loginData');
-    // }
   }, [token, tenant, userType]);
 
   return (
