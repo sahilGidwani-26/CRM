@@ -4,13 +4,14 @@ import { Stream } from "stream";
 import Quotation from "../models/Quotation.model";
 
 const EMAIL_APP_PASSWORD = process.env.EMAIL_APP_PASSWORD;
+const EMAIL_USER = process.env.EMAIL_USER;
 
 if (!EMAIL_APP_PASSWORD) {
   throw new Error("EMAIL_APP_PASSWORD environment variable is not set.");
 }
 
 const imap = new Imap({
-  user: "temp.aryan.patil@gmail.com",
+  user: 'thearpitgehlot@gmail.com',
   password: EMAIL_APP_PASSWORD,
   host: "imap.gmail.com",
   port: 993,
