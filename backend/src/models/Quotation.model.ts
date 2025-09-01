@@ -79,6 +79,7 @@ const QuotationSchema = new Schema(
     assignee: { type: String, required: false }, // Add assignee field
     pdfUrl: { type: String },
     terms: { type: String },
+    poReceived: { type: Boolean, default: false },
     createdAt: { type: Date, default: Date.now },
   },
   { timestamps: true }

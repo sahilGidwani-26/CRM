@@ -161,7 +161,7 @@ export default function QuotationDetail() {
       });
 
       setQuotation(res.data.data);
-      alert(`Quotation ${newStatus} successfully!`);
+      alert(`Quotation ${newStatus} successfully!`);``
       // redirect or update list view
       window.location.href = '/quotations';
     } catch (err: any) {

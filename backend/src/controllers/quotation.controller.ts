@@ -1189,3 +1189,25 @@ export const generatePdf = async (req: Request, res: Response) => {
     return errorResponse(res, error, 'Failed to generate PDF', 500);
   }
 };
+
+export const getQuotationByNumber = async (req: Request, res: Response) => {
+  try {
+    const { quotationNumber } = req.params;
+    
+    const tenantId = req.tenant?._id?.toString();
+    
+    const quotation = await Quotation.findOne({
+      quotationNumber,
+      tenantId: tenantId 
+    })
+      .populate('customerId items.inventoryId')
+      .exec();
+
+    if (!quotation) return errorResponse(res, null, 'Quotation not found', 404);
+
+    return successResponse(res, quotation, 'Quotation fetched successfully', 200);
+
+  } catch (error: any) {
+    return errorResponse(res, error, 'Failed to fetch quuuuotation', 500);
+  }
+}
