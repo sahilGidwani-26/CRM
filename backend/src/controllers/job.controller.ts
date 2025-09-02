@@ -119,7 +119,7 @@ export const updateJob = async (req: Request, res: Response, next: NextFunction)
     }
 
     const jobId = req.params.id;
-    if (!isValidObjectId(jobId) ) {
+    if (!isValidObjectId(jobId)) {
       res.status(400).json({ message: 'Invalid Job ID' });
       return;
     }
@@ -194,6 +194,40 @@ export const deleteJob = async (req: Request, res: Response, next: NextFunction)
     res.json({ message: 'Job deleted successfully' });
   } catch (error) {
     logger.error(`Delete job error: ${error}`);
+    next(error);
+  }
+};
+
+
+export const getJobById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
+    }
+
+    const jobId = req.params.id;
+    if (!isValidObjectId(jobId)) {
+      res.status(400).json({ message: 'Invalid Job ID' });
+      return;
+    }
+
+    const query: any = { _id: jobId, tenantId };
+    if (req.user?.role !== 'admin') {
+      query['fixedFields.assignee'] = req.user!.id.toString();
+    }
+
+    const job = await JobsModel.findOne(query).populate('fixedFields.customer fixedFields.assignee fixedFields.category');
+
+    if (!job) {
+      res.status(404).json({ message: 'Job not found or not authorized' });
+      return;
+    }
+
+    res.json({ message: 'Job fetched successfully', job });
+  } catch (error) {
+    logger.error(`Get job by id error: ${error}`);
     next(error);
   }
 };
