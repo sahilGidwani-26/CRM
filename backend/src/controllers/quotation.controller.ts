@@ -1055,24 +1055,30 @@ export const sendQuotation = async (req: Request, res: Response) => {
     if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
       return errorResponse(res, null, 'Quotation not found', 404);
     }
+    console.log("===========================Quotation Found===========================");
 
     const tenant = await TenantModel.findById(quotation.tenantId);
     if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
+    console.log("===========================Tenant Found===========================");
 
     const recipient = quotation.category === 'jobs' ? quotation.customerId : quotation.leadId;
     if (!recipient || !(isCustomer(recipient) || isLead(recipient))) {
       return errorResponse(res, null, `${quotation.category === 'jobs' ? 'Customer' : 'Lead'} data not found`, 404);
     }
+    console.log("===========================Data Found===========================")
 
     if (!recipient.fixedFields.email) {
       return errorResponse(res, null, `${quotation.category === 'jobs' ? 'Customer' : 'Lead'} email not provided`, 400);
     }
+    console.log("===========================Email Provided===========================")
 
     let pdfUrl = quotation.pdfUrl;
     let pdfPath: string | null = null;
     if (!pdfUrl) {
       const pdfBuffer = await generateQuotationPDF(quotation, tenant);
+      console.log("===========================PDF Generated===========================");
       pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
+      console.log("===========================PDF Generated===========================");
       pdfPath = path.join(__dirname, "../uploads/Quotations", quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
       if (!pdfUrl.startsWith('http')) {
         logger.error(`Invalid PDF URL generated: ${pdfUrl}`);
@@ -1158,19 +1164,19 @@ export const generatePdf = async (req: Request, res: Response) => {
     const quotation = await Quotation.findById(id)
       .populate(populateOptions)
       .exec();
-
-    if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
-      return errorResponse(res, null, 'Quotation not found', 404);
-    }
-
-    const tenant = await TenantModel.findById(quotation.tenantId);
-    if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
-
-    // const recipient = quotation.category === 'jobs' ? quotation.customerId : quotation.leadId;
-    // if (!recipient || !(isCustomer(recipient) || isLead(recipient))) {
+      
+      if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
+        return errorResponse(res, null, 'Quotation not found', 404);
+      }
+      
+      const tenant = await TenantModel.findById(quotation.tenantId);
+      if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
+      
+      // const recipient = quotation.category === 'jobs' ? quotation.customerId : quotation.leadId;
+      // if (!recipient || !(isCustomer(recipient) || isLead(recipient))) {
     //   return errorResponse(res, null, `${quotation.category === 'jobs' ? 'Customer' : 'Lead'} data not found`, 404);
     // }
-
+    console.log(quotation);
     let pdfUrl = quotation.pdfUrl;
     if (!pdfUrl) {
       console.log("PDF URL: ",pdfUrl);

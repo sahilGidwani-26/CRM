@@ -1,12 +1,19 @@
 // src/pages/ExpensesPage.tsx
-import { useState, useCallback, useMemo, useEffect } from "react";
-import { useContext } from "react";
-import { AuthContext } from "../contexts/AuthContext";
+import { useState, useCallback, useMemo, useEffect } from "react"
 
 // Define the Expense interface
 interface Expense {
-  id: string;
-  name: string;
+  _id: string;
+  date: string;
+//import { useState, useCallback, useMemo, useEffect } from "react";
+//import { useContext } from "react";
+//import { AuthContext } from "../contexts/AuthContext";
+
+// Define the Expense interface
+//interface Expense {
+//  id: string;
+//  name: string;
+
   category: string;
   description?: string;
   amount: number;
@@ -137,7 +144,7 @@ export default function ExpensesPage() {
 
       try {
         const url = editingExpense
-          ? `${API_BASE_URL}/${editingExpense.id}`
+          ? `${API_BASE_URL}/${editingExpense._id}`
           : API_BASE_URL;
         const method = editingExpense ? "PUT" : "POST";
         const response = await fetch(url, {
@@ -149,11 +156,16 @@ export default function ExpensesPage() {
           body: JSON.stringify(expenseData),
         });
         if (!response.ok) throw new Error("Failed to save expense");
-        const responseData = await response.json();
-        const savedExpense: Expense = responseData.result;
+
+        const data = await response.json();
+        const savedExpense: Expense = data.result;
+
+        // const responseData = await response.json();
+        // const savedExpense: Expense = responseData.result;
+        
         if (editingExpense) {
-          setExpenses((prev) =>
-            prev.map((exp) => (exp.id === savedExpense.id ? savedExpense : exp))
+          setExpenses((prev) => 
+            prev.map((exp) => (exp._id === savedExpense._id ? savedExpense : exp))
           );
         } else {
           setExpenses((prev) => [savedExpense, ...prev]);
@@ -199,8 +211,8 @@ export default function ExpensesPage() {
             },
           });
           if (!response.ok) throw new Error("Failed to delete");
-          setExpenses((prev) => prev.filter((exp) => exp.id !== id));
-          if (editingExpense?.id === id) {
+          setExpenses((prev) => prev.filter((exp) => exp._id !== id));
+          if (editingExpense?._id === id) {
             handleCloseForm();
           }
         } catch (error) {
@@ -568,8 +580,8 @@ export default function ExpensesPage() {
           ) : (
             filteredAndSearchedExpenses.map((expense) => (
               <div
-                key={expense.id}
-                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${editingExpense?.id === expense.id
+                key={expense._id}
+                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${editingExpense?._id === expense._id
                     ? "ring-2 ring-gray-900"
                     : ""
                   }`}
@@ -621,7 +633,7 @@ export default function ExpensesPage() {
                       Edit
                     </button>
                     <button
-                      onClick={() => handleDeleteExpense(expense.id)}
+                      onClick={() => handleDeleteExpense(expense._id)}
                       className="h-8 px-3 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md"
                     >
                       Delete
