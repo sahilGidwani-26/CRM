@@ -25,6 +25,7 @@ import fs from 'fs';
 import path from 'path';
 import './smtpServer';
 import "./utils/emailListener";
+import { sendPOReceivedEmail } from './utils/mailSender';
 
 // dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -90,7 +91,13 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use(errorMiddleware);
 
 app.get('/', (_: Request, res: Response) => {
-  res.send('CRM Backend is Live 🚀');
+  res.send('CRM Backend is Live');
+});
+
+app.post("/send-po-email", async (req, res) => {
+  const { email, quotationNumber } = req.body;
+  await sendPOReceivedEmail(email, quotationNumber);
+  res.json({ success: true });
 });
 
 setupCronJobs();

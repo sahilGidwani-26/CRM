@@ -2,6 +2,7 @@ import Imap from "imap";
 import { simpleParser } from "mailparser";
 import { Stream } from "stream";
 import Quotation from "../models/Quotation.model";
+import { sendPOReceivedEmail } from "./mailSender";
 
 const EMAIL_APP_PASSWORD = process.env.EMAIL_APP_PASSWORD;
 const EMAIL_USER = process.env.EMAIL_USER;
@@ -104,6 +105,14 @@ async function fetchAndProcess(uids: number[]) {
           await quotation.save();
 
           console.log(`Updated quotation ${quotationNumber} with poReceived=true`);
+
+        const senderEmail = parsed.from?.value?.[0]?.address;
+        if (senderEmail) {
+          await sendPOReceivedEmail(senderEmail, quotationNumber);
+        } else {
+          console.warn("Sender email address not found, PO email not sent.");
+        }
+
         } catch (error: any) {
           console.error("DB error:", error.message);
         }
