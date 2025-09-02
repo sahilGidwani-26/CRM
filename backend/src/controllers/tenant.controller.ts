@@ -6,7 +6,7 @@ import Employee from '../models/Employee.model';
 import { SubscriptionPlan } from '../models/SubscriptionPlan.model';
 import { logger } from '../utils/logger';
 import { errorResponse, successResponse } from '../utils/response';
-import UserModel from 'src/models/User.model';
+import UserModel from '../models/User.model';
 
 export const tenantRegistrationSchema = z.object({
   companyName: z.string().min(2, 'Company name must be at least 2 characters'),

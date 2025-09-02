@@ -4,6 +4,7 @@ import { tenantMiddleware } from '../middleware/tenant.middleware';
 import { roleMiddleware } from '../middleware/role.middleware';
 import {
   createEmployee,
+  deleteEmployee,
   getEmployees,
   loginEmployee,
 } from '../controllers/employee.controller';
@@ -12,8 +13,9 @@ const router = Router();
 
 router.use(authMiddleware, tenantMiddleware);
 
-router.post('/', roleMiddleware(['admin']), createEmployee);
+router.post('/create', roleMiddleware(['admin']), createEmployee);
 router.get('/', roleMiddleware(['admin', 'sales', 'technician']), getEmployees);
 router.post('/login', loginEmployee);
+router.delete('/delete/:id', deleteEmployee);
 
 export default router;

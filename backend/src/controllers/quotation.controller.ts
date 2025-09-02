@@ -4,19 +4,19 @@ import Quotation from '../models/Quotation.model';
 import Inventory from '../models/Inventory.model';
 import SalesOrder from '../models/SalesOrder.model';
 import { logger } from '../utils/logger';
-import { errorResponse, successResponse } from 'src/utils/response';
-import { getNextQuotationNumber } from 'src/utils/getNextQuotationNumber';
-import { generateQuotationPDF, storePDF } from 'src/utils/pdfGenerator';
-import TenantModel from 'src/models/Tenant.model';
+import { errorResponse, successResponse } from '../utils/response';
+import { getNextQuotationNumber } from '../utils/getNextQuotationNumber';
+import { generateQuotationPDF, storePDF } from '../utils/pdfGenerator';
+import TenantModel from '../models/Tenant.model';
 import nodemailer from 'nodemailer';
 import mongoose from 'mongoose';
 import path from 'path';
 import fs from 'fs';
 
-import CustomerModel from 'src/models/Customer.model';
+import CustomerModel from '../models/Customer.model';
 
 
-import LeadModel from 'src/models/Lead.model';
+import LeadModel from '../models/Lead.model';
 const GST_RATE = 0.18; // 18% GST
 
 // quotation.controller.ts
@@ -1033,13 +1033,13 @@ export const sendQuotation = async (req: Request, res: Response) => {
         path: 'customerId',
         model: 'Customer',
         select: 'fixedFields',
-        match: { $expr: { $eq: ['$category', 'jobs'] } },
+        // match: { $expr: { $eq: ['$category', 'jobs'] } },
       },
       {
         path: 'leadId',
         model: 'Lead',
         select: 'fixedFields',
-        match: { $expr: { $eq: ['$category', 'leads'] } },
+        // match: { $expr: { $eq: ['$category', 'leads'] } },
       },
       {
         path: 'items.inventoryId',
@@ -1073,7 +1073,7 @@ export const sendQuotation = async (req: Request, res: Response) => {
     if (!pdfUrl) {
       const pdfBuffer = await generateQuotationPDF(quotation, tenant);
       pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
-      pdfPath = path.join('/media/hdd/thepro/induxCRM/backend/uploads/Quotations', quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
+      pdfPath = path.join(__dirname, "../uploads/Quotations", quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
       if (!pdfUrl.startsWith('http')) {
         logger.error(`Invalid PDF URL generated: ${pdfUrl}`);
         throw new Error('Invalid PDF URL generated');
@@ -1081,14 +1081,14 @@ export const sendQuotation = async (req: Request, res: Response) => {
       quotation.pdfUrl = pdfUrl;
       await quotation.save();
     } else {
-      pdfPath = path.join('/media/hdd/thepro/induxCRM/backend/uploads/Quotations', quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
+      pdfPath = path.join(__dirname, "../uploads/Quotations", quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
     }
 
-    console.log(`Checking PDF at: ${pdfPath}`);
-    if (!fs.existsSync(pdfPath)) {
-      logger.error(`PDF file not found at: ${pdfPath}`);
-      return errorResponse(res, null, 'PDF file not found', 404);
-    }
+    // console.log(`Checking PDF at: ${pdfPath}`);
+    // if (!fs.existsSync(pdfPath)) {
+    //   logger.error(`PDF file not found at: ${pdfPath}`);
+    //   return errorResponse(res, null, 'PDF file not found', 404);
+    // }
 
     quotation.status = 'sent';
     await quotation.save();
@@ -1096,8 +1096,8 @@ export const sendQuotation = async (req: Request, res: Response) => {
     const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
-        user: process.env.EMAIL_USER || 'laxmanjadhavjl@gmail.com',
-        pass: process.env.EMAIL_PASS || 'tqyeozjjslxwzsyz',
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_APP_PASSWORD,
       },
     });
 
@@ -1112,7 +1112,9 @@ export const sendQuotation = async (req: Request, res: Response) => {
         to: recipient.fixedFields.email,
         subject: `Quotation ${quotation.quotationNumber}`,
         text: `Dear ${recipient.fixedFields.name},\n\nPlease find attached your quotation.\n\nView online: ${req.protocol}://${req.get('host')}/quotation/${id}\nDownload PDF: ${pdfUrl}`,
-        attachments: [{ filename: `${quotation.quotationNumber}.pdf`, path: pdfPath }],
+        // attachments: [{ filename: `${quotation.quotationNumber}.pdf`, path: pdfPath }],
+        attachments: [{ filename: `${quotation.quotationNumber}.pdf`, path: pdfUrl }]
+
       });
       logger.info(`Email sent: ${info.messageId}`);
     } catch (emailError: any) {
@@ -1189,3 +1191,25 @@ export const generatePdf = async (req: Request, res: Response) => {
     return errorResponse(res, error, 'Failed to generate PDF', 500);
   }
 };
+
+export const getQuotationByNumber = async (req: Request, res: Response) => {
+  try {
+    const { quotationNumber } = req.params;
+    
+    const tenantId = req.tenant?._id?.toString();
+    
+    const quotation = await Quotation.findOne({
+      quotationNumber,
+      tenantId: tenantId 
+    })
+      .populate('customerId items.inventoryId')
+      .exec();
+
+    if (!quotation) return errorResponse(res, null, 'Quotation not found', 404);
+
+    return successResponse(res, quotation, 'Quotation fetched successfully', 200);
+
+  } catch (error: any) {
+    return errorResponse(res, error, 'Failed to fetch quuuuotation', 500);
+  }
+}

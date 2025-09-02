@@ -27,6 +27,7 @@ interface Quotation {
   createdAt: string;
   notes?: string;
   pdfUrl?: string;
+  poReceived?: boolean;
 }
 
 const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/quotations`;
@@ -173,6 +174,11 @@ export default function QuotationDetailPage() {
         </TableBody>
       </Table>
       <p className="text-sm text-gray-500 mt-4">{quotation.notes}</p>
+      {quotation.poReceived && (
+        <Button>
+          Send Invoice
+        </Button>
+      )}
     </div>
   );
 }

@@ -83,7 +83,9 @@ const smtpServer = new SMTPServer({
   },
 });
 
-const SMTP_PORT = process.env.SMTP_PORT || 2525;
+// const SMTP_PORT = process.env.SMTP_PORT;
+const SMTP_PORT = parseInt(process.env.SMTP_PORT || '2525', 10);
+
 smtpServer.listen(SMTP_PORT, () => {
   logger.info(`SMTP server running on port ${SMTP_PORT}`);
 });

@@ -5,18 +5,31 @@ import { useState, useCallback, useMemo, useEffect } from "react"
 interface Expense {
   _id: string;
   date: string;
+//import { useState, useCallback, useMemo, useEffect } from "react";
+//import { useContext } from "react";
+//import { AuthContext } from "../contexts/AuthContext";
+
+// Define the Expense interface
+//interface Expense {
+//  id: string;
+//  name: string;
+
   category: string;
+  description?: string;
   amount: number;
-  description: string;
-  paidBy: string;
-  status: "Pending" | "Approved" | "Reimbursed" | "Rejected" | "Paid";
+  paymentType: 'cash' | 'card' | 'bank' | 'other';
+  expenseDate: string;
+  paidBy?: string;
+  status?: "Pending" | "Approved" | "Reimbursed" | "Rejected" | "Paid";
   notes?: string;
-  createdAt: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/expenses`;
 
 export default function ExpensesPage() {
+  const { token } = useContext(AuthContext);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [showForm, setShowForm] = useState<boolean>(false);
@@ -30,6 +43,7 @@ export default function ExpensesPage() {
   const [searchTerm, setSearchTerm] = useState<string>("");
 
   // Form States
+  const [expensePaymentType, setExpensePaymentType] = useState("cash");
   const [expenseDate, setExpenseDate] = useState("");
   const [expenseCategory, setExpenseCategory] = useState("");
   const [expenseAmount, setExpenseAmount] = useState<string>("");
@@ -73,12 +87,12 @@ export default function ExpensesPage() {
   // Populate form when editing
   useEffect(() => {
     if (editingExpense) {
-      setExpenseDate(editingExpense.date);
+    setExpenseDate(editingExpense.expenseDate ?? "");
       setExpenseCategory(editingExpense.category);
       setExpenseAmount(editingExpense.amount.toString());
-      setExpenseDescription(editingExpense.description);
-      setExpensePaidBy(editingExpense.paidBy);
-      setExpenseStatus(editingExpense.status);
+    setExpenseDescription(editingExpense.description ?? "");
+    setExpensePaidBy(editingExpense.paidBy ?? "");
+    setExpenseStatus(editingExpense.status ?? "Pending");
       setExpenseNotes(editingExpense.notes || "");
       setShowForm(true);
     } else {
@@ -117,10 +131,12 @@ export default function ExpensesPage() {
       }
 
       const expenseData = {
-        date: expenseDate,
+        name: expenseDescription, // Use description as name for now
         category: expenseCategory,
         amount: amountNum,
         description: expenseDescription,
+        paymentType: expensePaymentType,
+        expenseDate: new Date(expenseDate), // Ensure valid date
         paidBy: expensePaidBy,
         status: expenseStatus,
         notes: expenseNotes,
@@ -133,12 +149,20 @@ export default function ExpensesPage() {
         const method = editingExpense ? "PUT" : "POST";
         const response = await fetch(url, {
           method,
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
           body: JSON.stringify(expenseData),
         });
         if (!response.ok) throw new Error("Failed to save expense");
+
         const data = await response.json();
         const savedExpense: Expense = data.result;
+
+        // const responseData = await response.json();
+        // const savedExpense: Expense = responseData.result;
+        
         if (editingExpense) {
           setExpenses((prev) => 
             prev.map((exp) => (exp._id === savedExpense._id ? savedExpense : exp))
@@ -146,7 +170,16 @@ export default function ExpensesPage() {
         } else {
           setExpenses((prev) => [savedExpense, ...prev]);
         }
-        handleCloseForm();
+  // Reset form fields to default values
+  setExpenseDate("");
+  setExpenseCategory("");
+  setExpenseAmount("");
+  setExpenseDescription("");
+  setExpensePaidBy("");
+  setExpenseStatus("Pending");
+  setExpenseNotes("");
+  setExpensePaymentType("cash");
+  handleCloseForm();
       } catch (error) {
         console.error("Error saving expense:", error);
         alert("Failed to save expense.");
@@ -172,6 +205,10 @@ export default function ExpensesPage() {
         try {
           const response = await fetch(`${API_BASE_URL}/${id}`, {
             method: "DELETE",
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
           });
           if (!response.ok) throw new Error("Failed to delete");
           setExpenses((prev) => prev.filter((exp) => exp._id !== id));
@@ -203,26 +240,28 @@ export default function ExpensesPage() {
       const lowerCaseSearchTerm = searchTerm.toLowerCase();
       result = result.filter(
         (exp) =>
-          exp.description.toLowerCase().includes(lowerCaseSearchTerm) ||
+          (exp.description ?? "").toLowerCase().includes(lowerCaseSearchTerm) ||
           exp.category.toLowerCase().includes(lowerCaseSearchTerm) ||
-          exp.paidBy.toLowerCase().includes(lowerCaseSearchTerm)
+          (exp.paidBy ?? "").toLowerCase().includes(lowerCaseSearchTerm)
       );
     }
 
     return result.sort((a, b) => {
-      const dateA = new Date(a.date).getTime();
-      const dateB = new Date(b.date).getTime();
+      const dateA = new Date(a.expenseDate ?? "").getTime();
+      const dateB = new Date(b.expenseDate ?? "").getTime();
       if (dateA !== dateB) return dateB - dateA;
 
-      const statusOrder = {
+      const statusOrder: Record<string, number> = {
         Pending: 5,
         Approved: 4,
         Reimbursed: 3,
         Paid: 2,
         Rejected: 1,
       };
-      if (statusOrder[a.status] !== statusOrder[b.status]) {
-        return statusOrder[b.status] - statusOrder[a.status];
+      const statusA = a.status ?? "Pending";
+      const statusB = b.status ?? "Pending";
+      if (statusOrder[statusA] !== statusOrder[statusB]) {
+        return statusOrder[statusB] - statusOrder[statusA];
       }
       return b.amount - a.amount;
     });
@@ -380,6 +419,23 @@ export default function ExpensesPage() {
                 <form onSubmit={handleSubmitExpense} className="p-4 md:p-5">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
+                      <label htmlFor="expensePaymentType" className={labelStyle}>
+                        Payment Type <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        id="expensePaymentType"
+                        value={expensePaymentType}
+                        onChange={(e) => setExpensePaymentType(e.target.value)}
+                        className={inputStyle}
+                        required
+                      >
+                        <option value="cash">Cash</option>
+                        <option value="card">Card</option>
+                        <option value="bank">Bank</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </div>
+                    <div>
                       <label htmlFor="expenseDate" className={labelStyle}>
                         Date <span className="text-red-500">*</span>
                       </label>
@@ -513,6 +569,7 @@ export default function ExpensesPage() {
         )}
 
         {/* List */}
+        {/* Expenses Table */}
         <h2 className="text-xl font-bold text-gray-800 mb-4">Expense List</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {filteredAndSearchedExpenses.length === 0 ? (
@@ -551,12 +608,12 @@ export default function ExpensesPage() {
                   Category: <strong>{expense.category}</strong>
                 </p>
                 <div className="text-xs text-gray-500 mb-4 flex-grow">
-                  <p>Paid By: {expense.paidBy}</p>
+                  <p>Paid By: {expense.paidBy ?? expense.paymentType}</p>
                   <p>
                     Date:{" "}
-                    {new Date(expense.date).toLocaleDateString("en-US", {
-                      timeZone: "UTC",
-                    })}
+                    {expense.expenseDate
+                      ? new Date(expense.expenseDate).toLocaleDateString("en-US", { timeZone: "UTC" })
+                      : "-"}
                   </p>
                   {expense.notes && (
                     <p className="mt-2 text-xs italic">

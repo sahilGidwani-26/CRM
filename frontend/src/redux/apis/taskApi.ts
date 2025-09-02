@@ -13,6 +13,7 @@ export interface Task {
   title: string;
   assignedTo: User;
   // assignedTo: string;
+  assignedBy: User;
   description: string;
   status: 'open' | 'in-progress' | 'completed';
   priority: 'low' | 'medium' | 'high';
@@ -37,18 +38,10 @@ export interface NewTask {
   priority: string;
 }
 
-//Helper Interface
-interface ApiResponse<T> {
-  success: boolean;
-  message: string;
-  data: T;
-  error: any;
-}
-
 export const taskApi = createApi({
   reducerPath: 'taskApi',
   baseQuery: fetchBaseQuery({
-    baseUrl: 'http://localhost:5000/api/tasks',
+    baseUrl: `${import.meta.env.VITE_API_URL}/api/tasks`,
     prepareHeaders: (headers) => {
       const token = localStorage.getItem('token');
       const tenantId = localStorage.getItem('tenantId');
@@ -122,7 +115,7 @@ export const taskApi = createApi({
 
     deleteTask: builder.mutation<{ success: boolean; taskId: string }, { id: string }>({
       query: ({ id }) => ({
-        url: `/delete-task/${id}`,
+        url: `/${id}`,
         method: 'DELETE',
       }),
       invalidatesTags: ['task'],

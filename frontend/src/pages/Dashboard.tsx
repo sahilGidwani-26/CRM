@@ -471,7 +471,7 @@ const TargetProgress: React.FC<TargetProgressProps> = ({ value }) => (
 // Main Dashboard Component
 export default function Dashboard() {
   const API_BASE_URL = `${import.meta.env.VITE_API_URL}`;
-  const { token } = useContext(AuthContext);
+  const { token /*, tenantId*/ } = useContext(AuthContext);
 
   const [crmDashboard, setCrmDashboard] = useState<CRMDashboardResponse>();
   const [overviewChartType, setOverviewChartType] = useState<"bar" | "pie">(
@@ -496,18 +496,25 @@ export default function Dashboard() {
       const headers = { Authorization: `Bearer ${token}` };
 
       try {
-        const [leadsResponse, salesResponse, crmResponse] = await Promise.all([
+        const [leadsRes, salesRes, crmRes] = await Promise.all([
           axios.get(`${API_BASE_URL}/api/leads`, { headers }),
           axios.get(`${API_BASE_URL}/api/sales-orders`, { headers }),
-          axios.get(
-            `${API_BASE_URL}/api/dashboard/crm?tenantId=687e22457d7e94b99a86c566`,
-            { headers }
-          ),
+          // Removed hardcoded tenantId; backend should infer from token
+          // If you must pass it: { headers, params: { tenantId } }
+          axios.get(`${API_BASE_URL}/api/dashboard/crm`, { headers }),
         ]);
 
-        setLeads(leadsResponse.data.data || []);
-        setSales(salesResponse.data.data || []);
-        setCrmDashboard(crmResponse.data);
+        const leadsPayload = leadsRes.data;
+        const salesPayload = salesRes.data;
+
+        const leads =
+          leadsPayload?.data ?? leadsPayload?.leads ?? leadsPayload?.items ?? [];
+        const sales =
+          salesPayload?.data ?? salesPayload?.sales ?? salesPayload?.orders ?? [];
+
+        setLeads(Array.isArray(leads) ? leads : []);
+        setSales(Array.isArray(sales) ? sales : []);
+        setCrmDashboard(crmRes.data);
       } catch (err) {
         console.error("Failed to fetch dashboard data:", err);
         setError("Failed to load dashboard data. Please try again later.");

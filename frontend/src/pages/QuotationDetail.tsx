@@ -12,14 +12,47 @@ import {
 import { Button } from '@/components/ui/button';
 import { Check, X, Download, Copy } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+interface Inventory {
+  _id: string;
+  fixedFields: {
+    productName: string;
+    unitPrice: number;
+    quantity: number;
+    [k: string]: any;
+  };
+}
+
+interface QuotationItem {
+  inventoryId?: any;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+  _id?: string;
+}
 
 interface Quotation {
   _id: string;
   tenantId: string;
-  customerId: { _id: string; fixedFields: { name: string; email: string; phone?: string; address?: string; company?: string } };
-  leadId: string | { _id: string; fixedFields: { name: string; email: string; phone?: string; address?: string; company?: string } };
+  customerId: { _id: string; fixedFields: { name: string; email?: string; phone?: string; address?: string; company?: string } } | null;
+  leadId?: any;
   quotationNumber: string;
-  items: { description: string; quantity: number; unitPrice: number; total: number }[];
+  items: QuotationItem[];
   totalAmount: number;
   gstApplied: boolean;
   category: 'jobs' | 'leads';
@@ -38,24 +71,49 @@ export default function QuotationDetail() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [showAddItemModal, setShowAddItemModal] = useState(false);
+
+  const [itemDescription, setItemDescription] = useState('');
+  const [quantity, setQuantity] = useState<number>(1);
+  const [unitPrice, setUnitPrice] = useState<number>(0);
+
+  const [inventory, setInventory] = useState<Inventory[]>([]);
+  const [selectedInventoryId, setSelectedInventoryId] = useState<string>('');
 
   useEffect(() => {
     const fetchQuotation = async () => {
       try {
-        const response = await axios.get(`${API_BASE_URL}/${id}`,
-          { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
-        );
-        setQuotation(response.data.data);
-        if (response.data.data.pdfUrl) {
-          setPdfUrl(response.data.data.pdfUrl);
+        const response = await axios.get(`${API_BASE_URL}/${id}`, {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+        });
+        const q: Quotation = response.data.data;
+        setQuotation(q);
+
+        // PDF handling (same as before)
+        if (q.pdfUrl) {
+          setPdfUrl(q.pdfUrl);
         } else {
-          // Fetch PDF if not already generated
-          const pdfResponse = await axios.post(`${API_BASE_URL}/${id}/generate-pdf`,
-            {},
-            { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
-          );
-          console.log('QuotationDetail PDF response:', pdfResponse.data);
-          setPdfUrl(pdfResponse.data.data.pdfUrl);
+          // try to generate if not present
+          try {
+            const pdfResponse = await axios.post(`${API_BASE_URL}/${id}/generate-pdf`, {}, {
+              headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+            });
+            setPdfUrl(pdfResponse.data.data.pdfUrl);
+          } catch (err) {
+            // no-op: pdf can be optional
+            console.warn('PDF generate skipped or failed', err);
+          }
+        }
+
+        try {
+          const inventoryResponse = await axios.get(`${import.meta.env.VITE_API_URL}/api/inventory`, {
+            headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+          });
+          
+          const invData = inventoryResponse.data.inventory ?? inventoryResponse.data.data ?? inventoryResponse.data;
+          setInventory(invData);
+        } catch (invErr) {
+          console.error('Fetch inventory error:', invErr);
         }
       } catch (err: any) {
         console.error('Fetch quotation error:', err);
@@ -64,43 +122,97 @@ export default function QuotationDetail() {
         setLoading(false);
       }
     };
+
     fetchQuotation();
   }, [id]);
 
-  // const handleAction = async (action: 'accepted' | 'rejected') => {
-  //   if (!quotation) return;
-  //   try {
-  //     await axios.put(
-  //       `${API_BASE_URL}/${id}/status`,
-  //       { status: action, notes }
-  //     );
-  //     alert(`Quotation ${action} successfully!`);
-  //     setQuotation({ ...quotation, status: action, notes });
-  //   } catch (err: any) {
-  //     console.error('Action error:', err);
-  //     setError('Failed to process action. Check server logs.');
-  //   }
-  // };
-
+  const normalizeQuotationForSend = (q: Quotation) => {
+    return {
+      ...q,
+      customerId:
+        q.customerId && typeof q.customerId === 'object' ? q.customerId._id : q.customerId,
+      leadId:
+        q.leadId && typeof q.leadId === 'object' ? (q.leadId as any)._id : q.leadId,
+      items: q.items.map((it) => ({
+        description: it.description,
+        quantity: it.quantity,
+        unitPrice: it.unitPrice,
+        total: it.total,
+        inventoryId:
+          it.inventoryId && typeof it.inventoryId === 'object'
+            ? (it.inventoryId as any)._id
+            : it.inventoryId,
+      })),
+    };
+  };
 
   const handleAction = async (action: 'accept' | 'reject') => {
     if (!quotation) return;
     try {
       const newStatus = action === 'accept' ? 'accepted' : 'rejected';
-      await axios.put(
-        `${API_BASE_URL}/${id}`,
-        {
-          ...quotation,
-          status: newStatus,
-          notes,
-        },
-        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
-      );
-      alert(`Quotation ${newStatus}ed successfully!`);
+      const payload = {
+        ...normalizeQuotationForSend(quotation),
+        status: newStatus,
+        notes,
+      };
+
+      const res = await axios.put(`${API_BASE_URL}/${quotation._id}`, payload, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+      });
+
+      setQuotation(res.data.data);
+      alert(`Quotation ${newStatus} successfully!`);``
+      // redirect or update list view
       window.location.href = '/quotations';
     } catch (err: any) {
-      setError('Failed to process action.');
-      console.error(err);
+      console.error('Action error:', err);
+      setError('Failed to process action. Check server logs.');
+    }
+  };
+
+  const handleAddItem = async () => {
+    if (!quotation) return;
+
+    const newItem: QuotationItem = {
+      description: itemDescription || (inventory.find(i => i._id === selectedInventoryId)?.fixedFields.productName ?? ''),
+      quantity: Number(quantity),
+      unitPrice: Number(unitPrice),
+      total: Number(quantity) * Number(unitPrice),
+      inventoryId: selectedInventoryId || undefined,
+    };
+
+    const payload = {
+      ...normalizeQuotationForSend(quotation),
+      items: [...quotation.items.map(it => ({
+        description: it.description,
+        quantity: it.quantity,
+        unitPrice: it.unitPrice,
+        total: it.total,
+        inventoryId: (it.inventoryId && typeof it.inventoryId === 'object') ? (it.inventoryId as any)._id : it.inventoryId,
+      })), newItem],
+    };
+
+    try {
+      const res = await axios.put(`${API_BASE_URL}/${quotation._id}`, payload, {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
+        },
+      });
+
+      const updated: Quotation = res.data.data;
+      setQuotation(updated);
+
+      // reset modal fields
+      setShowAddItemModal(false);
+      setItemDescription('');
+      setQuantity(1);
+      setUnitPrice(0);
+      setSelectedInventoryId('');
+    } catch (err: any) {
+      console.error('Error adding item:', err);
+      const msg = err?.response?.data?.message || 'Failed to add item';
+      setError(msg);
     }
   };
 
@@ -109,116 +221,208 @@ export default function QuotationDetail() {
   if (!quotation) return <div className="p-4">Quotation not found.</div>;
 
   return (
-    <div className="p-4 max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold mb-4">Quotation Details</h1>
-      <div className="space-y-4">
+    <div className="p-6 max-w-5xl mx-auto space-y-8">
+      <h1 className="text-3xl font-bold mb-6">Quotation Details</h1>
+
+      {/* Basic Info */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-          <label className="text-sm font-medium">Quotation Number:</label>
-
-
-          <Input value={quotation.quotationNumber} className="border rounded-md p-2 mt-1" />
-
-          <label className="text-sm font-medium">Quotation Category:</label>
-          <Input value={quotation.category} readOnly className="border rounded-md p-2 mt-1" />
+          <label className="text-sm font-medium">Quotation Number</label>
+          <Input value={quotation.quotationNumber} className="mt-1" />
         </div>
         <div>
-          <label className="text-sm font-medium">Customer:</label>
-          {/* <Input value={quotation.customerId.fixedFields.name} readOnly className="border rounded-md p-2 mt-1" /> */}
-           <Input
+          <label className="text-sm font-medium">Quotation Category</label>
+          <Input value={quotation.category} readOnly className="mt-1" />
+        </div>
+        <div>
+          <label className="text-sm font-medium">Customer</label>
+          <Input
             value={
               quotation.category === 'jobs'
-                ? typeof quotation.customerId === 'object' && quotation.customerId
+                ? quotation.customerId && typeof quotation.customerId === 'object'
                   ? quotation.customerId.fixedFields.name
-                  : 'Unknown Customer'
-                : typeof quotation.leadId === 'object' && quotation.leadId
+                  : (quotation.customerId as any) ?? 'Unknown Customer'
+                : quotation.leadId && typeof quotation.leadId === 'object'
                   ? quotation.leadId.fixedFields.name
                   : 'Unknown Lead'
             }
             readOnly
-            className="border rounded-md p-2 mt-1"
+            className="mt-1"
           />
         </div>
         <div>
-          <label className="text-sm font-medium">Items:</label>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Description</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Unit Price (₹)</TableHead>
-                <TableHead>Total (₹)</TableHead>
+          <label className="text-sm font-medium">Status</label>
+          <Input value={quotation.status} readOnly className="mt-1" />
+        </div>
+      </div>
+
+      {/* Amount & GST */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <label className="text-sm font-medium">Total Amount</label>
+          <Input
+            value={quotation.totalAmount?.toFixed(2) ?? '0.00'}
+            readOnly
+            className="mt-1"
+          />
+        </div>
+        <div>
+          <label className="text-sm font-medium">GST Applied</label>
+          <Input
+            value={quotation.gstApplied ? 'Yes' : 'No'}
+            readOnly
+            className="mt-1"
+          />
+        </div>
+      </div>
+
+      {/* Items Table */}
+      <div className='flex flex-col'>
+        <label className="text-sm font-medium">Items</label>
+        <Table className="mt-2">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Description</TableHead>
+              <TableHead>Quantity</TableHead>
+              <TableHead>Unit Price (₹)</TableHead>
+              <TableHead>Total (₹)</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {quotation.items.map((item, index) => (
+              <TableRow key={index} className="odd:bg-gray-50">
+                <TableCell>{item.description}</TableCell>
+                <TableCell>{item.quantity}</TableCell>
+                <TableCell>{item.unitPrice.toFixed(2)}</TableCell>
+                <TableCell>{item.total.toFixed(2)}</TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {quotation.items.map((item, index) => (
-                <TableRow key={index}>
-                  <TableCell>{item.description}</TableCell>
-                  <TableCell>{item.quantity}</TableCell>
-                  <TableCell>{item.unitPrice.toFixed(2)}</TableCell>
-                  <TableCell>{item.total.toFixed(2)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+            ))}
+          </TableBody>
+        </Table>
+        <Button className='mt-[15px] items-end' onClick={() => setShowAddItemModal(true)}>Add Item</Button>
+      </div>
+
+      {/* PDF Section */}
+      {pdfUrl && (
         <div>
-          <label className="text-sm font-medium">Total Amount:</label>
-          <Input value={quotation.totalAmount.toFixed(2)} readOnly className="border rounded-md p-2 mt-1" />
-        </div>
-        <div>
-          <label className="text-sm font-medium">GST Applied:</label>
-          <Input value={quotation.gstApplied ? 'Yes' : 'No'} readOnly className="border rounded-md p-2 mt-1" />
-        </div>
-        <div>
-          <label className="text-sm font-medium">Status:</label>
-          <Input value={quotation.status} readOnly className="border rounded-md p-2 mt-1" />
-        </div>
-        {pdfUrl && (
-          <div>
-            <label className="text-sm font-medium">Quotation PDF:</label>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={() => window.open(pdfUrl, '_blank')}
-              >
-                <Download className="h-4 w-4 mr-2" /> View/Download PDF
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => navigator.clipboard.writeText(pdfUrl)}
-              >
-                <Copy className="h-4 w-4 mr-2" /> Copy PDF URL
-              </Button>
-            </div>
-          </div>
-        )}
-        {quotation.status === 'sent' && (
-          <div className="space-y-2">
+          <label className="text-sm font-medium">Quotation PDF</label>
+          <div className="flex gap-3 mt-2">
+            <Button variant="outline" onClick={() => window.open(pdfUrl, '_blank')}>
+              <Download className="h-4 w-4 mr-2" /> View/Download PDF
+            </Button>
             <Button
-              variant="default"
-              onClick={() => handleAction('accept')}
+              variant="outline"
+              onClick={() => navigator.clipboard.writeText(pdfUrl)}
+            >
+              <Copy className="h-4 w-4 mr-2" /> Copy PDF URL
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Actions */}
+      {quotation.status === 'sent' && (
+        <div className="space-y-4">
+          <Button
+            variant="default"
+            onClick={() => handleAction('accept')}
+            className="flex items-center gap-2"
+          >
+            <Check className="h-4 w-4" /> Accept
+          </Button>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="destructive"
+              onClick={() => handleAction('reject')}
               className="flex items-center gap-2"
             >
-              <Check className="h-4 w-4" /> Accept
+              <X className="h-4 w-4" /> Reject
             </Button>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="destructive"
-                onClick={() => handleAction('reject')}
-                className="flex items-center gap-2"
+            <Input
+              placeholder="Add notes (optional)"
+              className="flex-1"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Add Item Modal */}
+      <Dialog open={showAddItemModal} onOpenChange={setShowAddItemModal}>
+        <DialogContent content='min-w-[400px]'>
+          <DialogHeader>
+            <DialogTitle>Add Item</DialogTitle>
+          </DialogHeader>
+          <div className='grid grid-cols-2 gap-5'>
+            <div>
+              <label className="block text-sm font-medium">Description</label>
+              <Select
+                value={selectedInventoryId}
+                onValueChange={(value) => {
+                  setSelectedInventoryId(value);
+                  const selected = inventory.find(inv => inv._id === value);
+                  if (selected) {
+                    setItemDescription(selected.fixedFields.productName);
+                    setUnitPrice(selected.fixedFields.unitPrice);
+                  } else {
+                    // if not from inventory, allow manual description
+                    setItemDescription('');
+                    setUnitPrice(0);
+                  }
+                }}
               >
-                <X className="h-4 w-4" /> Reject
-              </Button>
+                <SelectTrigger className="w-full mt-[10px]">
+                  <SelectValue placeholder="Select item" />
+                </SelectTrigger>
+                <SelectContent>
+                  {inventory.map((inv) => (
+                    <SelectItem key={inv._id} value={inv._id}>
+                      {inv.fixedFields.productName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {/* allow editing description if needed */}
+            </div>
+            <div>
+              <label className="block text-sm font-medium">Quantity</label>
               <Input
-                placeholder="Add notes (optional)"
-                className="border rounded-md p-2"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
+                type="number"
+                placeholder='Add Quantity'
+                value={quantity}
+                onChange={(e) => setQuantity(Number(e.target.value))}
+                className='mt-[10px]'
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium">Unit Price (₹)</label>
+              <Input
+                type="number"
+                placeholder='Add Price'
+                value={unitPrice}
+                onChange={(e) => setUnitPrice(Number(e.target.value))}
+                className='mt-[10px]'
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium">Total Price (₹)</label>
+              <Input
+                type="number"
+                placeholder='Total Price'
+                value={(quantity * unitPrice)?.toFixed(2)}
+                readOnly
+                className='mt-[10px]'
               />
             </div>
           </div>
-        )}
-      </div>
+          <DialogFooter>
+            <Button onClick={handleAddItem} disabled={!itemDescription || unitPrice <= 0}>Add Item</Button>
+            <Button variant="outline" onClick={() => setShowAddItemModal(false)}>Cancel</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

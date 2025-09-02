@@ -23,59 +23,104 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { AuthContext } from "@/contexts/AuthContext";
+import { DialogDescription } from "@radix-ui/react-dialog";
 
-const users = [
-  {
-    _id: { $oid: "64d01a1ef1c9a0a5d3000002" },
-    name: "Bob Smith",
-    email: "bob@example.com",
-    password: "SecurePass456!",
-    role: "user",
-    tenantId: { $oid: "66a7c0a701f1f1f1f1f1f101" },
-  },
-  {
-    _id: { $oid: "64d01a1ef1c9a0a5d3000003" },
-    name: "Carol Williams",
-    email: "carol@example.com",
-    password: "MyPass789#",
-    role: "editor",
-    tenantId: { $oid: "66a7c0a701f1f1f1f1f1f101" },
-  },
-  {
-    _id: { $oid: "64d01a1ef1c9a0a5d3000004" },
-    name: "David Brown",
-    email: "david@example.com",
-    password: "ChangeMe123!",
-    role: "moderator",
-    tenantId: { $oid: "66a7c0a701f1f1f1f1f1f101" },
-  },
-  {
-    _id: { $oid: "64d01a1ef1c9a0a5d3000005" },
-    name: "Eve Davis",
-    email: "eve@example.com",
-    password: "StrongPass!99",
-    role: "admin",
-    tenantId: { $oid: "66a7c0a701f1f1f1f1f1f101" },
-  },
-  {
-    _id: { $oid: "64d01a1ef1c9a0a5d3000006" },
-    name: "Frank Miller",
-    email: "frank@example.com",
-    password: "Welcome123@",
-    role: "user",
-    tenantId: { $oid: "66a7c0a701f1f1f1f1f1f101" },
-  },
-];
+//Adding employee interface
+interface Employee {
+  _id: string;
+  name: string;
+  email:string;
+  role? : "admin" | "sales" | "technician"
+}
+
+interface User {
+  _id: string;
+  name: string;
+  email: string;
+  password?: string;
+  role: string;
+}
+// const users = [
+//   {
+//     _id: { $oid: "64d01a1ef1c9a0a5d3000002" },
+//     name: "Bob Smith",
+//     email: "bob@example.com",
+//     password: "SecurePass456!",
+//     role: "user",
+//     tenantId: { $oid: "66a7c0a701f1f1f1f1f1f101" },
+//   },
+//   {
+//     _id: { $oid: "64d01a1ef1c9a0a5d3000003" },
+//     name: "Carol Williams",
+//     email: "carol@example.com",
+//     password: "MyPass789#",
+//     role: "editor",
+//     tenantId: { $oid: "66a7c0a701f1f1f1f1f1f101" },
+//   },
+//   {
+//     _id: { $oid: "64d01a1ef1c9a0a5d3000004" },
+//     name: "David Brown",
+//     email: "david@example.com",
+//     password: "ChangeMe123!",
+//     role: "moderator",
+//     tenantId: { $oid: "66a7c0a701f1f1f1f1f1f101" },
+//   },
+//   {
+//     _id: { $oid: "64d01a1ef1c9a0a5d3000005" },
+//     name: "Eve Davis",
+//     email: "eve@example.com",
+//     password: "StrongPass!99",
+//     role: "admin",
+//     tenantId: { $oid: "66a7c0a701f1f1f1f1f1f101" },
+//   },
+//   {
+//     _id: { $oid: "64d01a1ef1c9a0a5d3000006" },
+//     name: "Frank Miller",
+//     email: "frank@example.com",
+//     password: "Welcome123@",
+//     role: "user",
+//     tenantId: { $oid: "66a7c0a701f1f1f1f1f1f101" },
+//   },
+// ];
 
 const TasksPage: React.FC = () => {
   const {token, tenant} = useContext(AuthContext);
   // const token = localStorage.getItem('token');
   // const tenantId = localStorage.getItem('tenantId');
+  const tenantId = tenant?.id;
   const shouldskip = !token || !tenant?.id;
-  const { data: tasksData = [], isLoading, isError } = useGetTasksQuery(undefined, {
+  const { data: tasksData = [], isLoading: isLoadingTasks, isError } = useGetTasksQuery(undefined, {
     skip: shouldskip,
   });
   console.log("3. Data received in TasksPage component (tasksData):", tasksData);
+
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [isLoadingEmployees, setIsLoadingEmployees] = useState(true);
+
+  useEffect(() => {
+    const fetchEmployees = async () => {
+      if(!token || !tenantId) return;
+      try{
+        setIsLoadingEmployees(true);
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/employees`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "x-tenant-id": tenantId,
+          },
+        });
+        if(!response.ok){
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const employeesData = await response.json();
+        setEmployees(employeesData.data || []);
+      }catch(error){
+        console.error("Error fetch Employees", error);
+      }finally{
+        setIsLoadingEmployees(false);
+      }
+    };
+    fetchEmployees();
+  }, [])
   // console.log("--- RTK Query Hook Results ---");
   // console.log("Is Loading:", isLoading);
   // console.log("Is Error:", isError);
@@ -93,11 +138,15 @@ const TasksPage: React.FC = () => {
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   const [taskName, setTaskName] = useState("");
-  const [taskAssignedTo, setTaskAssignedTo] = useState("");
+  const [taskAssignedTo, setTaskAssignedTo] = useState<User>();
   const [taskDueDate, setTaskDueDate] = useState("");
   const [taskDescription, setTaskDescription] = useState("");
   const [taskStatus, setTaskStatus] = useState<Task["status"]>("open");
   const [taskPriority, setTaskPriority] = useState<Task["priority"]>("low");
+  useEffect(() => {
+  console.log("DEBUG 4: taskAssignedTo state has been updated to:", taskAssignedTo);
+}, [taskAssignedTo]);
+
 
   // useEffect(() => {
     // setTasks(tasks);
@@ -112,7 +161,7 @@ const TasksPage: React.FC = () => {
   useEffect(() => {
     if (editingTask) {
       setTaskName(editingTask.title);
-      setTaskAssignedTo( editingTask.assignedTo?._id || "");
+      setTaskAssignedTo( editingTask.assignedTo);
       setTaskDescription(editingTask.description || "");
       setTaskStatus(editingTask.status || "open");
       setTaskPriority(editingTask.priority || "low");
@@ -125,7 +174,7 @@ const TasksPage: React.FC = () => {
     setShowForm(false);
     setEditingTask(null);
     setTaskName("");
-    setTaskAssignedTo("");
+    setTaskAssignedTo(undefined);
     setTaskDescription("");
     setTaskStatus("open");
     setTaskPriority("low");
@@ -136,7 +185,7 @@ const TasksPage: React.FC = () => {
     e.preventDefault();
 
     const taskPayload = {
-      assignedTo: taskAssignedTo || users[0]._id.$oid, // Default to first user if not selected
+      assignedTo: taskAssignedTo?._id, // Default to first user if not selected
       title: taskName,
       description: taskDescription,
       status: taskStatus as Task["status"],
@@ -148,7 +197,7 @@ const TasksPage: React.FC = () => {
       if (editingTask) {
         await updateTask({ _id: editingTask._id, ...taskPayload });
       } else {
-        await addTask(taskPayload);
+        await addTask(taskPayload as any);
       }
       handleCloseForm();
     } catch (error) {
@@ -187,39 +236,42 @@ const TasksPage: React.FC = () => {
           (task.description?.toLowerCase().includes(lower) || false)
       );
     }
+    return result;
+    // return result.sort((a, b) => {
+    //   const statusOrder: Record<Task["status"], number> = {
+    //     open: 0,
+    //     "in-progress": 1,
+    //     completed: 2,
+    //   };
 
-    return result.sort((a, b) => {
-      const statusOrder: Record<Task["status"], number> = {
-        open: 0,
-        "in-progress": 1,
-        completed: 2,
-      };
+    //   const priorityOrder: Record<Task["priority"], number> = {
+    //     high: 3,
+    //     medium: 2,
+    //     low: 1,
+    //   };
 
-      const priorityOrder: Record<Task["priority"], number> = {
-        high: 3,
-        medium: 2,
-        low: 1,
-      };
+    //   if (statusOrder[a.status] !== statusOrder[b.status]) {
+    //     return statusOrder[b.status] - statusOrder[a.status];
+    //   }
 
-      if (statusOrder[a.status] !== statusOrder[b.status]) {
-        return statusOrder[b.status] - statusOrder[a.status];
-      }
+    //   const dateA = a.dueDate ? new Date(a.dueDate).getTime() : Infinity;
+    //   const dateB = b.dueDate ? new Date(b.dueDate).getTime() : Infinity;
+    //   if (dateA !== dateB) return dateA - dateB;
 
-      const dateA = a.dueDate ? new Date(a.dueDate).getTime() : Infinity;
-      const dateB = b.dueDate ? new Date(b.dueDate).getTime() : Infinity;
-      if (dateA !== dateB) return dateA - dateB;
+    //   if (priorityOrder[a.priority] !== priorityOrder[b.priority]) {
+    //     return priorityOrder[b.priority] - priorityOrder[a.priority];
+    //   }
 
-      if (priorityOrder[a.priority] !== priorityOrder[b.priority]) {
-        return priorityOrder[b.priority] - priorityOrder[a.priority];
-      }
-
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
+    //   return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    // });
   }, [tasksData , filterStatus, filterPriority, searchTerm]);
   // console.log("Filtered tasks to be rendered:", filteredAndSearchedTasks);
-  console.log("4. Final data to be rendered (filteredAndSearchedTasks):", filteredAndSearchedTasks);
+  // console.log("4. Final data to be rendered (filteredAndSearchedTasks):", filteredAndSearchedTasks);
+  // console.log("--- DEBUG: Employees data available for dropdown ---", employees);
+  console.log("Structure of tasks data:", filteredAndSearchedTasks);
 
-  if (isLoading) return <p>Loading tasks...</p>;
+
+  if (isLoadingTasks || isLoadingEmployees) return <p>Loading tasks...</p>;
   if (isError) return <p>Failed to load tasks.</p>;
 
   return (
@@ -307,7 +359,11 @@ const TasksPage: React.FC = () => {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>{editingTask ? "Edit Task" : "Add Task"}</DialogTitle>
+                <DialogDescription>
+                  Fill out the details for your task below.
+                </DialogDescription>
               </DialogHeader>
+              
               <form onSubmit={handleSubmitTask} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
@@ -326,21 +382,50 @@ const TasksPage: React.FC = () => {
                       Assigned To <span className="text-red-500">*</span>
                     </label>
                     <Select
-                      value={taskAssignedTo}
-                      onValueChange={(value) => setTaskAssignedTo(value)}
+                      value={taskAssignedTo?._id || ""}
+                      onValueChange={(value) => {
+                        console.log("DEBUG 1: Dropdown value changed. Selected ID:", value);
+                        const selectedEmployee = employees.find(emp => emp._id === value);
+                        console.log("DEBUG 2: Found employee object:", selectedEmployee);
+
+                        if (selectedEmployee) {
+                          setTaskAssignedTo({
+                            _id: selectedEmployee._id,
+                            name: selectedEmployee.name,
+                            email: selectedEmployee.email,
+                            role: selectedEmployee.role ?? "",
+                          });
+                          // console.log("DEBUG 3: Attempting to set state with:", newUserObject);
+                          // setTaskAssignedTo(newUserObject);
+
+                        } else {
+                                // console.log("DEBUG 3: Employee not found! Clearing selection.");
+
+                          setTaskAssignedTo(undefined);
+                        }
+                      }}
                       required
                     >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select User" />
+                      <SelectTrigger id="taskAssignedTo">
+                        <SelectValue placeholder="Select Employee" />
                       </SelectTrigger>
                       <SelectContent>
-                        {users.map((user) => (
+                        {/* {users.map((user) => (
                           <SelectItem key={user._id.$oid} value={user._id.$oid}>
                             {user.name}
                           </SelectItem>
-                        ))}
-                      </SelectContent>
+                        ))} */}
+                        {/* <SelectItem value="assign" disabled>Select Employee</SelectItem> */}
+                        {employees.map((employee) => {
+                         return <SelectItem key={employee._id} value={employee._id}>
+                            {employee.name}
+                          </SelectItem>
+                          })}
+                      </SelectContent>  
                     </Select>
+                    {/* {!taskAssignedTo && (
+                      <p className="text-red-500 text-xs mt-1">Please select an employee</p>
+                    )} */}
                   </div>
                   <div>
                     <label htmlFor="taskDueDate" className="block text-sm font-medium text-gray-700">
@@ -505,6 +590,9 @@ const TasksPage: React.FC = () => {
                 Status
               </th>
               <th scope="col" className="px-6 py-3">
+                Assigned By
+              </th>
+              <th scope="col" className="px-6 py-3">
                 Assigned To
               </th>
               <th scope="col" className="px-6 py-3">
@@ -513,8 +601,8 @@ const TasksPage: React.FC = () => {
               <th scope="col" className="px-6 py-3">
                 Due Date
               </th>
-              <th scope="col" className="px-6 py-3">
-                <span className="sr-only">Actions</span>
+              <th scope="col" className="px-6 py-3 pl-27">
+                <span className="">Actions</span>
               </th>
             </tr>
           </thead>
@@ -548,8 +636,15 @@ const TasksPage: React.FC = () => {
                     </span>
                   </td>
                   <td className="px-6 py-4">
-                    {users.find((u) => u._id.$oid === task.assignedTo?._id)?.name || "Unassigned"}
+                      {task.assignedBy?.name || 'N/A'}
+                  </td>
+
+                  <td className="px-6 py-4">
+                    {/* {users.find((u) => u._id.$oid === task.assignedTo?._id)?.name || "Unassigned"} */}
                     {/* {users.find((u) => u._id.$oid === task.assignedTo)?.name || "Unassigned"} */}
+                    {employees.find((emp) => emp._id === (typeof task.assignedTo === "string" ? task.assignedTo : task.assignedTo?._id))?.name || "Unassigned"}
+                    {/* {console.log(task.assignedTo?.name)} */}
+                    {/* {task.assignedTo?.name  || "Unassigned"} */}
                   </td>
                   <td className="px-6 py-4 capitalize">
                     {task.priority}
