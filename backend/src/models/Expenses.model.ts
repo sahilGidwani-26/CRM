@@ -12,6 +12,9 @@ export interface IExpense extends Document {
     expenseDate: Date;
     tenantId?: mongoose.Types.ObjectId;
     customerId?: mongoose.Types.ObjectId;
+    paidBy?: string;
+    status?: string;
+    notes?: string;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -28,8 +31,11 @@ const ExpenseSchema = new Schema<IExpense>(
             required: true,
         },
         expenseDate: { type: Date, required: true },
-        tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant' },
-        customerId: { type: Schema.Types.ObjectId, ref: 'Customer' },
+    tenantId: { type: Schema.Types.ObjectId, ref: 'Tenant' },
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer' },
+    paidBy: { type: String },
+        status: { type: String, enum: ['Pending', 'Approved', 'Reimbursed', 'Rejected', 'Paid'], default: 'Pending' },
+        notes: { type: String },
     },
     {
         timestamps: true,
