@@ -421,6 +421,9 @@ export default function QuotationDetailPage() {
       {quotation.poReceived && (
         <Button onClick={handleSendInvoice}>Send Invoice</Button>
       )}
+        <div>
+          <Button>Purchase Order Received</Button>
+        </div>
     </div>
   );
 }
