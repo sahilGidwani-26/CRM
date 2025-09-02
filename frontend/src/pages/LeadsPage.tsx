@@ -1891,7 +1891,7 @@ interface Customer {
   };
 }
 
-const API_BASE_URL = `${import.meta.env.VITE_API_URL}api/leads`;
+const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/leads`;
 const CUSTOMERS_API_URL = `${import.meta.env.VITE_API_URL}/api/customers`;
 const QUOTATIONS_API_URL = `${import.meta.env.VITE_API_URL}/api/quotations`;
 const CUSTOM_FIELDS_URL = `${import.meta.env.VITE_API_URL}/api/custom-fields?module=leads`;
