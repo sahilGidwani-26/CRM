@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Check, X, Download, Copy } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -88,7 +89,7 @@ export default function QuotationDetailPage() {
       <div className="grid grid-cols-2 gap-4 mb-6">
         <div>
           <label className="text-sm font-medium">Customer:</label>
-          <Input value={quotation.customerId.fixedFields.name} readOnly className="border rounded-md p-2 mt-1" />
+          <Input value={quotation.customerId?.fixedFields?.name} readOnly className="border rounded-md p-2 mt-1" />
         </div>
         <div>
           <label className="text-sm font-medium">Date:</label>
@@ -179,6 +180,9 @@ export default function QuotationDetailPage() {
           Send Invoice
         </Button>
       )}
+        <div>
+          <label className='font-bold'>Invoice Received:</label> <Checkbox></Checkbox>
+        </div>
     </div>
   );
 }
