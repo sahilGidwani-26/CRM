@@ -1443,7 +1443,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { Plus } from 'lucide-react';
+import { Eye, FilePenLine, Plus, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 // Error Boundary Component
 interface ErrorBoundaryProps {
@@ -1507,12 +1508,12 @@ interface Job {
   _id: string;
   tenantId: string;
   fixedFields: {
-    customer: Customer | string | null;
+    customer: Customer | null;
     source: string;
     referredBy?: string;
     serviceType: 'Carried by User' | 'Courier' | 'On Site' | 'Pickup';
     jobType: 'AMC' | 'Free' | 'No Warranty' | 'Return' | 'Warranty';
-    assignee: User | string | null;
+    assignee: User | null;
     status: 'open' | 'in-progress' | 'completed';
     title: string;
     description?: string;
@@ -1712,6 +1713,27 @@ export default function JobsPage() {
     setCustomerCustomFieldsState({});
     setCustomerTempCustomFields([]);
   };
+
+  const handleEdit = useCallback((job: Job) => {
+    setEditingJob(job);
+    setFixedFields({
+      title: job.fixedFields.title || '',
+      description: job.fixedFields.description || '',
+      customer: job.fixedFields.customer?._id || '',
+      source: job.fixedFields.source || '',
+      referredBy: job.fixedFields.referredBy || '',
+      serviceType: job.fixedFields.serviceType || 'On Site',
+      jobType: job.fixedFields.jobType || 'Warranty',
+      assignee: job.fixedFields.assignee?._id || '',
+      status: job.fixedFields.status || 'open',
+      priority: job.fixedFields.priority || 'medium',
+      dueDate: job.fixedFields.dueDate || '',
+      comments: job.fixedFields.comments || [],
+      serviceInfo: job.fixedFields.serviceInfo || {},
+    });
+    setCustomFieldsState(job.customFields || {});
+    setShowForm(true);
+  }, []);
 
   const handleSubmitJob = useCallback(
     async (e: React.FormEvent) => {
@@ -1935,18 +1957,46 @@ export default function JobsPage() {
     }
   };
 
+  // const filteredJobs = useMemo(() => {
+  //   let result = jobs || [];
+  //   const lowerCaseSearchTerm = searchTerm.toLowerCase().trim();
+  //   if (lowerCaseSearchTerm) {
+  //     result = result.filter((job) => {
+  //       const title = job.fixedFields.title || '';
+  //       const clientName = typeof job.fixedFields.customer === 'string'
+  //         ? clients.find((c) => c._id === job.fixedFields.customer)?.fixedFields?.name || ''
+  //         : job.fixedFields.customer?.fixedFields?.name || '';
+  //       const assigneeName = typeof job.fixedFields.assignee === 'string'
+  //         ? users.find((u) => u._id === job.fixedFields.assignee)?.name || ''
+  //         : job.fixedFields.assignee?.name || '';
+  //       const customFieldValues = Object.values(job.customFields || {}).join(' ').toLowerCase();
+  //       return (
+  //         title.toLowerCase().includes(lowerCaseSearchTerm) ||
+  //         clientName.toLowerCase().includes(lowerCaseSearchTerm) ||
+  //         assigneeName.toLowerCase().includes(lowerCaseSearchTerm) ||
+  //         customFieldValues.includes(lowerCaseSearchTerm)
+  //       );
+  //     });
+  //   }
+  //   return result.sort((a, b) => {
+  //     const statusOrder = { completed: 3, 'in-progress': 2, open: 1 };
+  //     return (
+  //       statusOrder[b.fixedFields.status] - statusOrder[a.fixedFields.status] ||
+  //       (a.fixedFields.dueDate ? new Date(a.fixedFields.dueDate).getTime() : Infinity) -
+  //       (b.fixedFields.dueDate ? new Date(b.fixedFields.dueDate).getTime() : Infinity)
+  //     );
+  //   });
+  // }, [jobs, searchTerm, users, clients]);
+
+
   const filteredJobs = useMemo(() => {
     let result = jobs || [];
     const lowerCaseSearchTerm = searchTerm.toLowerCase().trim();
     if (lowerCaseSearchTerm) {
       result = result.filter((job) => {
         const title = job.fixedFields.title || '';
-        const clientName = typeof job.fixedFields.customer === 'string'
-          ? clients.find((c) => c._id === job.fixedFields.customer)?.fixedFields?.name || ''
-          : job.fixedFields.customer?.fixedFields?.name || '';
-        const assigneeName = typeof job.fixedFields.assignee === 'string'
-          ? users.find((u) => u._id === job.fixedFields.assignee)?.name || ''
-          : job.fixedFields.assignee?.name || '';
+        const clientName = job.fixedFields.customer?.fixedFields?.name || '';
+        const assigneeName = job.fixedFields.assignee?.name || '';
         const customFieldValues = Object.values(job.customFields || {}).join(' ').toLowerCase();
         return (
           title.toLowerCase().includes(lowerCaseSearchTerm) ||
@@ -1956,15 +2006,8 @@ export default function JobsPage() {
         );
       });
     }
-    return result.sort((a, b) => {
-      const statusOrder = { completed: 3, 'in-progress': 2, open: 1 };
-      return (
-        statusOrder[b.fixedFields.status] - statusOrder[a.fixedFields.status] ||
-        (a.fixedFields.dueDate ? new Date(a.fixedFields.dueDate).getTime() : Infinity) -
-        (b.fixedFields.dueDate ? new Date(b.fixedFields.dueDate).getTime() : Infinity)
-      );
-    });
-  }, [jobs, searchTerm, users, clients]);
+    return result;
+  }, [jobs, searchTerm, clients, users]);
 
   const paginatedJobs = useMemo(() => {
     const startIndex = (page - 1) * pageSize;
@@ -1973,82 +2016,157 @@ export default function JobsPage() {
 
   const totalPages = useMemo(() => Math.ceil(filteredJobs.length / pageSize), [filteredJobs, pageSize]);
 
+  // const columns: ColumnDef<Job>[] = useMemo(
+  //   () => [
+  //     {
+  //       accessorKey: 'fixedFields.title',
+  //       header: 'Title',
+  //       cell: ({ row }) => row.original.fixedFields.title || 'N/A',
+  //     },
+  //     {
+  //       accessorKey: 'fixedFields.customer',
+  //       header: 'Customer',
+  //       cell: ({ row }) =>
+  //         typeof row.original.fixedFields.customer === 'object' && row.original.fixedFields.customer
+  //           ? row.original.fixedFields.customer.fixedFields.name
+  //           : 'No Customer',
+  //     },
+  //     {
+  //       accessorKey: 'fixedFields.assignee',
+  //       header: 'Assignee',
+  //       cell: ({ row }) =>
+  //         typeof row.original.fixedFields.assignee === 'object' && row.original.fixedFields.assignee
+  //           ? row.original.fixedFields.assignee.name
+  //           : 'Unassigned',
+  //     },
+  //     {
+  //       accessorKey: 'fixedFields.priority',
+  //       header: 'Priority',
+  //       cell: ({ row }) => (
+  //         <span
+  //           className={`px-2 py-0.5 text-xs font-semibold rounded-full ${row.original.fixedFields.priority === 'high'
+  //             ? 'bg-red-100 text-red-600'
+  //             : row.original.fixedFields.priority === 'medium'
+  //               ? 'bg-yellow-100 text-yellow-600'
+  //               : 'bg-gray-100 text-gray-600'
+  //             }`}
+  //         >
+  //           {row.original.fixedFields.priority || 'N/A'}
+  //         </span>
+  //       ),
+  //     },
+  //     {
+  //       accessorKey: 'fixedFields.status',
+  //       header: 'Status',
+  //       cell: ({ row }) => (
+  //         <span
+  //           className={`px-2 py-1 text-xs font-semibold rounded-sm ${row.original.fixedFields.status === 'completed'
+  //             ? 'bg-green-100 text-green-600'
+  //             : row.original.fixedFields.status === 'in-progress'
+  //               ? 'bg-yellow-100 text-yellow-600'
+  //               : 'bg-gray-100 text-gray-600'
+  //             }`}
+  //         >
+  //           {row.original.fixedFields.status || 'N/A'}
+  //         </span>
+  //       ),
+  //     },
+  //     {
+  //       accessorKey: 'fixedFields.dueDate',
+  //       header: 'Due Date',
+  //       cell: ({ row }) =>
+  //         row.original.fixedFields.dueDate
+  //           ? new Date(row.original.fixedFields.dueDate).toLocaleDateString()
+  //           : 'N/A',
+  //     },
+  //     // {
+  //     //   id: 'actions',
+  //     //   header: 'Actions',
+  //     //   cell: ({ row }) => (
+  //     //     <Button variant="outline" size="sm" onClick={() => setEditingJob(row.original)}>
+  //     //       <FilePenLine className="h-4 w-4" />
+  //     //     </Button>
+  //     //   ),
+  //     // },
+
+  //   ],
+  //   [clients, users]
+  // );
+
   const columns: ColumnDef<Job>[] = useMemo(
     () => [
       {
         accessorKey: 'fixedFields.title',
         header: 'Title',
-        cell: ({ row }) => row.original.fixedFields.title || 'N/A',
       },
       {
-        accessorKey: 'fixedFields.customer',
+        accessorKey: 'fixedFields.customer.fixedFields.name',
         header: 'Customer',
-        cell: ({ row }) =>
-          typeof row.original.fixedFields.customer === 'object' && row.original.fixedFields.customer
-            ? row.original.fixedFields.customer.fixedFields.name
-            : 'No Customer',
+        cell: ({ row }) => row.original.fixedFields.customer?.fixedFields?.name || 'N/A',
       },
       {
-        accessorKey: 'fixedFields.assignee',
+        accessorKey: 'fixedFields.assignee.name',
         header: 'Assignee',
-        cell: ({ row }) =>
-          typeof row.original.fixedFields.assignee === 'object' && row.original.fixedFields.assignee
-            ? row.original.fixedFields.assignee.name
-            : 'Unassigned',
-      },
-      {
-        accessorKey: 'fixedFields.priority',
-        header: 'Priority',
-        cell: ({ row }) => (
-          <span
-            className={`px-2 py-0.5 text-xs font-semibold rounded-full ${row.original.fixedFields.priority === 'high'
-              ? 'bg-red-100 text-red-600'
-              : row.original.fixedFields.priority === 'medium'
-                ? 'bg-yellow-100 text-yellow-600'
-                : 'bg-gray-100 text-gray-600'
-              }`}
-          >
-            {row.original.fixedFields.priority || 'N/A'}
-          </span>
-        ),
+        cell: ({ row }) => row.original.fixedFields.assignee?.name || 'N/A',
       },
       {
         accessorKey: 'fixedFields.status',
         header: 'Status',
-        cell: ({ row }) => (
-          <span
-            className={`px-2 py-1 text-xs font-semibold rounded-sm ${row.original.fixedFields.status === 'completed'
-              ? 'bg-green-100 text-green-600'
-              : row.original.fixedFields.status === 'in-progress'
-                ? 'bg-yellow-100 text-yellow-600'
-                : 'bg-gray-100 text-gray-600'
-              }`}
-          >
-            {row.original.fixedFields.status || 'N/A'}
-          </span>
-        ),
+      },
+      {
+        accessorKey: 'fixedFields.priority',
+        header: 'Priority',
       },
       {
         accessorKey: 'fixedFields.dueDate',
         header: 'Due Date',
-        cell: ({ row }) =>
-          row.original.fixedFields.dueDate
-            ? new Date(row.original.fixedFields.dueDate).toLocaleDateString()
-            : 'N/A',
+        cell: ({ row }) => row.original.fixedFields.dueDate ? new Date(row.original.fixedFields.dueDate).toLocaleDateString() : 'N/A',
       },
-      // {
-      //   id: 'actions',
-      //   header: 'Actions',
-      //   cell: ({ row }) => (
-      //     <Button variant="outline" size="sm" onClick={() => setEditingJob(row.original)}>
-      //       <FilePenLine className="h-4 w-4" />
-      //     </Button>
-      //   ),
-      // },
-      
+      {
+        id: 'actions',
+        header: 'Actions',
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2">
+            <Link to={`/jobs/${row.original._id}`}>
+              <Button variant="ghost" size="icon">
+                <Eye className="h-4 w-4" />
+              </Button>
+            </Link>
+            <Button variant="ghost" size="icon" onClick={() => handleEdit(row.original)}>
+              <FilePenLine className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" onClick={() => handleDelete(row.original._id)}>
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        ),
+      },
     ],
-    [clients, users]
+    [handleEdit] // Add handleEdit if it's defined as useCallback
   );
+
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this job? This action cannot be undone.')) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to delete job');
+      }
+
+      setJobs((prevJobs) => prevJobs.filter((job) => job._id !== id));
+      setError(null);
+    } catch (err: any) {
+      console.error('Delete error:', err);
+      setError(err.message || 'Failed to delete job');
+    }
+  };
 
   const table = useReactTable({
     data: paginatedJobs,
