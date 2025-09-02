@@ -161,14 +161,37 @@ const TasksPage: React.FC = () => {
   useEffect(() => {
     if (editingTask) {
       setTaskName(editingTask.title);
-      setTaskAssignedTo( editingTask.assignedTo);
+      const assignedToId = typeof editingTask.assignedTo === "string" ? editingTask.assignedTo : editingTask.assignedTo?._id;
+
+      if (assignedToId) {
+        // Find the full employee object from the employees list
+        const assignedEmployee = employees.find(
+          (emp) => emp._id === assignedToId
+        );
+
+        if (assignedEmployee) {
+          // Set the state with the found employee object to ensure consistency
+          setTaskAssignedTo({
+            _id: assignedEmployee._id,
+            name: assignedEmployee.name,
+            email: assignedEmployee.email,
+            role: assignedEmployee.role ?? "",
+          });
+        } else {
+          // If the assigned employee is not in the list, clear the selection
+          setTaskAssignedTo(undefined);
+        }
+      } else {
+        setTaskAssignedTo(undefined);
+      }
+      // setTaskAssignedTo( editingTask.assignedTo);
       setTaskDescription(editingTask.description || "");
       setTaskStatus(editingTask.status || "open");
       setTaskPriority(editingTask.priority || "low");
       setTaskDueDate(editingTask.dueDate?.slice(0, 10) || "");
       setShowForm(true);
     }
-  }, [editingTask]);
+  }, [editingTask, employees]);
 
   const handleCloseForm = () => {
     setShowForm(false);
@@ -184,8 +207,30 @@ const TasksPage: React.FC = () => {
   const handleSubmitTask = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const taskPayload = {
-      assignedTo: taskAssignedTo?._id, // Default to first user if not selected
+    // const taskPayload = {
+    //   assignedTo: taskAssignedTo?._id, // Default to first user if not selected
+    //   title: taskName,
+    //   description: taskDescription,
+    //   status: taskStatus as Task["status"],
+    //   priority: taskPriority as Task["priority"],
+    //   dueDate: taskDueDate,
+    // };
+
+    // try {
+    //   if (editingTask) {
+    //     await updateTask({ _id: editingTask._id, ...taskPayload });
+        type TaskPayload = {
+      assignedTo?: string;
+      title: string;
+      description: string;
+      status: Task["status"];
+      priority: Task["priority"];
+      dueDate: string;
+      assignedBy?: string; // Add assignedBy to the type
+    };
+
+    const taskPayload: TaskPayload = {
+      assignedTo: taskAssignedTo?._id,
       title: taskName,
       description: taskDescription,
       status: taskStatus as Task["status"],
@@ -195,7 +240,14 @@ const TasksPage: React.FC = () => {
 
     try {
       if (editingTask) {
-        await updateTask({ _id: editingTask._id, ...taskPayload });
+        // --- START: MODIFIED LOGIC ---
+        // If we are editing, we must preserve the original 'assignedBy' field.
+        const updatePayload = {
+          ...taskPayload,
+          assignedBy: editingTask.assignedBy?._id, // Keep the original assigner
+        };
+        await updateTask({ _id: editingTask._id, ...updatePayload });
+
       } else {
         await addTask(taskPayload as any);
       }
