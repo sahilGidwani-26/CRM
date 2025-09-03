@@ -3,6 +3,7 @@ import { FcGoogle } from 'react-icons/fc';
 import { FaGithub } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import {toast} from "react-toastify";
 
 interface RegisterPayload {
   companyName: string;
@@ -101,17 +102,21 @@ const Register: React.FC = () => {
       );
 
       if (response.data.success) {
+        toast.success(response.data.message || 'Registration successful!');
         localStorage.setItem('token', response.data.data!.token);
         localStorage.setItem('tenantId', response.data.data!.tenant.id);
         localStorage.setItem('userRole', response.data.data!.user.role);
         navigate('/dashboard');
       } else {
+        toast.error(response.data.message || 'Registration failed');
         setError(response.data.error || 'Registration failed');
       }
     } catch (err: any) {
       if (err.response?.status === 400) {
+        toast.error(err.response?.data?.message || 'Invalid input data. Please check your details.');
         setError('Invalid input data. Please check your details.');
       } else {
+        toast.error(err.response?.data?.message || 'An error occurred. Please try again.');
         setError('An error occurred. Please try again.');
       }
       console.error('Submission error:', err.response?.data || err.message);

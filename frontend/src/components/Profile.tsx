@@ -51,7 +51,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useUpdateUserMutation, useGetUserQuery } from '../redux/apis/userApi';
-import { toast } from 'react-hot-toast';
+import { toast } from 'react-toastify';
 
 // --- UI Components (No changes needed here) ---
 const Card = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
@@ -175,9 +175,9 @@ const ProfilePage = () => {
       }
       
       toast.success('Profile updated successfully!');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to update profile:', error);
-      toast.error('Failed to update profile. Please try again.');
+      toast.error(error.message || 'Failed to update profile. Please try again.');
     }
   };
 

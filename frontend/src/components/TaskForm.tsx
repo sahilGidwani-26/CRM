@@ -3,6 +3,7 @@ import API from '../services/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Alert from './Alert';
+import { toast } from 'react-toastify';
 
 export default function TaskForm() {
   const [title, setTitle] = useState('');
@@ -20,8 +21,10 @@ export default function TaskForm() {
       setTitle('');
       setCustomerId('');
       setStatus('Pending');
-    } catch {
+      toast.success('Task created successfully.');
+    } catch (err: any) {
       setErr('❌ Error adding task.');
+      toast.error(err.response?.data?.message || 'Failed to add task. Check server logs.');
     }
   };
 

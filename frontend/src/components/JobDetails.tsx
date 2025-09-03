@@ -574,6 +574,7 @@ import { Label } from './ui/label';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { toast } from 'react-toastify';
 
 // Interfaces (unchanged)
 interface CustomField {
@@ -717,6 +718,7 @@ export default function JobDetails() {
 
         setError(null);
       } catch (err: any) {
+        toast.error(err.message || 'Failed to load job details');
         setError(err.message || 'Failed to load job details');
       } finally {
         setLoading(false);
@@ -760,6 +762,7 @@ export default function JobDetails() {
       if (!response.ok) throw new Error((await response.json()).message || 'Failed to update job');
 
       const updatedData = await response.json();
+      toast.success(updatedData.message || 'Job updated successfully');
       setJob(updatedData.job);
       setFixedFields({
         ...updatedData.job.fixedFields,
@@ -770,6 +773,7 @@ export default function JobDetails() {
       setEditMode(false);
       setError(null);
     } catch (err: any) {
+      toast.error(err.message || 'Failed to update job');
       setError(err.message || 'Failed to update job');
     }
   };

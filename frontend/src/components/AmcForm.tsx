@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
 import type { AMC } from "@/types/amc";
+import { toast } from "react-toastify";
 
 interface AmcFormProps {
   token: string | null; // Allow null
@@ -51,22 +52,26 @@ export default function AmcForm({ token, editingAMC, onClose, onSave }: AmcFormP
     setFormError(null);
 
     if (!token) {
+      toast.info("Authentication token is missing.");
       setFormError("Authentication token is missing.");
       return;
     }
 
     if (!contractNumber.trim() || !customername.trim() || !startDate || !endDate || !price.trim()) {
+      toast.info("All required fields must be filled.");
       setFormError("All required fields must be filled.");
       return;
     }
 
     if (new Date(endDate) < new Date(startDate)) {
+      toast.info("End Date must be after Start Date.");
       setFormError("End Date must be after Start Date.");
       return;
     }
 
     const priceNum = parseFloat(price);
     if (isNaN(priceNum) || priceNum <= 0) {
+      toast.info("Price must be a positive number.");
       setFormError("Price must be a positive number.");
       return;
     }
@@ -98,8 +103,10 @@ export default function AmcForm({ token, editingAMC, onClose, onSave }: AmcFormP
         });
       }
       onSave(response.data.amc);
+      toast.success("AMC saved successfully.");
     } catch (err: any) {
       setFormError(err.response?.data?.message || "Failed to save AMC");
+      toast.error(err.response?.data?.message || "Failed to save AMC");
     } finally {
       setSaving(false);
     }
