@@ -524,42 +524,62 @@ export default function ExpensesPage() {
                     </div>
                     <div>
                       <label htmlFor="expenseAmount" className={labelStyle}>
-                        Amount ($) <span className="text-red-500">*</span>
+                        Amount (₹) <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="number"
                         id="expenseAmount"
                         value={expenseAmount}
                         onChange={(e) => setExpenseAmount(e.target.value)}
-                        placeholder="e.g., 50.00"
+                        placeholder="e.g., 500.00"
                         className={inputStyle}
                         step="0.01"
                         required
                         min="0"
                       />
                     </div>
-                    <div>
-                      <label htmlFor="expensePaidBy" className={labelStyle}>
-                        Paid By <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        id="expensePaidBy"
-                        value={expensePaidBy}
-                        onChange={(e) => setExpensePaidBy(e.target.value)}
-                        className={inputStyle}
-                        required
-                      >
-                        <option value="">Select Payer</option>
-                        {employeeNames.length === 0 ? (
-                          <option value="" disabled>No employees found</option>
-                        ) : (
-                          employeeNames.map((payer) => (
-                            <option key={payer} value={payer}>
-                              {payer}
-                            </option>
-                          ))
-                        )}
-                      </select>
+                    <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div>
+                        <label htmlFor="expensePaidBy" className={labelStyle}>
+                          Paid By <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          id="expensePaidBy"
+                          value={expensePaidBy}
+                          onChange={(e) => setExpensePaidBy(e.target.value)}
+                          className={inputStyle}
+                          required
+                        >
+                          <option value="">Select Payer</option>
+                          {employeeNames.length === 0 ? (
+                            <option value="" disabled>No employees found</option>
+                          ) : (
+                            employeeNames.map((payer) => (
+                              <option key={payer} value={payer}>
+                                {payer}
+                              </option>
+                            ))
+                          )}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="expenseStatus" className={labelStyle}>
+                          Status <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          id="expenseStatus"
+                          value={expenseStatus}
+                          onChange={(e) => setExpenseStatus(e.target.value as Expense["status"])}
+                          className={inputStyle}
+                          required
+                        >
+                          <option value="Pending">Pending</option>
+                          <option value="Approved">Approved</option>
+                          <option value="Reimbursed">Reimbursed</option>
+                          <option value="Rejected">Rejected</option>
+                          <option value="Paid">Paid</option>
+                        </select>
+                      </div>
                     </div>
                     <div className="md:col-span-2">
                       <label
@@ -576,25 +596,6 @@ export default function ExpensesPage() {
                         className={`${inputStyle} min-h-[60px]`}
                         required
                       />
-                    </div>
-                    <div className="md:col-span-2">
-                      <label htmlFor="expenseStatus" className={labelStyle}>
-                        Status
-                      </label>
-                      <select
-                        id="expenseStatus"
-                        value={expenseStatus}
-                        onChange={(e) =>
-                          setExpenseStatus(e.target.value as Expense["status"])
-                        }
-                        className={inputStyle}
-                      >
-                        <option value="Pending">Pending</option>
-                        <option value="Approved">Approved</option>
-                        <option value="Reimbursed">Reimbursed</option>
-                        <option value="Rejected">Rejected</option>
-                        <option value="Paid">Paid</option>
-                      </select>
                     </div>
                     <div className="md:col-span-2">
                       <label htmlFor="expenseNotes" className={labelStyle}>
@@ -671,7 +672,7 @@ export default function ExpensesPage() {
                         {expense.status}
                       </span>
                     </td>
-                    <td className="px-4 py-2 text-sm font-bold text-gray-900">${expense.amount.toFixed(2)}</td>
+                    <td className="px-4 py-2 text-sm font-bold text-gray-900">₹{expense.amount.toFixed(2)}</td>
                     <td className="px-4 py-2 text-sm">{expense.notes || '-'}</td>
                     <td className="px-4 py-2 text-sm">
                       <span className="flex flex-row items-center gap-2">
