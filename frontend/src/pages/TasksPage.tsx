@@ -24,6 +24,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { AuthContext } from "@/contexts/AuthContext";
 import { DialogDescription } from "@radix-ui/react-dialog";
+import { FaEdit, FaRegEye } from "react-icons/fa";
+import { MdDelete } from "react-icons/md";
+
 
 //Adding employee interface
 interface Employee {
@@ -136,6 +139,8 @@ const TasksPage: React.FC = () => {
 
   const [showForm, setShowForm] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [viewingTask, setViewingTask] = useState<Task | null>(null); // New state for view dialog
+
 
   const [taskName, setTaskName] = useState("");
   const [taskAssignedTo, setTaskAssignedTo] = useState<User>();
@@ -161,14 +166,37 @@ const TasksPage: React.FC = () => {
   useEffect(() => {
     if (editingTask) {
       setTaskName(editingTask.title);
-      setTaskAssignedTo( editingTask.assignedTo);
+      const assignedToId = typeof editingTask.assignedTo === "string" ? editingTask.assignedTo : editingTask.assignedTo?._id;
+
+      if (assignedToId) {
+        // Find the full employee object from the employees list
+        const assignedEmployee = employees.find(
+          (emp) => emp._id === assignedToId
+        );
+
+        if (assignedEmployee) {
+          // Set the state with the found employee object to ensure consistency
+          setTaskAssignedTo({
+            _id: assignedEmployee._id,
+            name: assignedEmployee.name,
+            email: assignedEmployee.email,
+            role: assignedEmployee.role ?? "",
+          });
+        } else {
+          // If the assigned employee is not in the list, clear the selection
+          setTaskAssignedTo(undefined);
+        }
+      } else {
+        setTaskAssignedTo(undefined);
+      }
+      // setTaskAssignedTo( editingTask.assignedTo);
       setTaskDescription(editingTask.description || "");
       setTaskStatus(editingTask.status || "open");
       setTaskPriority(editingTask.priority || "low");
       setTaskDueDate(editingTask.dueDate?.slice(0, 10) || "");
       setShowForm(true);
     }
-  }, [editingTask]);
+  }, [editingTask, employees]);
 
   const handleCloseForm = () => {
     setShowForm(false);
@@ -184,8 +212,30 @@ const TasksPage: React.FC = () => {
   const handleSubmitTask = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const taskPayload = {
-      assignedTo: taskAssignedTo?._id, // Default to first user if not selected
+    // const taskPayload = {
+    //   assignedTo: taskAssignedTo?._id, // Default to first user if not selected
+    //   title: taskName,
+    //   description: taskDescription,
+    //   status: taskStatus as Task["status"],
+    //   priority: taskPriority as Task["priority"],
+    //   dueDate: taskDueDate,
+    // };
+
+    // try {
+    //   if (editingTask) {
+    //     await updateTask({ _id: editingTask._id, ...taskPayload });
+        type TaskPayload = {
+      assignedTo?: string;
+      title: string;
+      description: string;
+      status: Task["status"];
+      priority: Task["priority"];
+      dueDate: string;
+      assignedBy?: string; // Add assignedBy to the type
+    };
+
+    const taskPayload: TaskPayload = {
+      assignedTo: taskAssignedTo?._id,
       title: taskName,
       description: taskDescription,
       status: taskStatus as Task["status"],
@@ -195,7 +245,14 @@ const TasksPage: React.FC = () => {
 
     try {
       if (editingTask) {
-        await updateTask({ _id: editingTask._id, ...taskPayload });
+        // --- START: MODIFIED LOGIC ---
+        // If we are editing, we must preserve the original 'assignedBy' field.
+        const updatePayload = {
+          ...taskPayload,
+          assignedBy: editingTask.assignedBy?._id, // Keep the original assigner
+        };
+        await updateTask({ _id: editingTask._id, ...updatePayload });
+
       } else {
         await addTask(taskPayload as any);
       }
@@ -578,6 +635,71 @@ const TasksPage: React.FC = () => {
             ))
           )}
         </div> */}
+        {/* View Task Dialog */}
+        {viewingTask && (
+          <Dialog open={!!viewingTask} onOpenChange={(isOpen) => !isOpen && setViewingTask(null)}>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Task Details</DialogTitle>
+                <DialogDescription>
+                  Viewing all details for the selected task.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 py-4 text-sm">
+                <div>
+                  <h4 className="font-semibold text-gray-800">Title</h4>
+                  <p className="text-gray-600">{viewingTask.title}</p>
+                </div>
+                <div>
+                  <h4 className="font-semibold text-gray-800">Description</h4>
+                  <p className="text-gray-600 whitespace-pre-wrap">
+                    {viewingTask.description || "No description provided."}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <h4 className="font-semibold text-gray-800">Assigned To</h4>
+                    <p className="text-gray-600">
+                      {employees.find((emp) => emp._id === (typeof viewingTask.assignedTo === "string" ? viewingTask.assignedTo : viewingTask.assignedTo?._id))?.name || "Unassigned"}
+                    </p>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-gray-800">Assigned By</h4>
+                    <p className="text-gray-600">{viewingTask.assignedBy?.name || "N/A"}</p>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-gray-800">Status</h4>
+                    <p className="text-gray-600 capitalize">{viewingTask.status.replace('-', ' ')}</p>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-gray-800">Priority</h4>
+                    <p className="text-gray-600 capitalize">{viewingTask.priority}</p>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-gray-800">Due Date</h4>
+                    <p className="text-gray-600">
+                      {viewingTask.dueDate
+                        ? new Date(viewingTask.dueDate).toLocaleDateString("en-IN" , {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          timeZone: 'Asia/Kolkata'
+                        }): "No Due Date"
+                      }
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setViewingTask(null)}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
         {/* Start of replacement code */}
       <div className="relative overflow-x-auto border shadow-sm sm:rounded-lg">
         <table className="w-full text-sm text-left text-gray-500">
@@ -661,20 +783,29 @@ const TasksPage: React.FC = () => {
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex gap-2 justify-end">
+                      
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => setEditingTask(task)}
                       >
-                        Edit
+                        <FaEdit />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setViewingTask(task)}
+                      >
+                        <FaRegEye />
                       </Button>
                       <Button
                         variant="destructive"
                         size="sm"
                         onClick={() => handleDeleteTask(task._id)}
                       >
-                        Delete
+                        <MdDelete />
                       </Button>
+                      
                     </div>
                   </td>
                 </tr>

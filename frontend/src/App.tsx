@@ -23,6 +23,7 @@ import QuotationPrint from './pages/QuotationPrint';
 import QuotationDetail from './pages/QuotationDetail';
 import Profile from './components/Profile';
 import QuotationDetailPage from './pages/QuoationDetailPage';
+import JobDetails from './components/JobDetails';
 
 export default function App() {
   const defaultOpen = Cookies.get('sidebar_state') === 'true';
@@ -100,6 +101,7 @@ function AppRoutes() {
       <Route path="/register" element={<Register />} />
       <Route path="/dashboard" element={token ? <Dashboard /> : <Navigate to="/login" replace />} />
       <Route path="/jobs" element={token ? <JobsPage /> : <Navigate to="/login" replace />} />
+      <Route path="/jobs/:id" element={token ? <JobDetails />  : <Navigate to="/login" replace />} />
       <Route path="/amc" element={token ? <AmcPage /> : <Navigate to="/login" replace />} />
       <Route path="/customers" element={token ? <CustomersPage /> : <Navigate to="/login" replace />} />
       <Route path="/sales" element={token ? <SalesPage /> : <Navigate to="/login" replace />} />
