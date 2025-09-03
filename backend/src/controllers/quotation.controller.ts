@@ -1173,6 +1173,7 @@ export const generatePdf = async (req: Request, res: Response) => {
 
     let pdfUrl = quotation.pdfUrl;
     if (!pdfUrl) {
+      console.log("PDF URL: ",pdfUrl);
       const pdfBuffer = await generateQuotationPDF(quotation, tenant);
       pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
       console.log("Tenant ID: ", quotation.tenantId.toString());
