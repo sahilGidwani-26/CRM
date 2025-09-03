@@ -6,6 +6,10 @@ import Quotation from "../models/Quotation.model";
 const EMAIL_APP_PASSWORD = process.env.EMAIL_APP_PASSWORD;
 const EMAIL_USER = process.env.EMAIL_USER;
 
+if (!EMAIL_USER) {
+  throw new Error("EMAIL_USER environment variable is not set.");
+}
+
 if (!EMAIL_APP_PASSWORD) {
   throw new Error("EMAIL_APP_PASSWORD environment variable is not set.");
 }

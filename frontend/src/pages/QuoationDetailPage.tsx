@@ -198,6 +198,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Check, X, Download, Copy } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -422,7 +423,9 @@ export default function QuotationDetailPage() {
         <Button onClick={handleSendInvoice}>Send Invoice</Button>
       )}
         <div>
+          <label className='font-bold'>Invoice Received:</label> <Checkbox></Checkbox>
           <Button>Purchase Order Received</Button>
+          <label className='font-bold'>Invoice Received:</label> <Checkbox></Checkbox>
         </div>
     </div>
   );

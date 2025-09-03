@@ -21,7 +21,6 @@ import AmcPage from './pages/AMCPage';
 import LeadsPage from './pages/LeadsPage';
 import QuotationPrint from './pages/QuotationPrint';
 import QuotationDetail from './pages/QuotationDetail';
-import Profile from './components/Profile';
 import QuotationDetailPage from './pages/QuoationDetailPage';
 import ProfilePage from './components/Profile';
 import JobDetails from './components/JobDetails';
