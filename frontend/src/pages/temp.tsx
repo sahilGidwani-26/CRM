@@ -90,7 +90,7 @@ export default function QuotationDetail() {
           setPdfUrl(pdfResponse.data.data.pdfUrl);
         }
 
-        const inventoryResponse = await axios.get('http://localhost:5000/api/inventory', { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } })
+        const inventoryResponse = await axios.get(`${import.meta.env.VITE_API_URL}/api/inventory`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } })
         setInventory(inventoryResponse.data.inventory);
 
       } catch (err: any) {

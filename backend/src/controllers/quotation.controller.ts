@@ -1033,13 +1033,13 @@ export const sendQuotation = async (req: Request, res: Response) => {
         path: 'customerId',
         model: 'Customer',
         select: 'fixedFields',
-        match: { $expr: { $eq: ['$category', 'jobs'] } },
+        // match: { $expr: { $eq: ['$category', 'jobs'] } },
       },
       {
         path: 'leadId',
         model: 'Lead',
         select: 'fixedFields',
-        match: { $expr: { $eq: ['$category', 'leads'] } },
+        // match: { $expr: { $eq: ['$category', 'leads'] } },
       },
       {
         path: 'items.inventoryId',
@@ -1055,24 +1055,30 @@ export const sendQuotation = async (req: Request, res: Response) => {
     if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
       return errorResponse(res, null, 'Quotation not found', 404);
     }
+    console.log("===========================Quotation Found===========================");
 
     const tenant = await TenantModel.findById(quotation.tenantId);
     if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
+    console.log("===========================Tenant Found===========================");
 
     const recipient = quotation.category === 'jobs' ? quotation.customerId : quotation.leadId;
     if (!recipient || !(isCustomer(recipient) || isLead(recipient))) {
       return errorResponse(res, null, `${quotation.category === 'jobs' ? 'Customer' : 'Lead'} data not found`, 404);
     }
+    console.log("===========================Data Found===========================")
 
     if (!recipient.fixedFields.email) {
       return errorResponse(res, null, `${quotation.category === 'jobs' ? 'Customer' : 'Lead'} email not provided`, 400);
     }
+    console.log("===========================Email Provided===========================")
 
     let pdfUrl = quotation.pdfUrl;
     let pdfPath: string | null = null;
     if (!pdfUrl) {
       const pdfBuffer = await generateQuotationPDF(quotation, tenant);
+      console.log("===========================PDF Generated===========================");
       pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
+      console.log("===========================PDF Generated===========================");
       pdfPath = path.join(__dirname, "../uploads/Quotations", quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
       if (!pdfUrl.startsWith('http')) {
         logger.error(`Invalid PDF URL generated: ${pdfUrl}`);
@@ -1084,11 +1090,11 @@ export const sendQuotation = async (req: Request, res: Response) => {
       pdfPath = path.join(__dirname, "../uploads/Quotations", quotation.tenantId.toString(), `${quotation.quotationNumber}.pdf`);
     }
 
-    console.log(`Checking PDF at: ${pdfPath}`);
-    if (!fs.existsSync(pdfPath)) {
-      logger.error(`PDF file not found at: ${pdfPath}`);
-      return errorResponse(res, null, 'PDF file not found', 404);
-    }
+    // console.log(`Checking PDF at: ${pdfPath}`);
+    // if (!fs.existsSync(pdfPath)) {
+    //   logger.error(`PDF file not found at: ${pdfPath}`);
+    //   return errorResponse(res, null, 'PDF file not found', 404);
+    // }
 
     quotation.status = 'sent';
     await quotation.save();
@@ -1096,8 +1102,8 @@ export const sendQuotation = async (req: Request, res: Response) => {
     const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
-        user: process.env.EMAIL_USER || 'laxmanjadhavjl@gmail.com',
-        pass: process.env.EMAIL_PASS || 'tqyeozjjslxwzsyz',
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_APP_PASSWORD,
       },
     });
 
@@ -1112,7 +1118,9 @@ export const sendQuotation = async (req: Request, res: Response) => {
         to: recipient.fixedFields.email,
         subject: `Quotation ${quotation.quotationNumber}`,
         text: `Dear ${recipient.fixedFields.name},\n\nPlease find attached your quotation.\n\nView online: ${req.protocol}://${req.get('host')}/quotation/${id}\nDownload PDF: ${pdfUrl}`,
-        attachments: [{ filename: `${quotation.quotationNumber}.pdf`, path: pdfPath }],
+        // attachments: [{ filename: `${quotation.quotationNumber}.pdf`, path: pdfPath }],
+        attachments: [{ filename: `${quotation.quotationNumber}.pdf`, path: pdfUrl }]
+
       });
       logger.info(`Email sent: ${info.messageId}`);
     } catch (emailError: any) {
@@ -1156,21 +1164,22 @@ export const generatePdf = async (req: Request, res: Response) => {
     const quotation = await Quotation.findById(id)
       .populate(populateOptions)
       .exec();
-
-    if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
-      return errorResponse(res, null, 'Quotation not found', 404);
-    }
-
-    const tenant = await TenantModel.findById(quotation.tenantId);
-    if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
-
-    // const recipient = quotation.category === 'jobs' ? quotation.customerId : quotation.leadId;
-    // if (!recipient || !(isCustomer(recipient) || isLead(recipient))) {
+      
+      if (!quotation || quotation.tenantId.toString() !== req.tenant?._id.toString()) {
+        return errorResponse(res, null, 'Quotation not found', 404);
+      }
+      
+      const tenant = await TenantModel.findById(quotation.tenantId);
+      if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
+      
+      // const recipient = quotation.category === 'jobs' ? quotation.customerId : quotation.leadId;
+      // if (!recipient || !(isCustomer(recipient) || isLead(recipient))) {
     //   return errorResponse(res, null, `${quotation.category === 'jobs' ? 'Customer' : 'Lead'} data not found`, 404);
     // }
-
+    console.log(quotation);
     let pdfUrl = quotation.pdfUrl;
     if (!pdfUrl) {
+      console.log("PDF URL: ",pdfUrl);
       const pdfBuffer = await generateQuotationPDF(quotation, tenant);
       pdfUrl = await storePDF(pdfBuffer, quotation.quotationNumber, quotation.tenantId.toString());
       console.log("Tenant ID: ", quotation.tenantId.toString());
@@ -1189,3 +1198,25 @@ export const generatePdf = async (req: Request, res: Response) => {
     return errorResponse(res, error, 'Failed to generate PDF', 500);
   }
 };
+
+export const getQuotationByNumber = async (req: Request, res: Response) => {
+  try {
+    const { quotationNumber } = req.params;
+    
+    const tenantId = req.tenant?._id?.toString();
+    
+    const quotation = await Quotation.findOne({
+      quotationNumber,
+      tenantId: tenantId 
+    })
+      .populate('customerId items.inventoryId')
+      .exec();
+
+    if (!quotation) return errorResponse(res, null, 'Quotation not found', 404);
+
+    return successResponse(res, quotation, 'Quotation fetched successfully', 200);
+
+  } catch (error: any) {
+    return errorResponse(res, error, 'Failed to fetch quuuuotation', 500);
+  }
+}

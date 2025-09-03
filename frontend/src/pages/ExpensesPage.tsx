@@ -1,12 +1,20 @@
 // src/pages/ExpensesPage.tsx
-import { useState, useCallback, useMemo, useEffect } from "react";
-import { useContext } from "react";
-import { AuthContext } from "../contexts/AuthContext";
+import { useState, useCallback, useMemo, useEffect } from "react"
 
 // Define the Expense interface
 interface Expense {
   _id: string;
   name: string;
+  // date: string;
+//import { useState, useCallback, useMemo, useEffect } from "react";
+//import { useContext } from "react";
+//import { AuthContext } from "../contexts/AuthContext";
+
+// Define the Expense interface
+//interface Expense {
+//  id: string;
+//  name: string;
+
   category: string;
   description?: string;
   amount: number;
@@ -188,6 +196,16 @@ export default function ExpensesPage() {
         const savedExpense: Expense = responseData.result;
         if (editingExpense) {
           setExpenses((prev) =>
+        //if (!response.ok) throw new Error("Failed to save expense");
+
+        //const data = await response.json();
+        //const savedExpense: Expense = data.result;
+
+        // const responseData = await response.json();
+        // const savedExpense: Expense = responseData.result;
+        
+        //if (editingExpense) {
+        //  setExpenses((prev) => 
             prev.map((exp) => (exp._id === savedExpense._id ? savedExpense : exp))
           );
         } else {
@@ -237,6 +255,7 @@ export default function ExpensesPage() {
           const data = await response.json();
           console.log('Delete expense API response:', data);
           if (!response.ok) throw new Error(data.message || "Failed to delete");
+          // if (!response.ok) throw new Error("Failed to delete");
           setExpenses((prev) => prev.filter((exp) => exp._id !== id));
           if (editingExpense?._id === id) {
             handleCloseForm();
@@ -641,6 +660,7 @@ export default function ExpensesPage() {
                     <td className="px-4 py-2 text-sm">{expense.expenseDate ? new Date(expense.expenseDate).toLocaleDateString("en-US", { timeZone: "UTC" }) : '-'}</td>
                     <td className="px-4 py-2 text-sm">
                       <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${expense.status === "Pending"
+
                         ? "bg-yellow-100 text-yellow-800"
                         : expense.status === "Approved"
                           ? "bg-blue-100 text-blue-800"
@@ -678,6 +698,7 @@ export default function ExpensesPage() {
               )}
             </tbody>
           </table>
+
         </div>
       </div>
     </div>

@@ -105,6 +105,7 @@ import SalesOrder from '../src/models/SalesOrder.model'; // Assuming you have th
 import CustomerModel from '../src/models/Customer.model';
 import LeadModel from '../src/models/Lead.model';
 import JobsModel from '../src/models/Jobs.model'
+import TaskModel from '../src/models/Task.model';
 dotenv.config();
 
 const runFix = async () => {
@@ -124,8 +125,8 @@ const runFix = async () => {
 
     //  await CustomerModel.deleteMany({});
 
-    await JobsModel.deleteMany({});
-    console.log('All entries from the Customers collection deleted');
+    await TaskModel.deleteMany({});
+    console.log('All entries from the TaskModel collection deleted');
 
     // Deleting all entries from the 'salesorder' collection
     // await SalesOrder.deleteMany({});

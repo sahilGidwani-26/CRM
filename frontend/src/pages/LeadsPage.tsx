@@ -1891,11 +1891,11 @@ interface Customer {
   };
 }
 
-const API_BASE_URL = 'http://localhost:5000/api/leads';
-const CUSTOMERS_API_URL = 'http://localhost:5000/api/customers';
-const QUOTATIONS_API_URL = 'http://localhost:5000/api/quotations';
-const CUSTOM_FIELDS_URL = 'http://localhost:5000/api/custom-fields?module=leads';
-const USERS_API_URL = 'http://localhost:5000/api/employees/';
+const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/leads`;
+const CUSTOMERS_API_URL = `${import.meta.env.VITE_API_URL}/api/customers`;
+const QUOTATIONS_API_URL = `${import.meta.env.VITE_API_URL}/api/quotations`;
+const CUSTOM_FIELDS_URL = `${import.meta.env.VITE_API_URL}/api/custom-fields?module=leads`;
+const USERS_API_URL = `${import.meta.env.VITE_API_URL}/api/employees/`;
 
 export default function LeadsPage() {
   const { token } = useContext(AuthContext);

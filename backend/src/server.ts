@@ -19,11 +19,13 @@ import employeeRoutes from './routes/employee.route';
 import jobRoutes from './routes/job.route';
 import customFieldRoutes from './routes/customField.routes';
 import dashboardRoutes from './routes/dashboard';
+import userRoutes from './routes/user.route'
 import { errorMiddleware } from './middleware/error.middleware';
 import { setupCronJobs } from './utils/cron';
 import fs from 'fs';
 import path from 'path';
 import './smtpServer';
+import "./utils/emailListener";
 
 // dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -49,7 +51,7 @@ app.use(
 
 app.use(cors());
 app.use(express.json());
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+// app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 
 // const uploadsPath = '/media/hdd/thepro/induxCRM/backend/uploads';
@@ -79,6 +81,7 @@ app.use('/api/sales-orders', salesOrderRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/amcs', amcRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/users', userRoutes);
 app.use('/api/superadmin', superadminRoutes);
 app.use('/api/expenses', expensesRoutes);
 app.use('/api/employees', employeeRoutes);

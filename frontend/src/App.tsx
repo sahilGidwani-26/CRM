@@ -23,6 +23,8 @@ import QuotationPrint from './pages/QuotationPrint';
 import QuotationDetail from './pages/QuotationDetail';
 import Profile from './components/Profile';
 import QuotationDetailPage from './pages/QuoationDetailPage';
+import ProfilePage from './components/Profile';
+import JobDetails from './components/JobDetails';
 
 export default function App() {
   const defaultOpen = Cookies.get('sidebar_state') === 'true';
@@ -100,6 +102,7 @@ function AppRoutes() {
       <Route path="/register" element={<Register />} />
       <Route path="/dashboard" element={token ? <Dashboard /> : <Navigate to="/login" replace />} />
       <Route path="/jobs" element={token ? <JobsPage /> : <Navigate to="/login" replace />} />
+      <Route path="/jobs/:id" element={token ? <JobDetails />  : <Navigate to="/login" replace />} />
       <Route path="/amc" element={token ? <AmcPage /> : <Navigate to="/login" replace />} />
       <Route path="/customers" element={token ? <CustomersPage /> : <Navigate to="/login" replace />} />
       <Route path="/sales" element={token ? <SalesPage /> : <Navigate to="/login" replace />} />
@@ -111,7 +114,7 @@ function AppRoutes() {
       <Route path="/leads" element={token ? <LeadsPage /> : <Navigate to="/login" replace />} />
       <Route path="/expenses" element={token ? <ExpensesPage /> : <Navigate to="/login" replace />} />
       <Route path="/quotations/quotationsdetails/:id" element={token ? <QuotationDetailPage /> : <Navigate to="/login" replace />} />
-      <Route path="/profile" element={token ? <Profile /> : <Navigate to="/login" replace />} />
+      <Route path="/profile" element={token ? <ProfilePage /> : <Navigate to="/login" replace />} />
       <Route path="/logout" element={<Navigate to="/login" replace state={{ logout: true }} />} />
       <Route path="/account" element={token ? <div>Account Page</div> : <Navigate to="/login" replace />} />
       <Route path="/download-app" element={token ? <div>Download App Page</div> : <Navigate to="/login" replace />} />

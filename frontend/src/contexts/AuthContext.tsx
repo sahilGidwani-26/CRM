@@ -1,5 +1,13 @@
-import { createContext, useState, useEffect, type ReactNode, useRef } from 'react';
+import { createContext, useState, useEffect, type ReactNode, useRef, useContext } from 'react';
 import { type Tenant } from '@/types/tenant';
+
+interface User {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  role: 'admin' | 'employee';
+}
 
 interface AuthContextType {
   token: string | null;
@@ -8,6 +16,8 @@ interface AuthContextType {
   setTenant: (tenant: Tenant | null) => void;
   userType: 'admin' | 'employee' | null;
   setUserType: (userType: 'admin' | 'employee' | null) => void;
+  user: User | null; // Changed from userType to the full user object
+  setUser: (user: User | null) => void; // Added setUser for profile page updates
   isLoading: boolean;
 }
 
@@ -18,6 +28,8 @@ export const AuthContext = createContext<AuthContextType>({
   setTenant: () => {},
   userType: null,
   setUserType: () => {},
+  user: null,
+  setUser: () => {},
   isLoading: true,
 });
 
@@ -29,7 +41,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [token, setToken] = useState<string | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [userType, setUserType] = useState<'admin' | 'employee' | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
 
   //create a ref to track if this is the initial component mount
   const isInitialMount = useRef(true);
@@ -44,6 +58,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           setToken(parsed.data.token);
           setTenant(parsed.data.tenant);
           setUserType(parsed.data.user.userType);
+          setUser(parsed.data.user); // Save the entire user object
           // Ensure localStorage is consistent
           // localStorage.setItem('token', parsed.data.token);
           // localStorage.setItem('tenant', JSON.stringify(parsed.data.tenant));
@@ -83,6 +98,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           token,
           tenant,
           user: { userType },
+          
         },
       };
       // localStorage.setItem('token', token);
@@ -107,11 +123,22 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     //   localStorage.removeItem('userType');
     //   localStorage.removeItem('loginData');
     // }
-  }, [token, tenant, userType]);
+  }, [token, tenant, userType, user]);
 
   return (
-    <AuthContext.Provider value={{ token, setToken, tenant, setTenant, userType, setUserType, isLoading }}>
+    <AuthContext.Provider value={{ token, setToken, tenant, setTenant, userType, setUserType, user, setUser, isLoading }}>
       {children}
     </AuthContext.Provider>
   );
+};
+
+
+// --- This is the custom hook you need ---
+// Now, other components can easily access the context data
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
 };
