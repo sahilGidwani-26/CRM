@@ -1,5 +1,6 @@
 // src/pages/ExpensesPage.tsx
-import { useState, useCallback, useMemo, useEffect } from "react"
+import { AuthContext } from "@/contexts/AuthContext";
+import { useState, useCallback, useMemo, useEffect, useContext } from "react"
 
 // Define the Expense interface
 interface Expense {
