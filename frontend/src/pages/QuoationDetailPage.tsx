@@ -425,6 +425,7 @@ export default function QuotationDetailPage() {
         <div>
           <label className='font-bold'>Invoice Received:</label> <Checkbox></Checkbox>
           <Button>Purchase Order Received</Button>
+          <label className='font-bold'>Invoice Received:</label> <Checkbox></Checkbox>
         </div>
     </div>
   );
