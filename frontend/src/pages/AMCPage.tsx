@@ -40,20 +40,19 @@ export default function AmcPage() {
     useState<AMC["serviceFrequency"]>("Annually");
   const [amcAmount, setAmcAmount] = useState<string>("");
 
-  // Fetch AMCs on mount
-  useEffect(() => {
-    const fetchAmcs = async () => {
-      try {
-        const response = await fetch(API_BASE_URL);
-        if (!response.ok) throw new Error("Failed to fetch AMCs");
-        const data: AMC[] = await response.json();
-        setAmcs(data);
-      } catch (error) {
-        console.error("Error fetching AMCs:", error);
-      }
-    };
-    fetchAmcs();
-  }, []);
+  // ✅ Load from localStorage on mount
+useEffect(() => {
+  const saved = localStorage.getItem("amcs");
+  if (saved) {
+    setAmcs(JSON.parse(saved));
+  }
+}, []);
+
+// ✅ Save to localStorage whenever AMCs change
+useEffect(() => {
+  localStorage.setItem("amcs", JSON.stringify(amcs));
+}, [amcs]);
+
 
   // Populate form when editing
   useEffect(() => {
@@ -82,92 +81,78 @@ export default function AmcPage() {
     setShowForm(false);
   };
 
-  const handleSubmitAMC = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
-      if (
-        !amcContractId.trim() ||
-        !amcCustomerName.trim() ||
-        !amcStartDate ||
-        !amcEndDate ||
-        !amcAmount.trim()
-      ) {
-        alert(
-          "Contract ID, Customer Name, Start Date, End Date, and Amount are required."
-        );
-        return;
-      }
-      const amountNum = parseFloat(amcAmount);
-      if (isNaN(amountNum) || amountNum <= 0) {
-        alert("Amount must be a positive number.");
-        return;
-      }
-      const amcData = {
-        contractId: amcContractId,
-        customerName: amcCustomerName,
-        startDate: amcStartDate,
-        endDate: amcEndDate,
-        status: amcStatus,
-        serviceFrequency: amcServiceFrequency,
-        amount: amountNum,
-      };
-      try {
-        const url = editingAMC
-          ? `${API_BASE_URL}/${editingAMC.id}`
-          : API_BASE_URL;
-        const method = editingAMC ? "PUT" : "POST";
-        const response = await fetch(url, {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(amcData),
-        });
-        if (!response.ok) throw new Error("Failed to save AMC");
-        const savedAMC: AMC = await response.json();
-        if (editingAMC) {
-          setAmcs((prev) =>
-            prev.map((a) => (a.id === savedAMC.id ? savedAMC : a))
-          );
-        } else {
-          setAmcs((prev) => [savedAMC, ...prev]);
-        }
-        handleCloseForm();
-      } catch (error) {
-        console.error("Error saving AMC:", error);
-        alert("Failed to save AMC.");
-      }
-    },
-    [
-      editingAMC,
-      amcContractId,
-      amcCustomerName,
-      amcStartDate,
-      amcEndDate,
-      amcStatus,
-      amcServiceFrequency,
-      amcAmount,
-    ]
-  );
+const handleSubmitAMC = useCallback(
+  (e: React.FormEvent) => {
+    e.preventDefault();
 
-  const handleDeleteAMC = useCallback(
-    async (id: string) => {
-      if (window.confirm("Are you sure you want to delete this AMC?")) {
-        try {
-          const response = await fetch(`${API_BASE_URL}/${id}`, {
-            method: "DELETE",
-          });
-          if (!response.ok) throw new Error("Failed to delete");
-          setAmcs((prev) => prev.filter((a) => a.id !== id));
-          if (editingAMC?.id === id) {
-            handleCloseForm();
-          }
-        } catch (error) {
-          console.error("Error deleting AMC:", error);
-          alert("Failed to delete AMC.");
-        }
-      }
-    },
-    [editingAMC]
-  );
+    if (
+      !amcContractId.trim() ||
+      !amcCustomerName.trim() ||
+      !amcStartDate ||
+      !amcEndDate ||
+      !amcAmount.trim()
+    ) {
+      alert(
+        "Contract ID, Customer Name, Start Date, End Date, and Amount are required."
+      );
+      return;
+    }
+
+    const amountNum = parseFloat(amcAmount);
+    if (isNaN(amountNum) || amountNum <= 0) {
+      alert("Amount must be a positive number.");
+      return;
+    }
+
+    const amcData: AMC = {
+      id: editingAMC ? editingAMC.id : crypto.randomUUID(), // agar edit kar raha hai to same id use hogi
+      contractId: amcContractId,
+      customerName: amcCustomerName,
+      startDate: amcStartDate,
+      endDate: amcEndDate,
+      status: amcStatus,
+      serviceFrequency: amcServiceFrequency,
+      amount: amountNum,
+      createdAt: editingAMC
+        ? editingAMC.createdAt
+        : new Date().toISOString(),
+    };
+
+    let updated: AMC[];
+    if (editingAMC) {
+      // ✏️ Edit mode
+      updated = amcs.map((a) => (a.id === editingAMC.id ? amcData : a));
+    } else {
+      // ➕ Add mode
+      updated = [amcData, ...amcs];
+    }
+
+    setAmcs(updated);
+    localStorage.setItem("amcs", JSON.stringify(updated)); 
+
+    handleCloseForm();
+  },
+  [
+    editingAMC,
+    amcContractId,
+    amcCustomerName,
+    amcStartDate,
+    amcEndDate,
+    amcStatus,
+    amcServiceFrequency,
+    amcAmount,
+    amcs, // <- isko dependency me add karna hoga
+  ]
+);
+
+
+const handleDeleteAMC = (id: string) => {
+  const updated = amcs.filter(amc => amc.id !== id);
+  setAmcs(updated);
+  localStorage.setItem("amcs", JSON.stringify(updated));
+};
+
+
 
   const filteredAndSearchedAMCs = useMemo(() => {
     let result = amcs;
