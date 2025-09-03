@@ -108,6 +108,26 @@ export const updateCustomer = async (req: Request, res: Response, next: NextFunc
   }
 };
 
+export const getCustomerById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const tenantId = req.tenant?._id;
+    if (!tenantId) {
+      res.status(401).json({ message: 'Tenant not found' });
+      return;
+    }
+
+    const customerId = req.params.id;
+    const customer = await Customer.findById(customerId);
+    if(!customer){
+      res.status(401).json({message: 'Customer not found'});
+    }
+    res.json({ message: 'Customers fetched successfully', customer });
+  } catch (error) {
+    logger.error(`Get customers error: ${error}`);
+    next(error);
+  }
+}
+
 export const deleteCustomer = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;

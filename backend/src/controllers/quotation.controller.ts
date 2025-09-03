@@ -23,7 +23,7 @@ const GST_RATE = 0.18; // 18% GST
 const quotationSchema = z
   .object({
     customerId: z.string().optional(),
-    leadId: z.string().optional(),
+    leadId: z.string().nullable().optional(),
     quotationNumber: z.string().min(1, 'Quotation number is required'),
     items: z
       .array(
@@ -41,6 +41,7 @@ const quotationSchema = z
     status: z.enum(['draft', 'sent', 'accepted', 'rejected']).optional(),
     category: z.enum(['jobs', 'leads']).optional(),
     notes: z.string().optional(),
+    poReceived: z.boolean().optional()
   })
   .refine(
     (data) => (data.category === 'jobs' ? !!data.customerId : !!data.leadId),
