@@ -307,10 +307,10 @@ export default function QuotationDetailPage() {
               handleUpdateQuotation(!!checked);
             }}
           />
+          {isPoReceived && (
+            <Button onClick={handleSendInvoice}>Send Invoice</Button>
+          )}
         </div>
-        {isPoReceived && (
-          <Button onClick={handleSendInvoice}>Send Invoice</Button>
-        )}
       </div>
     </div>
   );
