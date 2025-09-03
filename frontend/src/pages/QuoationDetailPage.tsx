@@ -141,7 +141,7 @@ export default function QuotationDetailPage() {
 
     try {
       const payload = normalizeQuotationForUpdate(quotation, poReceived);
-      await axios.put(`${process.env.VITE_API_URL}/api/quotations/${quotation._id}`, payload,
+      await axios.put(`${import.meta.env.VITE_API_URL}/api/quotations/${quotation._id}`, payload,
         {
           headers: {
             "Authorization": `Bearer ${localStorage.getItem('token')}`
@@ -153,14 +153,14 @@ export default function QuotationDetailPage() {
       const customerId = quotation.customerId?._id || quotation.customerId;
       console.log("Customer Id: ", customerId)
 
-      const response = await axios.get(`${process.env.VITE_API_URL}/api/customers/${customerId}`, {
+      const response = await axios.get(`${import.meta.env.VITE_API_URL}/api/customers/${customerId}`, {
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
       });
 
       const customerEmail = response.data?.customer?.fixedFields?.email;
       console.log("Customer email:", customerEmail);
 
-      await axios.post(`${process.env.VITE_API_URL}/send-po-email`, {
+      await axios.post(`${import.meta.env.VITE_API_URL}/send-po-email`, {
         email: customerEmail,
         quotationNumber: quotation.quotationNumber
       });
