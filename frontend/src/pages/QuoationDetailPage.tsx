@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Check, X, Download, Copy } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 
 interface Quotation {
   _id: string;
@@ -40,6 +41,7 @@ export default function QuotationDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [isPoReceived, setIsPoReceived] = useState(false);
 
   useEffect(() => {
     const fetchQuotation = async () => {
@@ -49,6 +51,7 @@ export default function QuotationDetailPage() {
         });
         const fetchedQuotation = response.data.data;
         setQuotation(fetchedQuotation);
+        setIsPoReceived(fetchedQuotation.poReceived ?? false);
 
         // Validate and set PDF URL
         if (fetchedQuotation.pdfUrl && !fetchedQuotation.pdfUrl.startsWith('undefined')) {
@@ -106,22 +109,29 @@ export default function QuotationDetailPage() {
   };
 
   const normalizeQuotationForUpdate = (quotation: any, poReceived: boolean) => {
-    return {
+    const payload: any = {
       ...quotation,
-      customerId: quotation.customerId?._id || quotation.customerId || null,
-      leadId: quotation.leadId?._id || quotation.leadId || null,
       items: quotation.items.map((item: any) => ({
         _id: item._id,
         description: item.description,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         total: item.total,
-        inventoryId: item.inventoryId?._id || item.inventoryId || null,
+        inventoryId: item.inventoryId?._id || item.inventoryId || undefined,
       })),
-      poReceived: poReceived,
+      poReceived,
     };
-  }
 
+    if (quotation.category === 'jobs') {
+      payload.customerId = quotation.customerId?._id || quotation.customerId;
+      delete payload.leadId;
+    } else if (quotation.category === 'leads') {
+      payload.leadId = quotation.leadId?._id || quotation.leadId;
+      delete payload.customerId;
+    }
+
+    return payload;
+  };
 
   const handleUpdateQuotation = async (poReceived: boolean) => {
     if (!quotation) {
@@ -142,7 +152,7 @@ export default function QuotationDetailPage() {
 
       const customerId = quotation.customerId?._id || quotation.customerId;
       console.log("Customer Id: ", customerId)
-      // if (typeof customerId === "string") {
+
       const response = await axios.get(`http://localhost:5000/api/customers/${customerId}`, {
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
       });
@@ -287,11 +297,18 @@ export default function QuotationDetailPage() {
       {quotation.notes && (
         <p className="text-sm text-gray-500 mt-4">{quotation.notes}</p>
       )}
-      <div className='flex gap-5'>
-        <div>
-          <Button onClick={() => handleUpdateQuotation(true)}>PO Received</Button>
+      <div className='mt-[15px] flex gap-5 items-center'>
+        <div className='flex items-center justify-center gap-2'>
+          <label className='font-bold'>Po Received: </label>
+          <Checkbox
+            checked={isPoReceived}
+            onCheckedChange={(checked) => {
+              setIsPoReceived(!!checked);
+              handleUpdateQuotation(!!checked);
+            }}
+          />
         </div>
-        {quotation.poReceived && (
+        {isPoReceived && (
           <Button onClick={handleSendInvoice}>Send Invoice</Button>
         )}
       </div>

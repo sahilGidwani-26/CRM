@@ -23,7 +23,7 @@ const GST_RATE = 0.18; // 18% GST
 const quotationSchema = z
   .object({
     customerId: z.string().optional(),
-    leadId: z.string().nullable().optional(),
+    leadId: z.string().optional(),
     quotationNumber: z.string().min(1, 'Quotation number is required'),
     items: z
       .array(
