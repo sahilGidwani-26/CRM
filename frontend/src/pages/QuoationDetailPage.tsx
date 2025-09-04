@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Check, X, Download, Copy } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { toast } from 'react-toastify';
 
 interface Quotation {
   _id: string;
@@ -75,6 +76,7 @@ export default function QuotationDetailPage() {
         setIsPoReceived(fetchedQuotation.poReceived ?? false);
         setIsInvoiceSent(fetchedQuotation.isInvoiceSent ?? false);
       } catch (err: any) {
+        toast.error(err.response?.data?.message || 'Failed to fetch quotation');
         setError(err.response?.data?.message || 'Failed to fetch quotation');
       } finally {
         setLoading(false);
@@ -97,7 +99,9 @@ export default function QuotationDetailPage() {
       setQuotation(response.data.quotation);
       setNotes('');
       setError(null);
+      toast.success(`Quotation ${action}ed successfully.`);
     } catch (err: any) {
+      toast.error(err.response?.data?.message || `Failed to ${action} quotation`);
       setError(err.response?.data?.message || `Failed to ${action} quotation`);
     }
   };
@@ -136,6 +140,12 @@ export default function QuotationDetailPage() {
       setIsPoReceived(poReceived);
     } catch (err) {
       console.error('Error updating quotation:', err);
+//      setError(null);
+//      toast.success('Invoice sent successfully');
+//    } catch (err: any) {
+//      setError(err.response?.data?.message || 'Failed to send invoice');
+//     toast.error(err.response?.data?.message || 'Failed to send invoice');
+
     }
   };
 
