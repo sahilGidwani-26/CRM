@@ -13,7 +13,7 @@ export interface IExpense extends Document {
     tenantId?: mongoose.Types.ObjectId;
     customerId?: mongoose.Types.ObjectId;
     paidBy?: string;
-    status?: string;
+    status?: 'Pending' | 'Approved' | 'Reimbursed' | 'Rejected' | 'Paid';
     notes?: string;
     createdAt: Date;
     updatedAt: Date;

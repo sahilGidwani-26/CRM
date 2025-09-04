@@ -16,7 +16,7 @@ export const tenantRegistrationSchema = z.object({
   adminPassword: z.string().min(6, 'Password must be at least 6 characters'),
   logoUrl: z.string().url('Invalid URL').optional().or(z.literal('')),
   billingCycle: z.enum(['monthly', 'yearly', 'quarterly', 'half-yearly']).optional(),
-  modules: z.array(z.enum(['inventory', 'sales', 'leads', 'customers', 'quotations', 'sales-orders', 'amcs', 'tasks', 'expenses', 'employee'])).optional(),
+  modules: z.array(z.enum(['inventory', 'sales', 'leads', 'customers', 'quotations', 'sales-orders', 'amcs', 'tasks', 'expenses', 'employee', 'invoices'])).optional(),
 });
 
 // export const registerTenant = async (req: Request, res: Response) => {

@@ -20,12 +20,14 @@ import jobRoutes from './routes/job.route';
 import customFieldRoutes from './routes/customField.routes';
 import dashboardRoutes from './routes/dashboard';
 import userRoutes from './routes/user.route'
+import invoiceRoutes from './routes/invoice.route';
 import { errorMiddleware } from './middleware/error.middleware';
 import { setupCronJobs } from './utils/cron';
 import fs from 'fs';
 import path from 'path';
 import './smtpServer';
 import "./utils/emailListener";
+import { sendPOReceivedEmail } from './utils/mailSender';
 
 // dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -88,11 +90,18 @@ app.use('/api/employees', employeeRoutes);
 app.use('/api/jobs', jobRoutes);
 app.use('/api/custom-fields', customFieldRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/invoices', invoiceRoutes);
 
 app.use(errorMiddleware);
 
 app.get('/', (_: Request, res: Response) => {
-  res.send('CRM Backend is Live 🚀');
+  res.send('CRM Backend is Live');
+});
+
+app.post("/send-po-email", async (req, res) => {
+  const { email, quotationNumber } = req.body;
+  await sendPOReceivedEmail(email, quotationNumber);
+  res.json({ success: true });
 });
 
 setupCronJobs();
