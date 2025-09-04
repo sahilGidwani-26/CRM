@@ -2993,6 +2993,8 @@ export default function LeadsPage() {
   const [leadSourceFilter, setLeadSourceFilter] = useState<string>('all');
   const [assigneeFilter, setAssigneeFilter] = useState<string>('all');
   const [nextFollowUpFilter, setNextFollowUpFilter] = useState<string>('all');
+  const [customStartDate, setCustomStartDate] = useState<Date | null>(null);
+  const [customEndDate, setCustomEndDate] = useState<Date | null>(null);
   const [page, setPage] = useState(1);
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [showForm, setShowForm] = useState<boolean>(false);
@@ -3361,21 +3363,33 @@ export default function LeadsPage() {
           startDate = startOfDay(now);
           endDate = addMonths(endOfDay(now), 1);
           break;
-        default:
-          startDate = new Date(0); // A very old date to include all past dates
-          endDate = addYears(now, 100); // A very far-off future date
+        case 'custom':
+          if (customStartDate && customEndDate) {
+            startDate = startOfDay(customStartDate);
+            endDate = endOfDay(customEndDate);
+          } else {
+            return []; // No dates selected, so no leads to show
+          }
           break;
+        default:
+          return result; // 'all' or any unhandled value
       }
-
+      
       result = result.filter((lead) => {
         if (!lead.fixedFields.nextFollowUp) return false;
         const followUpDate = new Date(lead.fixedFields.nextFollowUp);
-        return isWithinInterval(followUpDate, { start: startDate, end: endDate });
+        // Normalize dates to ensure accurate comparison across timezones
+        const normalizedFollowUpDate = new Date(
+          followUpDate.getFullYear(),
+          followUpDate.getMonth(),
+          followUpDate.getDate()
+        );
+        return isWithinInterval(normalizedFollowUpDate, { start: startDate, end: endDate });
       });
     }
 
     return result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [leads, searchTerm, statusFilter, leadSourceFilter, assigneeFilter, nextFollowUpFilter]);
+  }, [leads, searchTerm, statusFilter, leadSourceFilter, assigneeFilter, nextFollowUpFilter, customStartDate, customEndDate]);
 
   const paginatedLeads = useMemo(() => {
     const startIndex = (page - 1) * pageSize;
@@ -3467,7 +3481,7 @@ export default function LeadsPage() {
           </Button>
         </div>
 
-        <div className="grid gap-4 mb-4 md:grid-cols-5">
+        <div className="grid gap-4 mb-4 md:grid-cols-4">
           <Input
             placeholder="Search leads..."
             value={searchTerm}
@@ -3524,10 +3538,57 @@ export default function LeadsPage() {
               <SelectItem value="nextWeek">Next Week</SelectItem>
               <SelectItem value="lastMonth">Last Month</SelectItem>
               <SelectItem value="nextMonth">Next Month</SelectItem>
+              <SelectItem value="custom">Custom Range</SelectItem>
             </SelectContent>
           </Select>
-
         </div>
+
+        {nextFollowUpFilter === 'custom' && (
+          <div className="grid gap-4 mb-4 md:grid-cols-2">
+            <div>
+              <label htmlFor="startDate" className={labelStyle}>Start Date</label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={`${inputStyle} justify-start text-left font-normal`}
+                  >
+                    {customStartDate ? format(customStartDate, 'MMM d, yyyy') : 'Select start date'}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={customStartDate || undefined}
+                    onSelect={(date) => setCustomStartDate(date || null)}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div>
+              <label htmlFor="endDate" className={labelStyle}>End Date</label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={`${inputStyle} justify-start text-left font-normal`}
+                  >
+                    {customEndDate ? format(customEndDate, 'MMM d, yyyy') : 'Select end date'}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={customEndDate || undefined}
+                    onSelect={(date) => setCustomEndDate(date || null)}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+          </div>
+        )}
 
         {isLoading ? (
           <div className="flex justify-center">
