@@ -1,4 +1,5 @@
 // src/pages/ExpensesPage.tsx
+
 import {AuthContext} from "@/contexts/AuthContext";
 import {useState, useCallback, useMemo, useEffect, useContext} from "react";
 import {toast} from "react-toastify";
@@ -7,6 +8,7 @@ import {toast} from "react-toastify";
 interface Expense {
   _id: string;
   name: string;
+
   // date: string;
   //import { useState, useCallback, useMemo, useEffect } from "react";
   //import { useContext } from "react";
@@ -206,6 +208,8 @@ export default function ExpensesPage() {
         const savedExpense: Expense = responseData.result;
         if (editingExpense) {
           setExpenses((prev) =>
+
+            prev.map((exp) => (exp._id === savedExpense._id ? savedExpense : exp))
             //if (!response.ok) throw new Error("Failed to save expense");
 
             //const data = await response.json();
@@ -216,9 +220,9 @@ export default function ExpensesPage() {
 
             //if (editingExpense) {
             //  setExpenses((prev) =>
-            prev.map((exp) =>
-              exp._id === savedExpense._id ? savedExpense : exp
-            )
+            //prev.map((exp) =>
+             // exp._id === savedExpense._id ? savedExpense : exp
+            //)
           );
         } else {
           setExpenses((prev) => [savedExpense, ...prev]);
@@ -270,8 +274,9 @@ export default function ExpensesPage() {
           });
           if (!response.ok) throw new Error("Failed to delete");
           const data = await response.json();
-          console.log("Delete expense API response:", data);
-          // if (!response.ok) throw new Error("Failed to delete");
+          console.log('Delete expense API response:', data);
+          if (!response.ok) throw new Error(data.message || "Failed to delete");
+
           setExpenses((prev) => prev.filter((exp) => exp._id !== id));
           if (editingExpense?._id === id) {
             handleCloseForm();
@@ -573,57 +578,65 @@ export default function ExpensesPage() {
                       </select>
                     </div>
                     <div>
-                      <label
-                        htmlFor="expenseAmount"
-                        className={labelStyle}
-                      >
-                        Amount ($) <span className="text-red-500">*</span>
+                      <label htmlFor="expenseAmount" className={labelStyle}>
+                        Amount (₹) <span className="text-red-500">*</span>
+
                       </label>
                       <input
                         type="number"
                         id="expenseAmount"
                         value={expenseAmount}
                         onChange={(e) => setExpenseAmount(e.target.value)}
-                        placeholder="e.g., 50.00"
+                        placeholder="e.g., 500.00"
                         className={inputStyle}
                         step="0.01"
                         required
                         min="0"
                       />
                     </div>
-                    <div>
-                      <label
-                        htmlFor="expensePaidBy"
-                        className={labelStyle}
-                      >
-                        Paid By <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        id="expensePaidBy"
-                        value={expensePaidBy}
-                        onChange={(e) => setExpensePaidBy(e.target.value)}
-                        className={inputStyle}
-                        required
-                      >
-                        <option value="">Select Payer</option>
-                        {employeeNames.length === 0 ? (
-                          <option
-                            value=""
-                            disabled
-                          >
-                            No employees found
-                          </option>
-                        ) : (
-                          employeeNames.map((payer) => (
-                            <option
-                              key={payer}
-                              value={payer}
-                            >
-                              {payer}
-                            </option>
-                          ))
-                        )}
-                      </select>
+
+                    <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div>
+                        <label htmlFor="expensePaidBy" className={labelStyle}>
+                          Paid By <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          id="expensePaidBy"
+                          value={expensePaidBy}
+                          onChange={(e) => setExpensePaidBy(e.target.value)}
+                          className={inputStyle}
+                          required
+                        >
+                          <option value="">Select Payer</option>
+                          {employeeNames.length === 0 ? (
+                            <option value="" disabled>No employees found</option>
+                          ) : (
+                            employeeNames.map((payer) => (
+                              <option key={payer} value={payer}>
+                                {payer}
+                              </option>
+                            ))
+                          )}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="expenseStatus" className={labelStyle}>
+                          Status <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          id="expenseStatus"
+                          value={expenseStatus}
+                          onChange={(e) => setExpenseStatus(e.target.value as Expense["status"])}
+                          className={inputStyle}
+                          required
+                        >
+                          <option value="Pending">Pending</option>
+                          <option value="Approved">Approved</option>
+                          <option value="Reimbursed">Reimbursed</option>
+                          <option value="Rejected">Rejected</option>
+                          <option value="Paid">Paid</option>
+                        </select>
+                      </div>
                     </div>
                     <div className="md:col-span-2">
                       <label
@@ -642,32 +655,8 @@ export default function ExpensesPage() {
                       />
                     </div>
                     <div className="md:col-span-2">
-                      <label
-                        htmlFor="expenseStatus"
-                        className={labelStyle}
-                      >
-                        Status
-                      </label>
-                      <select
-                        id="expenseStatus"
-                        value={expenseStatus}
-                        onChange={(e) =>
-                          setExpenseStatus(e.target.value as Expense["status"])
-                        }
-                        className={inputStyle}
-                      >
-                        <option value="Pending">Pending</option>
-                        <option value="Approved">Approved</option>
-                        <option value="Reimbursed">Reimbursed</option>
-                        <option value="Rejected">Rejected</option>
-                        <option value="Paid">Paid</option>
-                      </select>
-                    </div>
-                    <div className="md:col-span-2">
-                      <label
-                        htmlFor="expenseNotes"
-                        className={labelStyle}
-                      >
+                      <label htmlFor="expenseNotes" className={labelStyle}>
+
                         Notes
                       </label>
                       <textarea
@@ -754,25 +743,11 @@ export default function ExpensesPage() {
                     <td className="px-4 py-2 text-sm">{expense.description}</td>
                     <td className="px-4 py-2 text-sm">{expense.category}</td>
                     <td className="px-4 py-2 text-sm">
-                      {expense.paidBy || "-"}
-                    </td>
-                    <td className="px-4 py-2 text-sm">
-                      {expense.expenseDate
-                        ? new Date(expense.expenseDate).toLocaleDateString(
-                            "en-US",
-                            {timeZone: "UTC"}
-                          )
-                        : "-"}
-                    </td>
-                    <td className="px-4 py-2 text-sm">
-                      <span
-                        className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-                          expense.status === "Pending"
-                            ? "bg-yellow-100 text-yellow-800"
-                            : expense.status === "Approved"
-                            ? "bg-blue-100 text-blue-800"
-                            : expense.status === "Reimbursed" ||
-                              expense.status === "Paid"
+                       <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${expense.status === "Pending"
+                        ? "bg-yellow-100 text-yellow-800"
+                        : expense.status === "Approved"
+                          ? "bg-blue-100 text-blue-800"
+                          : expense.status === "Reimbursed" || expense.status === "Paid"
                             ? "bg-green-100 text-green-800"
                             : "bg-red-100 text-red-800"
                         }`}
@@ -780,12 +755,9 @@ export default function ExpensesPage() {
                         {expense.status}
                       </span>
                     </td>
-                    <td className="px-4 py-2 text-sm font-bold text-gray-900">
-                      ${expense.amount.toFixed(2)}
-                    </td>
-                    <td className="px-4 py-2 text-sm">
-                      {expense.notes || "-"}
-                    </td>
+                    <td className="px-4 py-2 text-sm font-bold text-gray-900">₹{expense.amount.toFixed(2)}</td>
+                    <td className="px-4 py-2 text-sm">{expense.notes || '-'}</td>
+
                     <td className="px-4 py-2 text-sm">
                       <span className="flex flex-row items-center gap-2">
                         <button
