@@ -2908,13 +2908,16 @@ import { addDays, addMonths, addWeeks, addYears, endOfDay, format, isWithinInter
 import axios from 'axios';
 import { z } from 'zod';
 import { toast } from 'react-toastify';
+import * as XLSX from 'xlsx';
+import { saveAs } from 'file-saver';
+import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert';
 
 // Error Boundary Component
 interface ErrorBoundaryProps {
   children: React.ReactNode;
 }
 
-interface ErrorBoundaryState {
+interface ErrorBoundaryState {      
   hasError: boolean;
 }
 
@@ -3399,12 +3402,73 @@ export default function LeadsPage() {
     return result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [leads, searchTerm, statusFilter, leadSourceFilter, assigneeFilter, nextFollowUpFilter, customStartDate, customEndDate]);
 
+  const newLeadsCount = useMemo(() => leads.filter(lead => lead.fixedFields.status === 'new').length, [leads]);
   const paginatedLeads = useMemo(() => {
     const startIndex = (page - 1) * pageSize;
     return filteredLeads.slice(startIndex, startIndex + pageSize);
   }, [filteredLeads, page, pageSize]);
 
   const totalPages = useMemo(() => Math.ceil(filteredLeads.length / pageSize), [filteredLeads, pageSize]);
+
+    const handleExport = () => {
+    // Collect all headers, including custom field labels
+    const headers = [
+      'Name',
+      'Email',
+      'Phone',
+      'Status',
+      'Source',
+      'Follow Up Date',
+      'Lead Type',
+      'Lead Source',
+      'Referred By',
+      'Next Follow-Up',
+      'Assignee',
+      ...customFields.map(field => field.label),
+    ];
+
+    // Map the filtered leads to a flattened data structure for the export
+    const exportData = filteredLeads.map(lead => {
+      const rowData: Record<string, any> = {};
+      
+      // Add fixed fields
+      rowData['Name'] = lead.fixedFields.name;
+      rowData['Email'] = lead.fixedFields.email;
+      rowData['Phone'] = lead.fixedFields.phone;
+      rowData['Status'] = lead.fixedFields.status;
+      rowData['Source'] = lead.fixedFields.source;
+      rowData['Follow Up Date'] = lead.fixedFields.followUpDate ? format(new Date(lead.fixedFields.followUpDate), 'yyyy-MM-dd') : '';
+      rowData['Lead Type'] = lead.fixedFields.leadType;
+      rowData['Lead Source'] = lead.fixedFields.leadSource;
+      rowData['Referred By'] = lead.fixedFields.referredBy;
+      rowData['Next Follow-Up'] = lead.fixedFields.nextFollowUp ? format(new Date(lead.fixedFields.nextFollowUp), 'yyyy-MM-dd') : '';
+      rowData['Assignee'] = users.find(u => u._id === lead.fixedFields.assignee)?.name || lead.fixedFields.assignee;
+      
+      // Add custom fields
+      customFields.forEach(field => {
+        let value = lead.customFields[field.name];
+        if (field.type === 'date' && value) {
+          value = format(new Date(value), 'yyyy-MM-dd');
+        } else if (field.type === 'boolean') {
+          value = value ? 'Yes' : 'No';
+        }
+        rowData[field.label] = value || '';
+      });
+      
+      return rowData;
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(exportData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Leads');
+    
+    // Convert workbook to a binary array
+    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+    const data = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8' });
+    
+    // Save the file with a specific name
+    saveAs(data, 'leads_export.xlsx');
+  };
 
   const columns: ColumnDef<Lead>[] = useMemo(
     () => [
@@ -3484,12 +3548,18 @@ export default function LeadsPage() {
       <div className="p-4">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold">Leads</h1>
-          <Button onClick={() => setShowForm(true)} className="flex items-center gap-2">
-            <Plus className="h-4 w-4" /> Add Lead
-          </Button>
+          <div className='flex flex-col gap-2'>
+            <Button onClick={() => setShowForm(true)} className="flex items-center gap-2">
+              <Plus className="h-4 w-4" /> Add Lead
+            </Button>
+            <Button onClick={handleExport} variant="outline" className="flex items-center gap-2">
+              Export to Excel
+            </Button>
+
+          </div>
         </div>
 
-        <div className="grid gap-4 mb-4 md:grid-cols-4">
+        <div className="grid gap-2 mb-4 md:grid-cols-6 block">
           <Input
             placeholder="Search leads..."
             value={searchTerm}
@@ -3539,7 +3609,7 @@ export default function LeadsPage() {
               <SelectValue placeholder="Filter by next follow-up" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="all">All Leads</SelectItem>
               <SelectItem value="last24h">Last 24 hours</SelectItem>
               <SelectItem value="next24h">Next 24 hours</SelectItem>
               <SelectItem value="lastWeek">Last Week</SelectItem>
@@ -3596,6 +3666,18 @@ export default function LeadsPage() {
               </Popover>
             </div>
           </div>
+        )}
+        {newLeadsCount > 0 && (
+          <Alert className="mb-4 ">
+            {/* bg-gradient-to-r from-red-200 via-orange-300 to-red-400 */}
+            <AlertTitle className="">New Leads Available!</AlertTitle>
+            <AlertDescription className="flex items-center justify-between">
+              You have {newLeadsCount} new lead{newLeadsCount > 1 ? 's' : ''} that need to be followed up on.
+              <Button onClick={() => setStatusFilter('new')} variant="outline">
+                Proceed
+              </Button>
+            </AlertDescription>
+          </Alert>
         )}
 
         {isLoading ? (
