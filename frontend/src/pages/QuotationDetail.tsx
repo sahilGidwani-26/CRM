@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { toast } from 'react-toastify';
 
 interface Inventory {
   _id: string;
@@ -99,7 +100,8 @@ export default function QuotationDetail() {
               headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
             });
             setPdfUrl(pdfResponse.data.data.pdfUrl);
-          } catch (err) {
+          } catch (err: any) {
+            toast.error(err.response?.data?.message || 'Failed to generate PDF');
             // no-op: pdf can be optional
             console.warn('PDF generate skipped or failed', err);
           }
@@ -112,11 +114,13 @@ export default function QuotationDetail() {
           
           const invData = inventoryResponse.data.inventory ?? inventoryResponse.data.data ?? inventoryResponse.data;
           setInventory(invData);
-        } catch (invErr) {
+        } catch (invErr: any) {
+          toast.error(invErr.response?.data?.message || 'Failed to fetch inventory');
           console.error('Fetch inventory error:', invErr);
         }
       } catch (err: any) {
         console.error('Fetch quotation error:', err);
+        toast.error(err.response?.data?.message || 'Failed to load quotation or PDF. Check server logs.');
         setError('Failed to load quotation or PDF. Check server logs.');
       } finally {
         setLoading(false);
@@ -161,10 +165,11 @@ export default function QuotationDetail() {
       });
 
       setQuotation(res.data.data);
-      alert(`Quotation ${newStatus} successfully!`);``
+      toast.success(`Quotation ${newStatus} successfully!`);
       // redirect or update list view
       window.location.href = '/quotations';
     } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to process action. Check server logs.');
       console.error('Action error:', err);
       setError('Failed to process action. Check server logs.');
     }
@@ -209,7 +214,9 @@ export default function QuotationDetail() {
       setQuantity(1);
       setUnitPrice(0);
       setSelectedInventoryId('');
+      toast.success('Item added successfully!');
     } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to add item. Check server logs.');
       console.error('Error adding item:', err);
       const msg = err?.response?.data?.message || 'Failed to add item';
       setError(msg);

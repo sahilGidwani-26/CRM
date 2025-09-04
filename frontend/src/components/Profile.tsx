@@ -48,10 +48,11 @@
 // };
 
 // export default Profile;
+
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useUpdateUserMutation, useGetUserQuery } from '../redux/apis/userApi';
-import { toast } from 'react-hot-toast';
+import { toast } from 'react-toastify';
 
 // --- UI Components (No changes needed here) ---
 const Card = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
@@ -175,81 +176,76 @@ const ProfilePage = () => {
       }
       
       toast.success('Profile updated successfully!');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to update profile:', error);
-      toast.error('Failed to update profile. Please try again.');
+      toast.error(error.message || 'Failed to update profile. Please try again.');
     }
   };
 
   // Show a skeleton loader while the initial fetch is in progress
   if (isUserLoading) {
     return <ProfileSkeleton />;
+
   }
-  
-  if (isError) {
-      return <div className="text-center mt-10 text-red-500"><p>Could not load user profile.</p></div>
+
+  if (!userType) {
+    return (
+      <div className="flex justify-center items-center min-h-screen">
+        <div className="text-xl font-semibold text-gray-500">
+          No user logged in.
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="bg-gray-50 min-h-screen p-4 sm:p-6 lg:p-8">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold text-gray-900 mb-8">My Profile</h1>
-        <form onSubmit={handleSubmit}>
-          <Card>
-            <CardHeader
-              title="Personal Information"
-              subtitle="Update your photo and personal details here."
-            />
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="md:col-span-1 flex flex-col items-center">
-                 <div className="w-32 h-32 bg-indigo-100 rounded-full flex items-center justify-center mb-4">
-                    <span className="text-4xl font-bold text-indigo-600">{name.charAt(0).toUpperCase()}</span>
-                 </div>
-                 <p className="text-lg font-semibold text-gray-800">{name}</p>
-                 <p className="text-sm text-gray-500 capitalize">{role}</p>
-              </div>
+    <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-indigo-50 to-purple-50 p-4">
+      <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 border border-gray-200">
+        <div className="text-center mb-6">
+          <div className="w-24 h-24 mx-auto mb-4 rounded-full bg-indigo-500 flex items-center justify-center text-white text-4xl font-bold uppercase">
+            {userType.charAt(0)}
+          </div>
+          <h1 className="text-3xl font-bold text-gray-800 capitalize">
+            {userType} Profile
+          </h1>
+        </div>
 
-              <div className="md:col-span-2 space-y-6">
-                <Input
-                  label="Full Name"
-                  id="name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Your full name"
-                  required
-                />
-                <Input
-                  label="Phone Number"
-                  id="phone"
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Your phone number"
-                />
-                <Input
-                  label="Email Address"
-                  id="email"
-                  type="email"
-                  value={email}
-                  disabled
-                  readOnly
-                  placeholder="Your email address"
-                  className="bg-gray-100 cursor-not-allowed"
-                />
-              </div>
+        <div className="space-y-4">
+          <div className="bg-gray-50 rounded-xl p-4">
+            <h2 className="text-sm font-medium text-gray-500">User Role</h2>
+            <p className="text-lg font-semibold text-indigo-600 capitalize">
+              {userType}
+            </p>
+          </div>
+
+          <div className="bg-gray-50 rounded-xl p-4">
+            <h2 className="text-sm font-medium text-gray-500">Assigned Tenant</h2>
+            <p className="text-lg font-semibold text-gray-800">
+              {tenant?.companyName ?? "No tenant assigned"}
+            </p>
+          </div>
+          
+          {userType === "admin" && (
+            <div className="p-4 bg-blue-100 rounded-xl text-blue-800">
+              <h2 className="font-semibold">Admin Privileges</h2>
+              <p className="text-sm mt-1">
+                You have system-wide access and can manage all tenants.
+              </p>
             </div>
-            <div className="mt-8 pt-6 border-t border-gray-200 flex justify-end">
-              <Button type="submit" isLoading={isUpdating}>
-                Save Changes
-              </Button>
+          )}
+
+          {userType === "employee" && (
+            <div className="p-4 bg-green-100 rounded-xl text-green-800">
+              <h2 className="font-semibold">Employee Access</h2>
+              <p className="text-sm mt-1">
+                Your access is limited to your assigned tenant.
+              </p>
             </div>
-          </Card>
-        </form>
+          )}
+        </div>
       </div>
     </div>
   );
 };
 
 export default ProfilePage;
-

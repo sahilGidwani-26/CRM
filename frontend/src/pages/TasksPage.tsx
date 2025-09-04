@@ -26,6 +26,7 @@ import { AuthContext } from "@/contexts/AuthContext";
 import { DialogDescription } from "@radix-ui/react-dialog";
 import { FaEdit, FaRegEye } from "react-icons/fa";
 import { MdDelete } from "react-icons/md";
+import { toast } from "react-toastify";
 
 
 //Adding employee interface
@@ -111,12 +112,14 @@ const TasksPage: React.FC = () => {
             "x-tenant-id": tenantId,
           },
         });
-        if(!response.ok){
+        if (!response.ok) {
+          toast.error("Failed to fetch employees");
           throw new Error(`HTTP error! status: ${response.status}`);
         }
         const employeesData = await response.json();
         setEmployees(employeesData.data || []);
-      }catch(error){
+      } catch (error: any) {
+        toast.error(error.message || "Error fetching employees");
         console.error("Error fetch Employees", error);
       }finally{
         setIsLoadingEmployees(false);
@@ -256,8 +259,10 @@ const TasksPage: React.FC = () => {
       } else {
         await addTask(taskPayload as any);
       }
+      toast.success(`Task ${editingTask ? "updated" : "added"} successfully`);
       handleCloseForm();
-    } catch (error) {
+    } catch (error: any) {
+      toast.error(error.message || "Error saving task");
       console.error("Failed to save task:", error);
     }
   };
@@ -266,7 +271,9 @@ const TasksPage: React.FC = () => {
     if (confirm("Are you sure you want to delete this task?")) {
       try {
         await deleteTask({ id: taskId });
-      } catch (error) {
+        toast.success("Task deleted successfully");
+      } catch (error: any) {
+        toast.error(error.message || "Error deleting task");
         console.error("Failed to delete task:", error);
       }
     }

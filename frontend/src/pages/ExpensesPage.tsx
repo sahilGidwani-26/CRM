@@ -1,16 +1,28 @@
 // src/pages/ExpensesPage.tsx
-import { useState, useCallback, useMemo, useEffect } from "react";
-import { useContext } from "react";
-import { AuthContext } from "../contexts/AuthContext";
+
+import {AuthContext} from "@/contexts/AuthContext";
+import {useState, useCallback, useMemo, useEffect, useContext} from "react";
+import {toast} from "react-toastify";
 
 // Define the Expense interface
 interface Expense {
   _id: string;
   name: string;
+
+  // date: string;
+  //import { useState, useCallback, useMemo, useEffect } from "react";
+  //import { useContext } from "react";
+  //import { AuthContext } from "../contexts/AuthContext";
+
+  // Define the Expense interface
+  //interface Expense {
+  //  id: string;
+  //  name: string;
+
   category: string;
   description?: string;
   amount: number;
-  paymentType: 'cash' | 'card' | 'bank' | 'other';
+  paymentType: "cash" | "card" | "bank" | "other";
   expenseDate: string;
   paidBy?: string;
   status?: "Pending" | "Approved" | "Reimbursed" | "Rejected" | "Paid";
@@ -24,7 +36,7 @@ const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/expenses`;
 export default function ExpensesPage() {
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
-  const { token, tenant } = useContext(AuthContext);
+  const {token, tenant} = useContext(AuthContext);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [showForm, setShowForm] = useState<boolean>(false);
@@ -63,22 +75,26 @@ export default function ExpensesPage() {
   useEffect(() => {
     const fetchEmployees = async () => {
       try {
-  const response = await fetch(`${import.meta.env.VITE_API_URL}/api/employees/`, {
-          headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-        });
-        if (!response.ok) throw new Error('Failed to fetch employees');
+        const response = await fetch(
+          `${import.meta.env.VITE_API_URL}/api/employees/`,
+          {
+            headers: {
+              ...(token ? {Authorization: `Bearer ${token}`} : {}),
+            },
+          }
+        );
+        if (!response.ok) throw new Error("Failed to fetch employees");
         const data = await response.json();
-        console.log('Employee API response:', data);
+        console.log("Employee API response:", data);
         if (Array.isArray(data.data)) {
           setEmployeeNames(data.data.map((emp: any) => emp.name));
         } else {
-          console.error('Employee API response did not contain array:', data);
+          console.error("Employee API response did not contain array:", data);
           setEmployeeNames([]);
         }
-      } catch (error) {
-        console.error('Error fetching employees:', error);
+      } catch (error: any) {
+        toast.error(error.message || "Error fetching employees");
+        console.error("Error fetching employees:", error);
         setEmployeeNames([]);
       }
     };
@@ -92,14 +108,15 @@ export default function ExpensesPage() {
         const response = await fetch(API_BASE_URL, {
           headers: {
             "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(token ? {Authorization: `Bearer ${token}`} : {}),
           },
         });
         if (!response.ok) throw new Error("Failed to fetch expenses");
-  const data = await response.json();
-  console.log('Expenses API response:', data);
-  setExpenses(data.result);
-      } catch (error) {
+        const data = await response.json();
+        console.log("Expenses API response:", data);
+        setExpenses(data.result);
+      } catch (error: any) {
+        toast.error(error.message || "Error fetching expenses");
         console.error("Error fetching expenses:", error);
       }
     };
@@ -109,13 +126,13 @@ export default function ExpensesPage() {
   // Populate form when editing
   useEffect(() => {
     if (editingExpense) {
-  setExpenseDate(editingExpense.expenseDate ?? "");
-  setExpenseCategory(editingExpense.category);
-  setExpenseAmount(editingExpense.amount.toString());
-  setExpenseDescription(editingExpense.description ?? "");
-  setExpensePaidBy(editingExpense.paidBy ?? "");
-  setExpenseStatus(editingExpense.status ?? "Pending");
-  setExpenseNotes(editingExpense.notes || "");
+      setExpenseDate(editingExpense.expenseDate ?? "");
+      setExpenseCategory(editingExpense.category);
+      setExpenseAmount(editingExpense.amount.toString());
+      setExpenseDescription(editingExpense.description ?? "");
+      setExpensePaidBy(editingExpense.paidBy ?? "");
+      setExpenseStatus(editingExpense.status ?? "Pending");
+      setExpenseNotes(editingExpense.notes || "");
       setShowForm(true);
     } else {
       setExpenseDate("");
@@ -143,26 +160,28 @@ export default function ExpensesPage() {
         !expenseDescription.trim() ||
         !expensePaidBy.trim()
       ) {
-        alert("Date, Category, Amount, Description, and Paid By are required.");
+        toast.info(
+          "Date, Category, Amount, Description, and Paid By are required."
+        );
         return;
       }
       const amountNum = parseFloat(expenseAmount);
       if (isNaN(amountNum) || amountNum <= 0) {
-        alert("Amount must be a positive number.");
+        toast.info("Amount must be a positive number.");
         return;
       }
 
       const expenseData = {
-  name: expenseDescription, // Use description as name for now
-  category: expenseCategory,
-  amount: amountNum,
-  description: expenseDescription,
-  paymentType: expensePaymentType,
-  expenseDate: new Date(expenseDate), // Ensure valid date
-  paidBy: expensePaidBy,
-  status: expenseStatus,
-  notes: expenseNotes,
-  tenantId: tenant?.id,
+        name: expenseDescription, // Use description as name for now
+        category: expenseCategory,
+        amount: amountNum,
+        description: expenseDescription,
+        paymentType: expensePaymentType,
+        expenseDate: new Date(expenseDate), // Ensure valid date
+        paidBy: expensePaidBy,
+        status: expenseStatus,
+        notes: expenseNotes,
+        tenantId: tenant?.id,
       };
 
       setEditLoading(true);
@@ -176,23 +195,41 @@ export default function ExpensesPage() {
           method,
           headers: {
             "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(token ? {Authorization: `Bearer ${token}`} : {}),
           },
           body: JSON.stringify(expenseData),
         });
         if (!response.ok) {
           const errorData = await response.json();
+          toast.error(errorData.message || "Failed to save expense");
           throw new Error(errorData.message || "Failed to save expense");
         }
         const responseData = await response.json();
         const savedExpense: Expense = responseData.result;
         if (editingExpense) {
           setExpenses((prev) =>
+
             prev.map((exp) => (exp._id === savedExpense._id ? savedExpense : exp))
+            //if (!response.ok) throw new Error("Failed to save expense");
+
+            //const data = await response.json();
+            //const savedExpense: Expense = data.result;
+
+            // const responseData = await response.json();
+            // const savedExpense: Expense = responseData.result;
+
+            //if (editingExpense) {
+            //  setExpenses((prev) =>
+            //prev.map((exp) =>
+             // exp._id === savedExpense._id ? savedExpense : exp
+            //)
           );
         } else {
           setExpenses((prev) => [savedExpense, ...prev]);
         }
+        toast.success(
+          `Expense ${editingExpense ? "updated" : "added"} successfully.`
+        );
         // Reset form fields to default values
         setExpenseDate("");
         setExpenseCategory("");
@@ -204,6 +241,7 @@ export default function ExpensesPage() {
         setExpensePaymentType("cash");
         handleCloseForm();
       } catch (error: any) {
+        toast.error(error.message || "Failed to save expense.");
         setEditError(error.message || "Failed to save expense.");
       } finally {
         setEditLoading(false);
@@ -231,19 +269,22 @@ export default function ExpensesPage() {
             method: "DELETE",
             headers: {
               "Content-Type": "application/json",
-              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              ...(token ? {Authorization: `Bearer ${token}`} : {}),
             },
           });
+          if (!response.ok) throw new Error("Failed to delete");
           const data = await response.json();
           console.log('Delete expense API response:', data);
           if (!response.ok) throw new Error(data.message || "Failed to delete");
+
           setExpenses((prev) => prev.filter((exp) => exp._id !== id));
           if (editingExpense?._id === id) {
             handleCloseForm();
           }
+          toast.success(data.message || "Expense deleted successfully.");
         } catch (error) {
           console.error("Error deleting expense:", error);
-          alert("Failed to delete expense.");
+          toast.error("Failed to delete expense.");
         }
       }
     },
@@ -311,7 +352,10 @@ export default function ExpensesPage() {
         {/* Filters and Actions */}
         <div className="mb-8 flex flex-wrap gap-4 items-end">
           <div className="flex-1 min-w-[200px]">
-            <label htmlFor="search" className={labelStyle}>
+            <label
+              htmlFor="search"
+              className={labelStyle}
+            >
               Search Expenses
             </label>
             <input
@@ -324,7 +368,10 @@ export default function ExpensesPage() {
             />
           </div>
           <div className="min-w-[160px]">
-            <label htmlFor="filterCategory" className={labelStyle}>
+            <label
+              htmlFor="filterCategory"
+              className={labelStyle}
+            >
               Category
             </label>
             <select
@@ -337,14 +384,20 @@ export default function ExpensesPage() {
             >
               <option value="All">All Categories</option>
               {mockCategories.map((cat) => (
-                <option key={cat} value={cat}>
+                <option
+                  key={cat}
+                  value={cat}
+                >
                   {cat}
                 </option>
               ))}
             </select>
           </div>
           <div className="min-w-[160px]">
-            <label htmlFor="filterStatus" className={labelStyle}>
+            <label
+              htmlFor="filterStatus"
+              className={labelStyle}
+            >
               Status
             </label>
             <select
@@ -364,7 +417,10 @@ export default function ExpensesPage() {
             </select>
           </div>
           <div className="min-w-[160px]">
-            <label htmlFor="filterPaidBy" className={labelStyle}>
+            <label
+              htmlFor="filterPaidBy"
+              className={labelStyle}
+            >
               Paid By
             </label>
             <select
@@ -377,7 +433,10 @@ export default function ExpensesPage() {
             >
               <option value="All">All Payers</option>
               {employeeNames.map((payer) => (
-                <option key={payer} value={payer}>
+                <option
+                  key={payer}
+                  value={payer}
+                >
                   {payer}
                 </option>
               ))}
@@ -442,7 +501,10 @@ export default function ExpensesPage() {
                   </button>
                 </div>
                 {/* Modal body */}
-                <form onSubmit={handleSubmitExpense} className="p-4 md:p-5">
+                <form
+                  onSubmit={handleSubmitExpense}
+                  className="p-4 md:p-5"
+                >
                   {editError && (
                     <div className="mb-4 text-red-600 text-sm font-semibold">
                       {editError}
@@ -455,7 +517,10 @@ export default function ExpensesPage() {
                   )}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                      <label htmlFor="expensePaymentType" className={labelStyle}>
+                      <label
+                        htmlFor="expensePaymentType"
+                        className={labelStyle}
+                      >
                         Payment Type <span className="text-red-500">*</span>
                       </label>
                       <select
@@ -472,7 +537,10 @@ export default function ExpensesPage() {
                       </select>
                     </div>
                     <div>
-                      <label htmlFor="expenseDate" className={labelStyle}>
+                      <label
+                        htmlFor="expenseDate"
+                        className={labelStyle}
+                      >
                         Date <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -485,7 +553,10 @@ export default function ExpensesPage() {
                       />
                     </div>
                     <div>
-                      <label htmlFor="expenseCategory" className={labelStyle}>
+                      <label
+                        htmlFor="expenseCategory"
+                        className={labelStyle}
+                      >
                         Category <span className="text-red-500">*</span>
                       </label>
                       <select
@@ -497,7 +568,10 @@ export default function ExpensesPage() {
                       >
                         <option value="">Select Category</option>
                         {mockCategories.map((cat) => (
-                          <option key={cat} value={cat}>
+                          <option
+                            key={cat}
+                            value={cat}
+                          >
                             {cat}
                           </option>
                         ))}
@@ -506,6 +580,7 @@ export default function ExpensesPage() {
                     <div>
                       <label htmlFor="expenseAmount" className={labelStyle}>
                         Amount (₹) <span className="text-red-500">*</span>
+
                       </label>
                       <input
                         type="number"
@@ -519,6 +594,7 @@ export default function ExpensesPage() {
                         min="0"
                       />
                     </div>
+
                     <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div>
                         <label htmlFor="expensePaidBy" className={labelStyle}>
@@ -580,6 +656,7 @@ export default function ExpensesPage() {
                     </div>
                     <div className="md:col-span-2">
                       <label htmlFor="expenseNotes" className={labelStyle}>
+
                         Notes
                       </label>
                       <textarea
@@ -599,7 +676,10 @@ export default function ExpensesPage() {
                     >
                       Cancel
                     </button>
-                    <button type="submit" className={primaryButton}>
+                    <button
+                      type="submit"
+                      className={primaryButton}
+                    >
                       {editingExpense ? "Update Expense" : "Add Expense"}
                     </button>
                   </div>
@@ -616,44 +696,68 @@ export default function ExpensesPage() {
           <table className="min-w-full bg-white border border-gray-200 rounded-lg">
             <thead>
               <tr className="bg-gray-100">
-                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Description</th>
-                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Category</th>
-                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Paid By</th>
-                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Date</th>
-                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Status</th>
-                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Amount</th>
-                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Notes</th>
-                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Actions</th>
+                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                  Description
+                </th>
+                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                  Category
+                </th>
+                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                  Paid By
+                </th>
+                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                  Date
+                </th>
+                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                  Status
+                </th>
+                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                  Amount
+                </th>
+                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                  Notes
+                </th>
+                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody>
               {filteredAndSearchedExpenses.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center text-gray-500 py-8">
+                  <td
+                    colSpan={8}
+                    className="text-center text-gray-500 py-8"
+                  >
                     No expenses found! Adjust your filters or add a new expense.
                   </td>
                 </tr>
               ) : (
                 filteredAndSearchedExpenses.map((expense) => (
-                  <tr key={expense._id} className={editingExpense?._id === expense._id ? "bg-gray-50" : ""}>
+                  <tr
+                    key={expense._id}
+                    className={
+                      editingExpense?._id === expense._id ? "bg-gray-50" : ""
+                    }
+                  >
                     <td className="px-4 py-2 text-sm">{expense.description}</td>
                     <td className="px-4 py-2 text-sm">{expense.category}</td>
-                    <td className="px-4 py-2 text-sm">{expense.paidBy || '-'}</td>
-                    <td className="px-4 py-2 text-sm">{expense.expenseDate ? new Date(expense.expenseDate).toLocaleDateString("en-US", { timeZone: "UTC" }) : '-'}</td>
                     <td className="px-4 py-2 text-sm">
-                      <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${expense.status === "Pending"
+                       <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${expense.status === "Pending"
                         ? "bg-yellow-100 text-yellow-800"
                         : expense.status === "Approved"
                           ? "bg-blue-100 text-blue-800"
                           : expense.status === "Reimbursed" || expense.status === "Paid"
                             ? "bg-green-100 text-green-800"
                             : "bg-red-100 text-red-800"
-                      }`}>
+                        }`}
+                      >
                         {expense.status}
                       </span>
                     </td>
                     <td className="px-4 py-2 text-sm font-bold text-gray-900">₹{expense.amount.toFixed(2)}</td>
                     <td className="px-4 py-2 text-sm">{expense.notes || '-'}</td>
+
                     <td className="px-4 py-2 text-sm">
                       <span className="flex flex-row items-center gap-2">
                         <button
@@ -661,15 +765,27 @@ export default function ExpensesPage() {
                           className="h-8 w-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-full"
                           title="Edit"
                         >
-                          <span role="img" aria-label="Edit">🖉</span>
+                          <span
+                            role="img"
+                            aria-label="Edit"
+                          >
+                            🖉
+                          </span>
                         </button>
                         <button
                           onClick={() => handleDeleteExpense(expense._id)}
                           className="h-8 w-8 flex items-center justify-center bg-red-100 text-red-700 hover:bg-red-200 rounded-full"
                           title="Delete"
                         >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 24 24" aria-label="Delete">
-                            <path d="M3 6h18v2H3V6zm2 3h14v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9zm3 2v9h2v-9H8zm4 0v9h2v-9h-2z"/>
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="18"
+                            height="18"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                            aria-label="Delete"
+                          >
+                            <path d="M3 6h18v2H3V6zm2 3h14v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9zm3 2v9h2v-9H8zm4 0v9h2v-9h-2z" />
                           </svg>
                         </button>
                       </span>

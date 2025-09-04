@@ -1,27 +1,30 @@
-// src/pages/AmcPage.tsx
-import { useState, useCallback, useMemo, useEffect } from "react";
+import {useState, useEffect, useMemo, useContext} from "react";
+import {AuthContext} from "../contexts/AuthContext";
+import axios from "axios";
+import AmcForm from "../components/AmcForm";
+import type {AMC} from "@/types/amc";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {Pencil, Trash2} from "lucide-react";
+import {toast} from "react-toastify";
 
-// Define the AMC interface
-interface AMC {
-  id: string;
-  contractId: string;
-  customerName: string;
-  startDate: string; // YYYY-MM-DD
-  endDate: string; // YYYY-MM-DD
-  status: "Active" | "Expired" | "Pending" | "Cancelled";
-  serviceFrequency: "Monthly" | "Quarterly" | "Half-Yearly" | "Annually";
-  amount: number;
-  createdAt: string;
-}
-
-const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/amc`;
+const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/amcs`;
 
 export default function AmcPage() {
+  const {token} = useContext(AuthContext); // token: string | null
   const [amcs, setAmcs] = useState<AMC[]>([]);
   const [editingAMC, setEditingAMC] = useState<AMC | null>(null);
-  const [showForm, setShowForm] = useState<boolean>(false);
+  const [showForm, setShowForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [globalError, setGlobalError] = useState<string | null>(null);
 
-  // Filter and Search States
+  // Filters
   const [filterStatus, setFilterStatus] = useState<AMC["status"] | "All">(
     "All"
   );
@@ -30,151 +33,75 @@ export default function AmcPage() {
   >("All");
   const [searchTerm, setSearchTerm] = useState<string>("");
 
-  // Form States
-  const [amcContractId, setAmcContractId] = useState("");
-  const [amcCustomerName, setAmcCustomerName] = useState("");
-  const [amcStartDate, setAmcStartDate] = useState("");
-  const [amcEndDate, setAmcEndDate] = useState("");
-  const [amcStatus, setAmcStatus] = useState<AMC["status"]>("Active");
-  const [amcServiceFrequency, setAmcServiceFrequency] =
-    useState<AMC["serviceFrequency"]>("Annually");
-  const [amcAmount, setAmcAmount] = useState<string>("");
-
-  // ✅ Load from localStorage on mount
-useEffect(() => {
-  const saved = localStorage.getItem("amcs");
-  if (saved) {
-    setAmcs(JSON.parse(saved));
-  }
-}, []);
-
-// ✅ Save to localStorage whenever AMCs change
-useEffect(() => {
-  localStorage.setItem("amcs", JSON.stringify(amcs));
-}, [amcs]);
-
-
-  // Populate form when editing
   useEffect(() => {
-    if (editingAMC) {
-      setAmcContractId(editingAMC.contractId);
-      setAmcCustomerName(editingAMC.customerName);
-      setAmcStartDate(editingAMC.startDate);
-      setAmcEndDate(editingAMC.endDate);
-      setAmcStatus(editingAMC.status);
-      setAmcServiceFrequency(editingAMC.serviceFrequency);
-      setAmcAmount(editingAMC.amount.toString());
-      setShowForm(true);
-    } else {
-      setAmcContractId("");
-      setAmcCustomerName("");
-      setAmcStartDate("");
-      setAmcEndDate("");
-      setAmcStatus("Active");
-      setAmcServiceFrequency("Annually");
-      setAmcAmount("");
-    }
-  }, [editingAMC]);
+    const fetchData = async () => {
+      if (!token) {
+        setGlobalError("Authentication token is missing.");
+        setLoading(false);
+        return;
+      }
+      try {
+        const res = await axios.get(API_BASE_URL, {
+          headers: {Authorization: `Bearer ${token}`},
+        });
+        console.log("=======================", res, "AMCs: ", res.data.data);
+        setAmcs(res.data.data || []);
+      } catch (err: any) {
+        toast.error(err.response?.data?.message || "Failed to load AMCs");
+        setGlobalError(err.response?.data?.message || "Failed to load AMCs");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [token]);
 
   const handleCloseForm = () => {
     setEditingAMC(null);
     setShowForm(false);
   };
 
-const handleSubmitAMC = useCallback(
-  (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (
-      !amcContractId.trim() ||
-      !amcCustomerName.trim() ||
-      !amcStartDate ||
-      !amcEndDate ||
-      !amcAmount.trim()
-    ) {
-      alert(
-        "Contract ID, Customer Name, Start Date, End Date, and Amount are required."
-      );
+  const handleDeleteAMC = async (id: string) => {
+    if (!window.confirm("Are you sure you want to delete this AMC?")) return;
+    if (!token) {
+      alert("Authentication token is missing.");
       return;
     }
-
-    const amountNum = parseFloat(amcAmount);
-    if (isNaN(amountNum) || amountNum <= 0) {
-      alert("Amount must be a positive number.");
-      return;
+    try {
+      await axios.delete(`${API_BASE_URL}/${id}`, {
+        headers: {Authorization: `Bearer ${token}`},
+      });
+      setAmcs((prev) => prev.filter((a) => a._id !== id));
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Failed to delete AMC");
+      alert(err.response?.data?.message || "Failed to delete AMC");
     }
-
-    const amcData: AMC = {
-      id: editingAMC ? editingAMC.id : crypto.randomUUID(), // agar edit kar raha hai to same id use hogi
-      contractId: amcContractId,
-      customerName: amcCustomerName,
-      startDate: amcStartDate,
-      endDate: amcEndDate,
-      status: amcStatus,
-      serviceFrequency: amcServiceFrequency,
-      amount: amountNum,
-      createdAt: editingAMC
-        ? editingAMC.createdAt
-        : new Date().toISOString(),
-    };
-
-    let updated: AMC[];
-    if (editingAMC) {
-      // ✏️ Edit mode
-      updated = amcs.map((a) => (a.id === editingAMC.id ? amcData : a));
-    } else {
-      // ➕ Add mode
-      updated = [amcData, ...amcs];
-    }
-
-    setAmcs(updated);
-    localStorage.setItem("amcs", JSON.stringify(updated)); 
-
-    handleCloseForm();
-  },
-  [
-    editingAMC,
-    amcContractId,
-    amcCustomerName,
-    amcStartDate,
-    amcEndDate,
-    amcStatus,
-    amcServiceFrequency,
-    amcAmount,
-    amcs, // <- isko dependency me add karna hoga
-  ]
-);
-
-
-const handleDeleteAMC = (id: string) => {
-  const updated = amcs.filter(amc => amc.id !== id);
-  setAmcs(updated);
-  localStorage.setItem("amcs", JSON.stringify(updated));
-};
-
-
+  };
 
   const filteredAndSearchedAMCs = useMemo(() => {
     let result = amcs;
-    if (filterStatus !== "All") {
-      result = result.filter((amc) => amc.status === filterStatus);
-    }
-    if (filterFrequency !== "All") {
-      result = result.filter((amc) => amc.serviceFrequency === filterFrequency);
-    }
+    console.log("+++++++++++++++++++++++++++", result);
+    if (filterStatus !== "All")
+      result = result.filter((a) => a.status === filterStatus);
+    if (filterFrequency !== "All")
+      result = result.filter((a) => a.serviceFrequency === filterFrequency);
     if (searchTerm.trim()) {
-      const lowerCaseSearchTerm = searchTerm.toLowerCase();
+      const term = searchTerm.toLowerCase();
       result = result.filter(
-        (amc) =>
-          amc.contractId.toLowerCase().includes(lowerCaseSearchTerm) ||
-          amc.customerName.toLowerCase().includes(lowerCaseSearchTerm)
+        (a) =>
+          a.contractNumber.toLowerCase().includes(term) ||
+          a.customername.toLowerCase().includes(term)
       );
     }
     return result.sort((a, b) => {
-      const statusOrder = { Active: 4, Pending: 3, Expired: 2, Cancelled: 1 };
-      if (statusOrder[a.status] !== statusOrder[b.status]) {
+      const statusOrder: Record<AMC["status"], number> = {
+        active: 4,
+        pending: 3,
+        expired: 2,
+        cancelled: 1,
+      };
+      if (statusOrder[a.status] !== statusOrder[b.status])
         return statusOrder[b.status] - statusOrder[a.status];
-      }
       const dateA = new Date(a.endDate).getTime();
       const dateB = new Date(b.endDate).getTime();
       if (dateA !== dateB) return dateA - dateB;
@@ -190,6 +117,9 @@ const handleDeleteAMC = (id: string) => {
   const secondaryButton =
     "inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-4 bg-gray-200 text-gray-800 hover:bg-gray-300";
 
+  if (loading) return <div>Loading...</div>;
+  if (globalError) return <div className="text-red-500">{globalError}</div>;
+
   return (
     <div className="min-h-screen bg-white p-4 sm:p-6 lg:p-8 font-sans text-gray-900">
       <header className="flex justify-between items-center mb-8 pb-4 border-b">
@@ -197,334 +127,204 @@ const handleDeleteAMC = (id: string) => {
           Annual Maintenance Contracts (AMCs)
         </h1>
       </header>
-      <div className="max-w-full mx-auto">
-        {/* Filters and Actions */}
-        <div className="mb-8 flex flex-wrap gap-4 items-end">
-          <div className="flex-1 min-w-[200px]">
-            <label htmlFor="search" className={labelStyle}>
-              Search AMCs
-            </label>
-            <input
-              type="text"
-              id="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by contract ID, customer..."
-              className={inputStyle}
-            />
-          </div>
-          <div className="min-w-[160px]">
-            <label htmlFor="filterStatus" className={labelStyle}>
-              Status
-            </label>
-            <select
-              id="filterStatus"
-              value={filterStatus}
-              onChange={(e) =>
-                setFilterStatus(e.target.value as AMC["status"] | "All")
-              }
-              className={inputStyle}
-            >
-              <option value="All">All Statuses</option>
-              <option value="Active">Active</option>
-              <option value="Expired">Expired</option>
-              <option value="Pending">Pending</option>
-              <option value="Cancelled">Cancelled</option>
-            </select>
-          </div>
-          <div className="min-w-[160px]">
-            <label htmlFor="filterFrequency" className={labelStyle}>
-              Service Frequency
-            </label>
-            <select
-              id="filterFrequency"
-              value={filterFrequency}
-              onChange={(e) =>
-                setFilterFrequency(
-                  e.target.value as AMC["serviceFrequency"] | "All"
-                )
-              }
-              className={inputStyle}
-            >
-              <option value="All">All Frequencies</option>
-              <option value="Monthly">Monthly</option>
-              <option value="Quarterly">Quarterly</option>
-              <option value="Half-Yearly">Half-Yearly</option>
-              <option value="Annually">Annually</option>
-            </select>
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => {
-                setFilterStatus("All");
-                setFilterFrequency("All");
-                setSearchTerm("");
-              }}
-              className={secondaryButton}
-            >
-              Clear Filters
-            </button>
-            <button
-              onClick={() => {
-                setEditingAMC(null);
-                setShowForm(true);
-              }}
-              className={primaryButton}
-            >
-              Add New AMC
-            </button>
-          </div>
-        </div>
 
-        {/* Form Modal */}
-        {showForm && (
-          <div className="overflow-y-auto overflow-x-hidden fixed top-0 right-0 left-0 z-50 flex justify-center items-center w-full md:inset-0 h-full max-h-full bg-gray-900/10">
-            <div className="relative p-4 w-full max-w-2xl max-h-full">
-              {/* Modal content */}
-              <div className="relative bg-white rounded-lg shadow-sm">
-                {/* Modal header */}
-                <div className="flex items-center justify-between p-4 md:p-5 border-b rounded-t">
-                  <h3 className="text-xl font-semibold text-gray-900">
-                    {editingAMC ? "Edit AMC" : "Add AMC"}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={handleCloseForm}
-                    className="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 ms-auto inline-flex justify-center items-center"
-                  >
-                    <svg
-                      className="w-3 h-3"
-                      aria-hidden="true"
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 14 14"
-                    >
-                      <path
-                        stroke="currentColor"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"
-                      />
-                    </svg>
-                    <span className="sr-only">Close modal</span>
-                  </button>
-                </div>
-                {/* Modal body */}
-                <form onSubmit={handleSubmitAMC} className="p-4 md:p-5">
-                  <div className="grid gap-6 mb-4 md:grid-cols-2">
-                    <div>
-                      <label htmlFor="amcContractId" className={labelStyle}>
-                        Contract ID <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        id="amcContractId"
-                        value={amcContractId}
-                        onChange={(e) => setAmcContractId(e.target.value)}
-                        placeholder="e.g., AMC-001"
-                        className={inputStyle}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="amcCustomerName" className={labelStyle}>
-                        Customer Name <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        id="amcCustomerName"
-                        value={amcCustomerName}
-                        onChange={(e) => setAmcCustomerName(e.target.value)}
-                        placeholder="e.g., Wayne Enterprises"
-                        className={inputStyle}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="amcStartDate" className={labelStyle}>
-                        Start Date <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="date"
-                        id="amcStartDate"
-                        value={amcStartDate}
-                        onChange={(e) => setAmcStartDate(e.target.value)}
-                        className={inputStyle}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="amcEndDate" className={labelStyle}>
-                        End Date <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="date"
-                        id="amcEndDate"
-                        value={amcEndDate}
-                        onChange={(e) => setAmcEndDate(e.target.value)}
-                        className={inputStyle}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="amcStatus" className={labelStyle}>
-                        Status
-                      </label>
-                      <select
-                        id="amcStatus"
-                        value={amcStatus}
-                        onChange={(e) =>
-                          setAmcStatus(e.target.value as AMC["status"])
-                        }
-                        className={inputStyle}
-                      >
-                        <option value="Active">Active</option>
-                        <option value="Expired">Expired</option>
-                        <option value="Pending">Pending</option>
-                        <option value="Cancelled">Cancelled</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="amcServiceFrequency"
-                        className={labelStyle}
-                      >
-                        Service Frequency
-                      </label>
-                      <select
-                        id="amcServiceFrequency"
-                        value={amcServiceFrequency}
-                        onChange={(e) =>
-                          setAmcServiceFrequency(
-                            e.target.value as AMC["serviceFrequency"]
-                          )
-                        }
-                        className={inputStyle}
-                      >
-                        <option value="Monthly">Monthly</option>
-                        <option value="Quarterly">Quarterly</option>
-                        <option value="Half-Yearly">Half-Yearly</option>
-                        <option value="Annually">Annually</option>
-                      </select>
-                    </div>
-                    <div className="md:col-span-2">
-                      <label htmlFor="amcAmount" className={labelStyle}>
-                        Amount <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        id="amcAmount"
-                        value={amcAmount}
-                        onChange={(e) => setAmcAmount(e.target.value)}
-                        placeholder="e.g., 1200.00"
-                        className={inputStyle}
-                        step="0.01"
-                        required
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
-                    <button
-                      type="button"
-                      onClick={handleCloseForm}
-                      className={secondaryButton}
-                    >
-                      Cancel
-                    </button>
-                    <button type="submit" className={primaryButton}>
-                      {editingAMC ? "Update AMC" : "Add AMC"}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
+      {/* Filters */}
+      <div className="mb-8 flex flex-wrap gap-4 items-end">
+        <div className="flex-1 min-w-[200px]">
+          <label
+            htmlFor="search"
+            className={labelStyle}
+          >
+            Search AMCs
+          </label>
+          <input
+            id="search"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search by contract number, customer..."
+            className={inputStyle}
+          />
+        </div>
+        <div className="min-w-[160px]">
+          <label
+            htmlFor="filterStatus"
+            className={labelStyle}
+          >
+            Status
+          </label>
+          <select
+            id="filterStatus"
+            value={filterStatus}
+            onChange={(e) =>
+              setFilterStatus(e.target.value as AMC["status"] | "All")
+            }
+            className={inputStyle}
+          >
+            <option value="All">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="expired">Expired</option>
+            <option value="pending">Pending</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div className="min-w-[160px]">
+          <label
+            htmlFor="filterFrequency"
+            className={labelStyle}
+          >
+            Service Frequency
+          </label>
+          <select
+            id="filterFrequency"
+            value={filterFrequency}
+            onChange={(e) =>
+              setFilterFrequency(
+                e.target.value as AMC["serviceFrequency"] | "All"
+              )
+            }
+            className={inputStyle}
+          >
+            <option value="All">All Frequencies</option>
+            <option value="monthly">Monthly</option>
+            <option value="quarterly">Quarterly</option>
+            <option value="half-yearly">Half-Yearly</option>
+            <option value="annually">Annually</option>
+          </select>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => {
+              setFilterStatus("All");
+              setFilterFrequency("All");
+              setSearchTerm("");
+            }}
+            className={secondaryButton}
+          >
+            Clear Filters
+          </button>
+          <button
+            onClick={() => {
+              setEditingAMC(null);
+              setShowForm(true);
+            }}
+            className={primaryButton}
+          >
+            Add New AMC
+          </button>
+        </div>
+      </div>
+
+      {/* Form Modal */}
+      {showForm && (
+        <AmcForm
+          token={token}
+          editingAMC={editingAMC}
+          onClose={handleCloseForm}
+          onSave={(savedAMC: AMC) => {
+            if (editingAMC) {
+              setAmcs((prev) =>
+                prev.map((a) => (a._id === savedAMC._id ? savedAMC : a))
+              );
+            } else {
+              setAmcs((prev) => [savedAMC, ...prev]);
+            }
+            handleCloseForm();
+          }}
+        />
+      )}
+
+      {/* AMC List */}
+      <h2 className="text-xl font-bold text-gray-800 mb-4">AMC List</h2>
+      <div className="overflow-x-auto">
+        {filteredAndSearchedAMCs.length === 0 ? (
+          <div className="text-center text-gray-500 py-16 border-2 border-dashed border-gray-200 rounded-lg">
+            <p className="text-xl font-semibold mb-2">No AMCs found!</p>
+            <p>Adjust your filters or add a new AMC.</p>
           </div>
+        ) : (
+          <Table className="w-full">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Contract Number</TableHead>
+                <TableHead>Customer Name</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Frequency</TableHead>
+                <TableHead>Start Date</TableHead>
+                <TableHead>End Date</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredAndSearchedAMCs.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={8}
+                    className="text-center text-gray-500 py-10"
+                  >
+                    No AMCs found! Adjust your filters or add a new AMC.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredAndSearchedAMCs.map((amc) => (
+                  <TableRow
+                    key={amc._id}
+                    className="hover:bg-gray-50"
+                  >
+                    <TableCell>{amc.contractNumber}</TableCell>
+                    <TableCell>{amc.customername}</TableCell>
+                    <TableCell>
+                      <span
+                        className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                          amc.status === "active"
+                            ? "bg-green-100 text-green-800"
+                            : amc.status === "pending"
+                            ? "bg-blue-100 text-blue-800"
+                            : amc.status === "expired"
+                            ? "bg-orange-100 text-orange-800"
+                            : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        {amc.status.charAt(0).toUpperCase() +
+                          amc.status.slice(1)}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      {amc.serviceFrequency.charAt(0).toUpperCase() +
+                        amc.serviceFrequency.slice(1)}
+                    </TableCell>
+                    <TableCell>
+                      {new Date(amc.startDate).toLocaleDateString("en-US")}
+                    </TableCell>
+                    <TableCell>
+                      {new Date(amc.endDate).toLocaleDateString("en-US")}
+                    </TableCell>
+                    <TableCell>
+                      {new Intl.NumberFormat("en-US", {
+                        style: "currency",
+                        currency: "USD",
+                      }).format(amc.price)}
+                    </TableCell>
+                    <TableCell className="flex justify-end gap-2">
+                      <button
+                        onClick={() => setEditingAMC(amc)}
+                        className="h-8 px-3 text-xs bg-gray-100 hover:bg-gray-200 rounded-md"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteAMC(amc._id)}
+                        className="h-8 px-3 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
         )}
-
-        {/* List */}
-        <h2 className="text-xl font-bold text-gray-800 mb-4">AMC List</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {filteredAndSearchedAMCs.length === 0 ? (
-            <div className="col-span-full text-center text-gray-500 py-16 border-2 border-dashed border-gray-200 rounded-lg">
-              <p className="text-xl font-semibold mb-2">No AMCs found!</p>
-              <p>Adjust your filters or add a new AMC.</p>
-            </div>
-          ) : (
-            filteredAndSearchedAMCs.map((amc) => (
-              <div
-                key={amc.id}
-                className={`bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col transition-all hover:shadow-md ${
-                  editingAMC?.id === amc.id ? "ring-2 ring-gray-900" : ""
-                }`}
-              >
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="text-md font-bold text-gray-900 pr-2">
-                    {amc.contractId}
-                  </h3>
-                  <span
-                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-                      amc.status === "Active"
-                        ? "bg-green-100 text-green-800"
-                        : amc.status === "Pending"
-                        ? "bg-blue-100 text-blue-800"
-                        : amc.status === "Expired"
-                        ? "bg-orange-100 text-orange-800"
-                        : "bg-red-100 text-red-800"
-                    }`}
-                  >
-                    {amc.status}
-                  </span>
-                </div>
-                <p className="text-gray-600 mb-2 text-sm">
-                  Customer: <strong>{amc.customerName}</strong>
-                </p>
-                <div className="text-xs text-gray-500 mb-4 flex-grow">
-                  <p>
-                    <strong>Frequency:</strong> {amc.serviceFrequency}
-                  </p>
-                  <p>
-                    <strong>Starts:</strong>{" "}
-                    {new Date(amc.startDate).toLocaleDateString("en-US", {
-                      timeZone: "UTC",
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </p>
-                  <p>
-                    <strong>Ends:</strong>{" "}
-                    {new Date(amc.endDate).toLocaleDateString("en-US", {
-                      timeZone: "UTC",
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2 justify-between items-center mt-auto pt-3 border-t">
-                  <span className="text-sm font-semibold text-gray-900">
-                    Amount: ${amc.amount.toFixed(2)}
-                  </span>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setEditingAMC(amc)}
-                      className="h-8 px-3 text-xs bg-gray-100 hover:bg-gray-200 rounded-md"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => handleDeleteAMC(amc.id)}
-                      className="h-8 px-3 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
       </div>
     </div>
   );

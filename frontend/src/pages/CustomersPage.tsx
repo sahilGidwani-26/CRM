@@ -1319,6 +1319,7 @@ import {
 import { Trash2, UserRoundPen, Plus } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import axios from 'axios';
+import { toast } from 'react-toastify';
 
 // Error Boundary Component
 interface ErrorBoundaryProps {
@@ -1417,6 +1418,7 @@ export default function CustomersPage() {
         setCustomers(customersRes.data.customers);
         setCustomFields(fieldsRes.data.fields || []); // Use 'fields' from response and default to empty array
       } catch (err: any) {
+        toast.error(err.response?.data?.message || 'Failed to load data');
         setGlobalError(err.response?.data?.message || 'Failed to load data');
       } finally {
         setLoading(false);
@@ -1431,6 +1433,7 @@ export default function CustomersPage() {
 
     // Validate fixed fields
     if (!fixedFields.name.trim()) {
+      toast.warn('Name is required.');
       setFormError('Name is required.');
       return;
     }
@@ -1461,8 +1464,10 @@ export default function CustomersPage() {
         });
         setCustomers((prev) => [...prev, response.data.customer]);
       }
+      toast.success(`Customer ${editingCustomer ? 'updated' : 'added'} successfully`);
       handleCloseForm();
     } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to save customer');
       setFormError(err.response?.data?.message || 'Failed to save customer');
     }
   }, [editingCustomer, fixedFields, customFieldsState, customFields, token]);
@@ -1470,11 +1475,13 @@ export default function CustomersPage() {
   const handleDelete = async (customerId: string) => {
     if (window.confirm('Are you sure you want to delete this customer?')) {
       try {
-        await axios.delete(`${API_BASE_URL}/${customerId}`, {
+        const response = await axios.delete(`${API_BASE_URL}/${customerId}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+        toast.success(response.data.message || 'Customer deleted successfully');
         setCustomers((prev) => prev.filter((c) => c._id !== customerId));
       } catch (err: any) {
+        toast.error(err.response?.data?.message || 'Failed to delete customer');
         setGlobalError(err.response?.data?.message || 'Failed to delete customer');
       }
     }

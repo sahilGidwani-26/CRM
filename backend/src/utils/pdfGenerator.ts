@@ -3,6 +3,7 @@ import Handlebars from 'handlebars';
 import path from 'path';
 import fs from 'fs';
 import Quotation from '../models/Quotation.model';
+import Invoice from '../models/Invoice.model';
 import { logger } from './logger';
 
 // Define the type for the Handlebars context
@@ -12,8 +13,13 @@ interface HandlebarsContext {
   generatedAt: string;
 }
 
+interface HandlebarsContext {
+  invoice: any;
+  tenant: any;
+  generatedAt: string;
+}
+
 export async function generateQuotationPDF(quotation: any, tenant: any): Promise<Buffer> {
-  console.log("Generate PDF Function Called");
   try {
     const populatedQuotation = await Quotation.findById(quotation._id)
       .populate('customerId')
@@ -70,58 +76,105 @@ export async function generateQuotationPDF(quotation: any, tenant: any): Promise
 
     return Buffer.from(pdf);
   } catch (error) {
-    console.error("❌ PDF generation error:", error);
+    console.error("PDF generation error:", error);
     throw error;
   }
 }
-
-// export async function storePDF(pdfBuffer: Buffer, quotationNumber: string, tenantId: string): Promise<string> {
-//   const pdfDir = path.join(__dirname, "../uploads/Quotations", tenantId);
-//   const pdfPath = path.join(pdfDir, `${quotationNumber}.pdf`);
-
-//   try {
-//     fs.mkdirSync(pdfDir, { recursive: true });
-//     console.log(`Creating directory: ${pdfDir}`);
-
-//     fs.writeFileSync(pdfPath, pdfBuffer);
-//     console.log(`PDF written to: ${pdfPath}`);
-
-//     if (!fs.existsSync(pdfPath)) {
-//       throw new Error(`Failed to verify PDF at: ${pdfPath}`);
-//     }
-
-//     const pdfUrl = `http://localhost:5000/uploads/Quotations/${tenantId}/${quotationNumber}.pdf`;
-//     console.log(`Generated PDF URL: ${pdfUrl}`);
-//     return pdfUrl;
-//   } catch (error) {
-//     console.error(`Store PDF error: ${error}`);
-//     throw error;
-//   }
-// }
 
 export async function storePDF(
   pdfBuffer: Buffer,
   quotationNumber: string,
   tenantId: string
 ): Promise<string> {
-  // ✅ Save inside project uploads folder
-  const pdfDir = path.join(__dirname, "../uploads/Quotations", tenantId);
+  // Save inside project uploads folder
+  const pdfDir = path.join(process.cwd(), "uploads/Quotations", tenantId);
   if (!fs.existsSync(pdfDir)) {
     fs.mkdirSync(pdfDir, { recursive: true });
     console.log(`Created directory: ${pdfDir}`);
   }
 
-  // ✅ Unique filename
+  // Unique filename
   const fileName = `${quotationNumber}-${Date.now()}.pdf`;
   const pdfPath = path.join(pdfDir, fileName);
 
-  // ✅ Write file
+  // Write file
   fs.writeFileSync(pdfPath, pdfBuffer);
   console.log(`PDF written to: ${pdfPath}`);
 
-  // ✅ Return accessible URL
+  // Return accessible URL
   const pdfUrl = `${process.env.BASE_URL}/uploads/Quotations/${tenantId}/${fileName}`;
   console.log(`Generated PDF URL: ${pdfUrl}`);
 
+  return pdfUrl;
+}
+
+
+export async function generateInvoicePDF(invoice: any, tenant: any): Promise<Buffer> {
+  try {
+    const populatedInvoice = await Invoice.findById(invoice._id)
+      .populate('customerId')
+      .populate('items.inventoryId')
+      .lean();
+
+    if (!populatedInvoice) {
+      throw new Error('Invoice not found for PDF generation');
+    }
+    console.log("✅ Invoice populated:", populatedInvoice._id);
+
+    const templatePath = path.join(__dirname, '../../templates/invoice.hbs');
+    if (!fs.existsSync(templatePath)) {
+      throw new Error(`Template not found at ${templatePath}`);
+    }
+
+    const source = fs.readFileSync(templatePath, 'utf8');
+
+    Handlebars.registerHelper('ifDefined', function (this: HandlebarsContext, value: any, options: Handlebars.HelperOptions) {
+      return value != null ? options.fn(this) : options.inverse(this);
+    });
+
+    const template = Handlebars.compile(source, { strict: false });
+    const html = template({
+      invoice: populatedInvoice,
+      tenant: {
+        ...tenant.toObject(),
+        logoUrl: tenant.fixedFields?.logoUrl || '',
+      },
+      generatedAt: new Date().toLocaleString(),
+    });
+
+    const browser = await puppeteer.launch({
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      headless: true,
+    });
+
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle0' });
+
+    const pdf = await page.pdf({ format: 'A4', printBackground: true });
+
+    await browser.close();
+    return Buffer.from(pdf);
+  } catch (error) {
+    console.error("PDF generation error:", error);
+    throw error;
+  }
+}
+
+export async function storeInvoicePDF(
+  pdfBuffer: Buffer,
+  invoiceNumber: string,
+  tenantId: string
+): Promise<string> {
+  const pdfDir = path.join(process.cwd(), "uploads/Invoices", tenantId);
+  if (!fs.existsSync(pdfDir)) {
+    fs.mkdirSync(pdfDir, { recursive: true });
+  }
+
+  const fileName = `${invoiceNumber}-${Date.now()}.pdf`;
+  const pdfPath = path.join(pdfDir, fileName);
+
+  fs.writeFileSync(pdfPath, pdfBuffer);
+
+  const pdfUrl = `${process.env.BASE_URL}/uploads/Invoices/${tenantId}/${fileName}`;
   return pdfUrl;
 }
