@@ -11,7 +11,7 @@ interface User {
 
 // Define the structure of the response for getUser
 interface GetUserResponse {
-  user: User;
+    user: User;
 }
 
 // Define the arguments for the updateUser mutation
@@ -50,9 +50,7 @@ export const userApi = createApi({
         url: `/${userId}`,
         method: 'GET'
       }),
-      // providesTags: (result, error, id) => [{ type: 'User', id }],
-      providesTags: (_result, _error, id) => [{ type: 'User', id }],
-
+      providesTags: (result, error, id) => [{ type: 'User', id }],
     }),
     updateUser: builder.mutation<User, UpdateUserArgs>({
       query: ({ userId, userData }) => ({
@@ -61,8 +59,7 @@ export const userApi = createApi({
         body: userData,
       }),
       // Invalidate the user cache upon successful update to refetch data
-      // invalidatesTags: (result, error, { userId }) => [{ type: 'User', id: userId }],
-      invalidatesTags: (_result, _error, { userId }) => [{ type: 'User', id: userId }],
+      invalidatesTags: (result, error, { userId }) => [{ type: 'User', id: userId }],
     }),
   }),
 });
