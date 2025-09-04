@@ -614,6 +614,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { FilePenLine, Plus, Trash2, Send, Copy } from 'lucide-react';
 import axios from 'axios';
 import { z } from 'zod';
+import { toast } from 'react-toastify';
 
 interface Customer {
   _id: string;
@@ -767,7 +768,8 @@ export default function QuotationsPage() {
         setCustomers(customersRes.data.customers);
         setLeads(leadsRes.data.leads.filter((lead: Lead) => lead.fixedFields.status === 'qualified'));
         setInventory(inventoryRes.data.inventory);
-      } catch (err) {
+      } catch (err: any) {
+        toast.error(err.message || "Failed to load data.");
         console.error('Fetch data error:', err);
         setError('Failed to load data. Please check the server connection.');
       }
@@ -789,16 +791,19 @@ export default function QuotationsPage() {
       console.log('Generate PDF response:', JSON.stringify(response.data, null, 2));
       const pdfUrl = response.data.data.pdfUrl;
       if (!pdfUrl) {
+        toast.error('PDF URL not found in response');
         throw new Error('PDF URL not found in response');
       }
       if (!pdfUrl.startsWith('http')) {
+        toast.error(`Invalid PDF URL: ${pdfUrl}`);
         throw new Error(`Invalid PDF URL: ${pdfUrl}`);
       }
-    
       try {
         await axios.get(pdfUrl, { responseType: 'blob' });
         console.log('PDF URL accessible:', pdfUrl);
+        toast.success('PDF generated successfully!');
       } catch (fetchError: any) {
+        toast.error(`Failed to access PDF at ${pdfUrl}: ${fetchError.message}`);
         console.error('PDF fetch error:', fetchError);
         throw new Error(`Failed to access PDF at ${pdfUrl}: ${fetchError.message}`);
       }
@@ -807,6 +812,7 @@ export default function QuotationsPage() {
       setPdfUrl(pdfUrl);
     } catch (err: any) {
       console.error('Generate PDF error:', err);
+      toast.error(err.message || 'Failed to load PDF preview. Check server logs.');
       setError(`Failed to load PDF preview: ${err.message || 'Unknown error'}. Check server logs.`);
     } finally {
       setLoadingPdf(false);
@@ -823,12 +829,14 @@ export default function QuotationsPage() {
       console.log('Send quotation response:', JSON.stringify(response.data, null, 2));
       const pdfUrl = response.data.data?.pdfUrl || response.data.pdfUrl;
       if (!pdfUrl) {
+        toast.error('PDF URL not found in send response');
         throw new Error('PDF URL not found in send response');
       }
       if (!pdfUrl.startsWith('http')) {
+        toast.error(`Invalid PDF URL: ${pdfUrl}`);
         throw new Error(`Invalid PDF URL: ${pdfUrl}`);
       }
-      alert('Quotation sent successfully! PDF URL copied.');
+      toast.success('Quotation sent successfully! PDF URL copied.');
       navigator.clipboard.writeText(pdfUrl);
       setShowPreview(false);
       setQuotations((prev) =>
@@ -836,6 +844,7 @@ export default function QuotationsPage() {
       );
     } catch (err: any) {
       console.error('Send quotation error:', err);
+      toast.error(err.message || 'Failed to send quotation. Check server logs.');
       setError(`Failed to send quotation: ${err.message || 'Unknown error'}. Check server logs.`);
     }
   };
@@ -874,9 +883,11 @@ export default function QuotationsPage() {
         notes: '',
         category: 'leads',
       });
+      toast.success(response.data.message || 'Quotation created successfully!');
       setFormErrors({});
-    } catch (err) {
+    } catch (err: any) {
       console.error('Create quotation error:', err);
+      toast.error(err.message || 'Failed to create quotation. Check server logs.');
       setError('Failed to create quotation. Check server logs.');
     }
   };

@@ -2907,6 +2907,7 @@ import { FilePenLine, Plus, Loader2 } from 'lucide-react';
 import { addDays, addMonths, addWeeks, addYears, endOfDay, format, isWithinInterval, startOfDay, subDays, subMonths, subWeeks } from 'date-fns';
 import axios from 'axios';
 import { z } from 'zod';
+import { toast } from 'react-toastify';
 
 // Error Boundary Component
 interface ErrorBoundaryProps {
@@ -3065,6 +3066,7 @@ export default function LeadsPage() {
         setCustomFields(customFieldsResponse.data.fields?.filter((f: CustomField) => f && f._id && f.name && f.label) || []);
         setError(null);
       } catch (error: any) {
+        toast.error(error.response?.data?.message || "Error fetching data");
         console.error('Error fetching data:', error);
         setError(error.response?.data?.message || 'Failed to load data');
       } finally {
@@ -3156,6 +3158,7 @@ export default function LeadsPage() {
 
       return response.data.data._id;
     } catch (error: any) {
+      toast.error(error.response?.data?.message || "Error creating customer");
       console.error('Error creating customer:', error);
       throw new Error(error.response?.data?.message || 'Failed to create customer');
     }
@@ -3193,6 +3196,7 @@ export default function LeadsPage() {
       // Navigate to QuotationsPage with lead and customer data
       navigate('/quotations', { state: { lead, customerId } });
     } catch (error: any) {
+      toast.error(error.response?.data?.message || "Error creating quotation");
       console.error('Error creating quotation:', error);
       setFormError(error.message || 'Failed to create quotation.');
     }
@@ -3216,6 +3220,7 @@ export default function LeadsPage() {
         });
       } catch (error) {
         if (error instanceof z.ZodError) {
+          toast.error(error.errors[0].message || "Validation error");
           setFormError(error.errors[0].message);
           setIsSubmitting(false);
           return;
@@ -3226,6 +3231,7 @@ export default function LeadsPage() {
       const requiredFields = customFields.filter((field) => field.required);
       for (const field of requiredFields) {
         if (!customFieldsState[field.name] && customFieldsState[field.name] !== false) {
+          toast.error(`${field.label} is required.`);
           setFormError(`${field.label} is required.`);
           setIsSubmitting(false);
           return;
@@ -3252,6 +3258,7 @@ export default function LeadsPage() {
             { headers: { Authorization: `Bearer ${token}` } }
           );
           if (!customFieldsResponse.data.success) {
+            toast.error("Failed to update custom fields");
             throw new Error('Failed to update custom fields');
           }
           setCustomFields((prev) => [...prev, ...customFieldsResponse.data.fields]);
@@ -3277,6 +3284,7 @@ export default function LeadsPage() {
         setLeads(response.data.leads || []);
         handleCloseForm();
       } catch (error: any) {
+        toast.error(error.response?.data?.message || "Error saving lead");
         console.error('Error saving lead:', error);
         setFormError(error.response?.data?.message || 'Failed to save lead.');
       } finally {

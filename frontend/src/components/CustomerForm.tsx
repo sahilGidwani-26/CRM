@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import { toast } from 'react-toastify';
 
 export default function Login({ className, ...props }: { className?: string }) {
   const [email, setEmail] = useState('');
@@ -26,10 +27,13 @@ export default function Login({ className, ...props }: { className?: string }) {
       const response = await API.post('/auth/login', { email, password });
       if (response.data.token) {
         Login(response.data.token);
+        toast.success('Login successful!');
       } else {
+        toast.error('Login failed: No token received');
         setError('Login failed: No token received');
       }
-    } catch (err) {
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Login failed: Unknown error');
       setError('Invalid credentials or server error');
     }
   };

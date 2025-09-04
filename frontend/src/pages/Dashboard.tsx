@@ -61,6 +61,7 @@ import type {
 } from "@/types/dashboard";
 import axios from "axios";
 import { AuthContext } from "@/contexts/AuthContext";
+import { toast } from "react-toastify";
 
 // --- START: DATA STRUCTURES FROM LeadsPage.tsx and SalesPage.tsx ---
 
@@ -487,6 +488,7 @@ export default function Dashboard() {
     const fetchData = async () => {
       if (!token) {
         setError("Authentication token is not available.");
+        toast.error("Authentication token is not available.");
         setIsLoading(false);
         return;
       }
@@ -515,7 +517,8 @@ export default function Dashboard() {
         setLeads(Array.isArray(leads) ? leads : []);
         setSales(Array.isArray(sales) ? sales : []);
         setCrmDashboard(crmRes.data);
-      } catch (err) {
+      } catch (err: any) {
+        toast.error(err.response?.data?.message || 'Failed to fetch dashboard data. Please try again later.');
         console.error("Failed to fetch dashboard data:", err);
         setError("Failed to load dashboard data. Please try again later.");
       } finally {
@@ -615,9 +618,11 @@ export default function Dashboard() {
   // Client-side delete for UI feedback
   const deleteSale = (saleId: string) => {
     setSales((prev) => prev.filter((s) => s._id !== saleId));
+    toast.success("Sale deleted successfully.");
   };
   const deleteLead = (leadId: string) => {
     setLeads((prev) => prev.filter((l) => l._id !== leadId));
+    toast.success("Lead deleted successfully.");
   };
 
   const totalLeads = leads.length;
@@ -759,6 +764,7 @@ export default function Dashboard() {
       );
       setSales(updatedSales);
       setSelectedSales([]);
+      toast.success("Selected sales deleted successfully.");
     }
   };
   const selectAllLeads = () => {
@@ -787,6 +793,7 @@ export default function Dashboard() {
       setLeads(updatedLeads);
       // Persist the change to localStorage
       setSelectedLeads([]);
+      toast.success("Selected leads deleted successfully.");
     }
   };
   return (

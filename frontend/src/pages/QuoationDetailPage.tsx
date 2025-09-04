@@ -202,6 +202,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Check, X, Download, Copy } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { toast } from 'react-toastify';
 
 interface Quotation {
   _id: string;
@@ -253,6 +254,7 @@ export default function QuotationDetailPage() {
           setPdfUrl(pdfResponse.data.pdfUrl);
         }
       } catch (err: any) {
+        toast.error(err.response?.data?.message || 'Failed to fetch quotation');
         setError(err.response?.data?.message || 'Failed to fetch quotation');
       } finally {
         setLoading(false);
@@ -276,7 +278,9 @@ export default function QuotationDetailPage() {
       setQuotation(response.data.quotation);
       setNotes('');
       setError(null);
+      toast.success(`Quotation ${action}ed successfully.`);
     } catch (err: any) {
+      toast.error(err.response?.data?.message || `Failed to ${action} quotation`);
       setError(err.response?.data?.message || `Failed to ${action} quotation`);
     }
   };
@@ -289,9 +293,10 @@ export default function QuotationDetailPage() {
         { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
       );
       setError(null);
-      alert('Invoice sent successfully');
+      toast.success('Invoice sent successfully');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to send invoice');
+      toast.error(err.response?.data?.message || 'Failed to send invoice');
     }
   };
 
