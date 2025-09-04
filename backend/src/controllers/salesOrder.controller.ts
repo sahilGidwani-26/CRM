@@ -35,14 +35,13 @@ export const getSalesOrders = async (req: Request, res: Response, next: NextFunc
       .populate('customerId')
       .select('customerId orderNumber saleDate referredBy items totalAmount status');
 
-    // Type assertion to handle populated customerId
     const transformedOrders = salesOrders.map((order) => {
       const orderObj = order.toObject() as PopulatedSalesOrder;
       return {
         ...orderObj,
-        customerName: orderObj.customerId.fixedFields.name,
-        email: orderObj.customerId.fixedFields.email,
-        phone: orderObj.customerId.fixedFields.phone,
+        customerName: orderObj.customerId?.fixedFields?.name || null,
+        email: orderObj.customerId?.fixedFields?.email || null,
+        phone: orderObj.customerId?.fixedFields?.phone || null,
       };
     });
 

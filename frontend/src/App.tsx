@@ -25,6 +25,8 @@ import QuotationDetail from "./pages/QuotationDetail";
 import QuotationDetailPage from "./pages/QuoationDetailPage";
 import ProfilePage from "./components/Profile";
 import JobDetails from "./components/JobDetails";
+import InvoicesPage from "./pages/InvoicesPage";
+import InvoiceDetailsPage from "./pages/InvoiceDetailsPage";
 
 export default function App() {
   const defaultOpen = Cookies.get("sidebar_state") === "true";
@@ -231,6 +233,19 @@ function AppRoutes() {
         }
       />
       <Route
+        path="/invoices"
+        element={
+          token ? (
+            <InvoicesPage />
+          ) : (
+            <Navigate
+              to="/login"
+              replace
+            />
+          )
+        }
+      />
+      <Route
         path="/inventory"
         element={
           token ? (
@@ -313,6 +328,19 @@ function AppRoutes() {
         element={
           token ? (
             <QuotationDetailPage />
+          ) : (
+            <Navigate
+              to="/login"
+              replace
+            />
+          )
+        }
+      />
+      <Route
+        path="/invoices/invoicedetails/:id"
+        element={
+          token ? (
+            <InvoiceDetailsPage />
           ) : (
             <Navigate
               to="/login"
