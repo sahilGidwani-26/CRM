@@ -20,6 +20,7 @@ import {
   List as TasksIcon,
   Users2 as LeadsIcon,
   DollarSign as ExpensesIcon,
+  Receipt as InvoiceIcon,
 //   User as AccountIcon,
   Download as AppIcon,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ const menuItems = [
   { title: 'Customers', url: '/customers', icon: CustomersIcon },
   { title: 'Sales', url: '/sales', icon: SalesIcon },
   { title: 'Quotations', url: '/quotations', icon: QuotationsIcon },
+  { title: 'Invoices', url: '/invoices', icon: InvoiceIcon },
   { title: 'Inventory', url: '/inventory', icon: InventoryIcon },
   { title: 'Employees', url: '/employees', icon: EmployeesIcon },
   { title: 'Tasks', url: '/tasks', icon: TasksIcon },

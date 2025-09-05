@@ -29,7 +29,6 @@ interface Quotation {
   createdAt: string;
   notes?: string;
   pdfUrl?: string; // quotation PDF
-  invoicePdfUrl?: string; // added dynamically
   poReceived?: boolean;
   isInvoiceSent?: boolean;
   name?: string;
@@ -106,49 +105,6 @@ export default function QuotationDetailPage() {
     }
   };
 
-  const handleSendInvoice = async () => {
-    if (!quotation) return;
-    try {
-      const payload: Invoice = quotationToInvoicePayload(quotation);
-      console.log("Invoice Payload:", JSON.stringify(payload, null, 2));
-      console.log("Payload: ", payload);
-      const response = await axios.post(
-        `${import.meta.env.VITE_API_URL}/api/invoices/send-invoice`,
-        payload,
-        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
-      );
-      console.log("Invoice creation done");
-      setQuotation(prev => prev ? { ...prev, invoicePdfUrl: response.data.data.pdfUrl } : prev);
-      setIsInvoiceSent(isInvoiceSent);
-      console.log("Invoice URL: ", response.data.data.pdfUrl);
-      alert('Invoice sent successfully');
-    } catch (err: any) {
-      if (err.response) {
-        console.log(error)
-      }
-      // setError(err.response?.data?.message || 'Failed to send invoice');
-    }
-  };
-
-  const handleUpdateQuotation = async (poReceived: boolean) => {
-    if (!quotation) return;
-    try {
-      const payload = normalizeQuotationForUpdate(quotation, poReceived);
-      await axios.put(`${API_BASE_URL}/${quotation._id}`, payload, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-      });
-      setIsPoReceived(poReceived);
-    } catch (err) {
-      console.error('Error updating quotation:', err);
-//      setError(null);
-//      toast.success('Invoice sent successfully');
-//    } catch (err: any) {
-//      setError(err.response?.data?.message || 'Failed to send invoice');
-//     toast.error(err.response?.data?.message || 'Failed to send invoice');
-
-    }
-  };
-
   const normalizeQuotationForUpdate = (quotation: any, poReceived: boolean) => {
     const payload: any = {
       ...quotation,
@@ -175,7 +131,8 @@ export default function QuotationDetailPage() {
   function quotationToInvoicePayload(quotation: any): any {
     return {
       tenantId: quotation.tenantId,
-      customerId: quotation.customerId._id,
+      customerId: quotation.customerId?._id || null,
+      leadId: quotation.leadId?._id || null,
       quotationId: quotation._id,
       items: quotation.items.map((item: any) => ({
         inventoryId: item.inventoryId?._id,
@@ -192,11 +149,57 @@ export default function QuotationDetailPage() {
     };
   }
 
+  const handleSendInvoice = async () => {
+    if (!quotation) return;
+    try {
+      const payload: Invoice = quotationToInvoicePayload(quotation);
+      console.log(payload);
+      console.log("Invoice Payload:", JSON.stringify(payload, null, 2));
+      const response = await axios.post(
+        `${import.meta.env.VITE_API_URL}/api/invoices/send-invoice`,
+        payload,
+        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
+      );
+
+      setQuotation(prev => prev ? { ...prev, invoicePdfUrl: response.data.data.pdfUrl } : prev);
+
+      setIsInvoiceSent(isInvoiceSent);
+      console.log("Invoice URL: ", response.data.data.pdfUrl);
+      
+      alert('Invoice sent successfully');
+
+    } catch (err: any) {
+      if (err.response) {
+        console.log(error)
+      }
+      // setError(err.response?.data?.message || 'Failed to send invoice');
+    }
+  };
+
+  const handleUpdateQuotation = async (poReceived: boolean) => {
+    if (!quotation) return;
+    try {
+      const payload = normalizeQuotationForUpdate(quotation, poReceived);
+      await axios.put(`${API_BASE_URL}/${quotation._id}`, payload, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+      });
+      setIsPoReceived(poReceived);
+    } catch (err) {
+      console.error('Error updating quotation:', err);
+      //      setError(null);
+      //      toast.success('Invoice sent successfully');
+      //    } catch (err: any) {
+      //      setError(err.response?.data?.message || 'Failed to send invoice');
+      //     toast.error(err.response?.data?.message || 'Failed to send invoice');
+
+    }
+  };
+
   if (loading) return <p>Loading...</p>;
   if (error) return <p className="text-red-500">{error}</p>;
   if (!quotation) return <p>No quotation found</p>;
 
-  const pdfToShow = quotation.invoicePdfUrl || quotation.pdfUrl;
+  const pdfToShow = quotation.pdfUrl;
 
   const displayName =
     quotation.name ||
@@ -216,7 +219,7 @@ export default function QuotationDetailPage() {
         <div><label className="text-sm font-medium">Status:</label><Input value={quotation.status} readOnly className="border rounded-md p-2 mt-1" /></div>
         {pdfToShow && (
           <div>
-            <label className="text-sm font-medium">{isInvoiceSent ? 'Invoice' : 'Quotation'}</label>
+            <label className="text-sm font-medium">Quotation</label>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => window.open(pdfToShow, '_blank')}>
                 <Download className="h-4 w-4 mr-2" /> View/Download PDF
@@ -265,7 +268,7 @@ export default function QuotationDetailPage() {
       {quotation.notes && <p className="text-sm text-gray-500 mt-4">{quotation.notes}</p>}
       <div className='mt-[15px] flex gap-5 items-center'>
         <div className='flex items-center justify-center gap-2'>
-          <label className='font-bold'>Po Received: </label>
+          <label className='font-bold'>PO Received: </label>
           <Checkbox checked={isPoReceived} onCheckedChange={(checked) => { setIsPoReceived(!!checked); handleUpdateQuotation(!!checked); }} />
           {isPoReceived && <Button disabled={isInvoiceSent} onClick={handleSendInvoice}>{isInvoiceSent ? 'Invoice Sent' : 'Send Invoice'}</Button>}
         </div>

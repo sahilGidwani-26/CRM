@@ -121,6 +121,7 @@ export default function QuotationsPage() {
   });
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("all");
 
   // Fetch data
   useEffect(() => {
@@ -273,23 +274,6 @@ export default function QuotationsPage() {
         </div>
       )
     },
-    // {
-    //   header: 'Customer/Lead',
-    //   cell: ({ row }) => {
-    //     const quotation = row.original;
-    //     if (quotation.category === 'jobs') {
-    //       if (typeof quotation.customerId === 'object' && quotation.customerId) {
-    //         return quotation.customerId.fixedFields.name || 'Unknown Customer';
-    //       }
-    //       return customers.find((c) => c._id === quotation.customerId)?.fixedFields.name || 'Unknown Customer';
-    //     } else {
-    //       if (typeof quotation.leadId === 'object' && quotation.leadId) {
-    //         return quotation.leadId.fixedFields.name || 'Unknown Lead';
-    //       }
-    //       return leads.find((l) => l._id === quotation.leadId)?.fixedFields.name || 'Unknown Lead';
-    //     }
-    //   },
-    // },
     {
       header: 'Customer/Lead',
       cell: ({ row }) => {
@@ -347,140 +331,143 @@ export default function QuotationsPage() {
   const lower = (searchTerm ?? "").toLowerCase();
 
   return quotations.filter((q) => {
-    return (
+    const matchesSearch =
       (q.quotationNumber ?? "").toLowerCase().includes(lower) ||
-
-      // Customer name (check for object and null first)
       (q.customerId &&
         typeof q.customerId === "object" &&
-        (q.customerId.fixedFields?.name ?? "")
-          .toLowerCase()
-          .includes(lower)) ||
-
-      // Lead name (check for object and null first)
+        (q.customerId.fixedFields?.name ?? "").toLowerCase().includes(lower)) ||
       (q.leadId &&
         typeof q.leadId === "object" &&
-        (q.leadId.fixedFields?.name ?? "")
-          .toLowerCase()
-          .includes(lower)) ||
+        (q.leadId.fixedFields?.name ?? "").toLowerCase().includes(lower));
 
-      // Status
-      (q.status ?? "").toLowerCase().includes(lower)
-    );
+    const matchesStatus = selectedStatus === "all" || q.status === selectedStatus;
+
+    return matchesSearch && matchesStatus;
   });
-}, [searchTerm, quotations]);
+}, [searchTerm, selectedStatus, quotations]);
 
+const table = useReactTable({
+  data: filteredQuotations,
+  columns,
+  getCoreRowModel: getCoreRowModel(),
+});
 
-  const table = useReactTable({
-    data: filteredQuotations,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-  });
-
-  return (
-    <div className="p-4">
-      {error && <div className="text-red-500 mb-4">{error}</div>}
-      <label className="text-2xl font-bold text-gray-800">Quotations</label>
-      <div className='flex gap-5 mt-[10px]'>
-        <Input placeholder='Search quotations' value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}></Input>
-        <Button variant="outline" onClick={() => setSearchTerm('')}>Clear Search</Button>
-        <div className="flex justify-between mb-4">
-          <Button onClick={() => setShowCreateDialog(true)}>
-            <Plus className="h-4 w-4 mr-2" /> Create Quotation
-          </Button>
-        </div>
+return (
+  <div className="p-4">
+    {error && <div className="text-red-500 mb-4">{error}</div>}
+    <label className="text-2xl font-bold text-gray-800">Quotations</label>
+    <div className='flex gap-5 mt-[10px]'>
+      <Input placeholder='Search quotations' value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}></Input>
+      <Button variant="outline" onClick={() => setSearchTerm('')}>Clear Search</Button>
+      <Select value={selectedStatus} onValueChange={(value) => setSelectedStatus(value)}>
+        <SelectTrigger>
+          <SelectValue placeholder="Filter by status" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All</SelectItem>
+          <SelectItem value="draft">Draft</SelectItem>
+          <SelectItem value="sent">Sent</SelectItem>
+          <SelectItem value="accepted">Accepted</SelectItem>
+          <SelectItem value="rejected">Rejected</SelectItem>
+        </SelectContent>
+      </Select>
+      <div className="flex justify-between mb-4">
+        <Button onClick={() => setShowCreateDialog(true)}>
+          <Plus className="h-4 w-4 mr-2" /> Create Quotation
+        </Button>
       </div>
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <TableHead key={header.id}>
-                  {flexRender(header.column.columnDef.header, header.getContext())}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id}>
-              {row.getVisibleCells().map((cell) => (
-                <TableCell key={cell.id}>
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+    </div>
+    <Table>
+      <TableHeader>
+        {table.getHeaderGroups().map((headerGroup) => (
+          <TableRow key={headerGroup.id}>
+            {headerGroup.headers.map((header) => (
+              <TableHead key={header.id}>
+                {flexRender(header.column.columnDef.header, header.getContext())}
+              </TableHead>
+            ))}
+          </TableRow>
+        ))}
+      </TableHeader>
+      <TableBody>
+        {table.getRowModel().rows.map((row) => (
+          <TableRow key={row.id}>
+            {row.getVisibleCells().map((cell) => (
+              <TableCell key={cell.id}>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
 
-      {/* Create Quotation Dialog */}
-      <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create Quotation</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium">Category</label>
-              <Select
-                value={formData.category}
-                onValueChange={(value) => {
-                  setFormData({
-                    ...formData,
-                    category: value as 'jobs' | 'leads',
-                    customerId: '',
-                    leadId: '',
-                  });
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select category" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="jobs">Jobs</SelectItem>
-                  <SelectItem value="leads">Leads</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm font-medium">Customer/Lead</label>
-              <Select
-                value={formData.category === 'jobs' ? formData.customerId : formData.leadId}
-                onValueChange={(value) => {
-                  setFormData({
-                    ...formData,
+    {/* Create Quotation Dialog */}
+    <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Create Quotation</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <label className="text-sm font-medium">Category</label>
+            <Select
+              value={formData.category}
+              onValueChange={(value) => {
+                setFormData({
+                  ...formData,
+                  category: value as 'jobs' | 'leads',
+                  customerId: '',
+                  leadId: '',
+                });
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="jobs">Jobs</SelectItem>
+                <SelectItem value="leads">Leads</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <label className="text-sm font-medium">Customer/Lead</label>
+            <Select
+              value={formData.category === 'jobs' ? formData.customerId : formData.leadId}
+              onValueChange={(value) => {
+                setFormData({
+                  ...formData,
 
-                    customerId: formData.category === 'jobs' ? value : '',
-                    leadId: formData.category === 'leads' ? value : '',
+                  customerId: formData.category === 'jobs' ? value : '',
+                  leadId: formData.category === 'leads' ? value : '',
 
-                  });
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={`Select ${formData.category === 'jobs' ? 'customer' : 'qualified lead'}`} />
-                </SelectTrigger>
-                <SelectContent>
-                  {formData.category === 'jobs'
-                    ? customers.map((customer) => (
-                      <SelectItem key={customer._id} value={customer._id}>
-                        {customer.fixedFields.name} (Customer)
-                      </SelectItem>
-                    ))
-                    : leads.map((lead) => (
-                      <SelectItem key={lead._id} value={lead._id}>
-                        {lead.fixedFields.name} (Lead - {lead.fixedFields.email || 'No email'})
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-              {(formErrors.customerId || formErrors.leadId) && (
-                <p className="text-red-500 text-sm">{formErrors.customerId || formErrors.leadId}</p>
-              )}
-            </div>
+                });
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder={`Select ${formData.category === 'jobs' ? 'customer' : 'qualified lead'}`} />
+              </SelectTrigger>
+              <SelectContent>
+                {formData.category === 'jobs'
+                  ? customers.map((customer) => (
+                    <SelectItem key={customer._id} value={customer._id}>
+                      {customer.fixedFields.name} (Customer)
+                    </SelectItem>
+                  ))
+                  : leads.map((lead) => (
+                    <SelectItem key={lead._id} value={lead._id}>
+                      {lead.fixedFields.name} (Lead - {lead.fixedFields.email || 'No email'})
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+            {(formErrors.customerId || formErrors.leadId) && (
+              <p className="text-red-500 text-sm">{formErrors.customerId || formErrors.leadId}</p>
+            )}
+          </div>
 
-            {/* <div>
+          {/* <div>
               <label className="text-sm font-medium">Quotation Number</label>
               <Link
                 to={`/quotationdetails/${formData.customerId}`}
@@ -496,153 +483,153 @@ export default function QuotationsPage() {
               )}
             </div> */}
 
-            <div>
-              <label className="text-sm font-medium">Quotation Number</label>
-              <Input
-                value={formData.quotationNumber}
-                onChange={(e) => setFormData({ ...formData, quotationNumber: e.target.value })}
-              />
-              {formErrors.quotationNumber && (
-                <p className="text-red-500 text-sm">{formErrors.quotationNumber}</p>
-              )}
-            </div>
-
-            <div>
-              <label className="text-sm font-medium">Items</label>
-              {formData.items.map((item, index) => (
-                <div key={index} className="flex gap-2 mb-2">
-                  <Select
-                    value={item.inventoryId}
-                    onValueChange={(value: string) => {
-                      const selectedInventory = inventory.find((inv: Inventory) => inv._id === value);
-                      const newItems = [...formData.items];
-                      newItems[index] = {
-                        ...newItems[index],
-                        inventoryId: value,
-                        description: selectedInventory?.fixedFields.productName || item.description,
-                        unitPrice: selectedInventory?.fixedFields.unitPrice || item.unitPrice,
-                        total: (selectedInventory?.fixedFields.unitPrice || item.unitPrice) * item.quantity,
-                      };
-                      setFormData({
-                        ...formData,
-                        items: newItems,
-                        totalAmount: newItems.reduce((sum, i) => sum + i.total, 0) * (formData.gstApplied ? 1.18 : 1),
-                      });
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select item" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {inventory.map((inv: Inventory) => (
-                        <SelectItem key={inv._id} value={inv._id}>
-                          {inv.fixedFields.productName}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    type="number"
-                    placeholder="Quantity"
-                    value={item.quantity}
-                    onChange={(e) => {
-                      const newItems = [...formData.items];
-                      newItems[index].quantity = Number(e.target.value);
-                      newItems[index].total = newItems[index].quantity * newItems[index].unitPrice;
-                      setFormData({
-                        ...formData,
-                        items: newItems,
-                        totalAmount: newItems.reduce((sum, i) => sum + i.total, 0) * (formData.gstApplied ? 1.18 : 1),
-                      });
-                    }}
-                  />
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => {
-                      const newItems = formData.items.filter((_, i) => i !== index);
-                      setFormData({
-                        ...formData,
-                        items: newItems,
-                        totalAmount: newItems.reduce((sum, i) => sum + i.total, 0) * (formData.gstApplied ? 1.18 : 1),
-                      });
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-              <Button
-                variant="outline"
-                onClick={() =>
-                  setFormData({
-                    ...formData,
-                    items: [...formData.items, { inventoryId: '', description: '', quantity: 1, unitPrice: 0, total: 0 }],
-                  })
-                }
-              >
-                Add Item
-              </Button>
-            </div>
-            <div>
-              <label className="text-sm font-medium">GST Applied</label>
-              <Checkbox
-                checked={formData.gstApplied}
-                onCheckedChange={(checked) =>
-                  setFormData({
-                    ...formData,
-                    gstApplied: !!checked,
-                    totalAmount: formData.items.reduce((sum, i) => sum + i.total, 0) * (checked ? 1.18 : 1),
-                  })
-                }
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium">Notes</label>
-              <Input
-                value={formData.notes}
-                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              />
-            </div>
+          <div>
+            <label className="text-sm font-medium">Quotation Number</label>
+            <Input
+              value={formData.quotationNumber}
+              onChange={(e) => setFormData({ ...formData, quotationNumber: e.target.value })}
+            />
+            {formErrors.quotationNumber && (
+              <p className="text-red-500 text-sm">{formErrors.quotationNumber}</p>
+            )}
           </div>
-          <DialogFooter>
-            <Button onClick={handleCreate}>Create</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
-      {/* Preview Dialog */}
-      <Dialog open={showPreview} onOpenChange={setShowPreview}>
-        <DialogContent className="max-w-6xl">
-          <DialogHeader>
-            <DialogTitle>Quotation Preview (PDF)</DialogTitle>
-          </DialogHeader>
-          {loadingPdf ? (
-            <p>Loading PDF...</p>
-          ) : error ? (
-            <p className="text-red-500">{error}</p>
-          ) : pdfUrl ? (
-            <iframe src={pdfUrl} width="100%" height="600px" title="Quotation PDF" />
-          ) : (
-            <p>Failed to load PDF. Please check server logs.</p>
-          )}
-          <div className="flex gap-2 mt-4">
-            <Button
-              onClick={() => previewQuotation && sendQuotation(previewQuotation)}
-              disabled={!previewQuotation || loadingPdf || !pdfUrl}
-            >
-              <Send className="h-4 w-4 mr-2" /> Send Quotation
-            </Button>
+          <div>
+            <label className="text-sm font-medium">Items</label>
+            {formData.items.map((item, index) => (
+              <div key={index} className="flex gap-2 mb-2">
+                <Select
+                  value={item.inventoryId}
+                  onValueChange={(value: string) => {
+                    const selectedInventory = inventory.find((inv: Inventory) => inv._id === value);
+                    const newItems = [...formData.items];
+                    newItems[index] = {
+                      ...newItems[index],
+                      inventoryId: value,
+                      description: selectedInventory?.fixedFields.productName || item.description,
+                      unitPrice: selectedInventory?.fixedFields.unitPrice || item.unitPrice,
+                      total: (selectedInventory?.fixedFields.unitPrice || item.unitPrice) * item.quantity,
+                    };
+                    setFormData({
+                      ...formData,
+                      items: newItems,
+                      totalAmount: newItems.reduce((sum, i) => sum + i.total, 0) * (formData.gstApplied ? 1.18 : 1),
+                    });
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select item" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {inventory.map((inv: Inventory) => (
+                      <SelectItem key={inv._id} value={inv._id}>
+                        {inv.fixedFields.productName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Input
+                  type="number"
+                  placeholder="Quantity"
+                  value={item.quantity}
+                  onChange={(e) => {
+                    const newItems = [...formData.items];
+                    newItems[index].quantity = Number(e.target.value);
+                    newItems[index].total = newItems[index].quantity * newItems[index].unitPrice;
+                    setFormData({
+                      ...formData,
+                      items: newItems,
+                      totalAmount: newItems.reduce((sum, i) => sum + i.total, 0) * (formData.gstApplied ? 1.18 : 1),
+                    });
+                  }}
+                />
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => {
+                    const newItems = formData.items.filter((_, i) => i !== index);
+                    setFormData({
+                      ...formData,
+                      items: newItems,
+                      totalAmount: newItems.reduce((sum, i) => sum + i.total, 0) * (formData.gstApplied ? 1.18 : 1),
+                    });
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
             <Button
               variant="outline"
-              onClick={() => pdfUrl && navigator.clipboard.writeText(pdfUrl)}
-              disabled={!pdfUrl}
+              onClick={() =>
+                setFormData({
+                  ...formData,
+                  items: [...formData.items, { inventoryId: '', description: '', quantity: 1, unitPrice: 0, total: 0 }],
+                })
+              }
             >
-              <Copy className="h-4 w-4 mr-2" /> Copy PDF URL
+              Add Item
             </Button>
           </div>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
+          <div>
+            <label className="text-sm font-medium">GST Applied</label>
+            <Checkbox
+              checked={formData.gstApplied}
+              onCheckedChange={(checked) =>
+                setFormData({
+                  ...formData,
+                  gstApplied: !!checked,
+                  totalAmount: formData.items.reduce((sum, i) => sum + i.total, 0) * (checked ? 1.18 : 1),
+                })
+              }
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium">Notes</label>
+            <Input
+              value={formData.notes}
+              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button onClick={handleCreate}>Create</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* Preview Dialog */}
+    <Dialog open={showPreview} onOpenChange={setShowPreview}>
+      <DialogContent className="max-w-6xl">
+        <DialogHeader>
+          <DialogTitle>Quotation Preview (PDF)</DialogTitle>
+        </DialogHeader>
+        {loadingPdf ? (
+          <p>Loading PDF...</p>
+        ) : error ? (
+          <p className="text-red-500">{error}</p>
+        ) : pdfUrl ? (
+          <iframe src={pdfUrl} width="100%" height="600px" title="Quotation PDF" />
+        ) : (
+          <p>Failed to load PDF. Please check server logs.</p>
+        )}
+        <div className="flex gap-2 mt-4">
+          <Button
+            onClick={() => previewQuotation && sendQuotation(previewQuotation)}
+            disabled={!previewQuotation || loadingPdf || !pdfUrl}
+          >
+            <Send className="h-4 w-4 mr-2" /> Send Quotation
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => pdfUrl && navigator.clipboard.writeText(pdfUrl)}
+            disabled={!pdfUrl}
+          >
+            <Copy className="h-4 w-4 mr-2" /> Copy PDF URL
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  </div>
+);
 }

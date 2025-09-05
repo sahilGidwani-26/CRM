@@ -23,45 +23,38 @@ import { NextFunction } from 'express';
 import { salesOrderSchema } from 'src/validators/schemas';
 const GST_RATE = 0.18; // 18% GST
 
-const invoiceSchema = z
-    .object({
-        tenantId: z.string().min(1, 'Tenant ID is required'),
-        customerId: z.string().optional(),
-        quotationId: z.string().optional(),
-        invoiceNumber: z.string().optional(),
-        items: z
-            .array(
-                z.object({
-                    inventoryId: z.string().optional(),
-                    description: z.string().min(1, 'Description is required'),
-                    quantity: z.number().min(1, 'Quantity must be at least 1'),
-                    unitPrice: z.number().min(0, 'Unit price must be non-negative'),
-                    total: z.number().min(0, 'Total must be non-negative'),
-                })
-            )
-            .min(1, 'At least one item is required'),
-        totalAmount: z.number().min(0, 'Total amount must be non-negative').optional(),
-        gstApplied: z.boolean().optional(),
-        status: z.enum(['Paid', 'Unpaid', 'Partial']).optional(),
-        paymentTerms: z.string().optional(),
-        dueDate: z
-            .preprocess(
-                (val) =>
-                    typeof val === 'string' || typeof val === 'number' || val instanceof Date
-                        ? new Date(val)
-                        : undefined,
-                z.date().optional()
-            ),
-        notes: z.string().optional(),
-        pdfUrl: z.string().optional(),
-    })
-    .refine(
-        (data) => !!data.customerId,
-        {
-            message: 'Customer ID is required for invoice',
-            path: ['customerId'],
-        }
-    );
+const invoiceSchema = z.object({
+    tenantId: z.string().min(1, 'Tenant ID is required'),
+    customerId: z.string().optional().nullable(),
+    leadId: z.string().optional().nullable(),
+    quotationId: z.string().optional(),
+    invoiceNumber: z.string().optional(),
+    items: z.array(
+        z.object({
+            inventoryId: z.string().optional(),
+            description: z.string().min(1, 'Description is required'),
+            quantity: z.number().min(1, 'Quantity must be at least 1'),
+            unitPrice: z.number().min(0, 'Unit price must be non-negative'),
+            total: z.number().min(0, 'Total must be non-negative'),
+        })
+    ).min(1, 'At least one item is required'),
+    totalAmount: z.number().min(0, 'Total amount must be non-negative').optional(),
+    gstApplied: z.boolean().optional(),
+    status: z.enum(['Paid', 'Unpaid', 'Partial']).optional(),
+    paymentTerms: z.string().optional(),
+    dueDate: z.preprocess(
+        (val) => (typeof val === 'string' || typeof val === 'number' || val instanceof Date ? new Date(val) : undefined),
+        z.date().optional()
+    ),
+    notes: z.string().optional(),
+    pdfUrl: z.string().optional(),
+}).refine(
+    (data) => (!!data.customerId) !== (!!data.leadId),
+    {
+        message: 'Either customerId or leadId must be provided, but not both',
+        path: ['customerId', 'leadId'],
+    }
+);
 
 export const createInvoice = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -78,8 +71,19 @@ export const createInvoice = async (req: Request, res: Response, next: NextFunct
         const tenant = await TenantModel.findById(invoiceData.tenantId);
         if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
 
-        const customer = await CustomerModel.findById(invoiceData.customerId);
-        if (!customer) return errorResponse(res, null, 'Customer not found', 404);
+        let customerOrLeadId: string;
+
+        if (invoiceData.customerId) {
+            const customer = await CustomerModel.findById(invoiceData.customerId);
+            if (!customer) return errorResponse(res, null, 'Customer not found', 404);
+            customerOrLeadId = customer._id.toString();
+        } else if (invoiceData.leadId) {
+            const lead = await LeadModel.findById(invoiceData.leadId);
+            if (!lead) return errorResponse(res, null, 'Lead not found', 404);
+            customerOrLeadId = lead._id.toString();
+        } else {
+            return errorResponse(res, null, 'Either customerId or leadId must be provided', 400);
+        }
 
         // 4. Calculate total amount if not provided
         if (!invoiceData.totalAmount) {
@@ -118,16 +122,16 @@ export const createInvoice = async (req: Request, res: Response, next: NextFunct
 
         // Build payload for sales order
         const salesPayload = {
-            customerId: String(quotation.customerId?._id || quotation.customerId),
+            customerId: customerOrLeadId,
             orderNumber: `SO-${Date.now()}`,
             quotationId: String(quotation._id),
             items: quotation.items.map((item: any) => ({
-                partName: item.partName || item.description, // fallback
+                partName: item.partName || item.description,
                 serialNumber: item.serialNumber || "",
                 description: item.description,
                 quantity: item.quantity,
-                rate: item.unitPrice,   // map unitPrice → rate
-                warranty: item.warranty || "1 Year", // default
+                rate: item.unitPrice,
+                warranty: item.warranty || "1 Year",
                 gstAmount: item.gstAmount || 0,
                 total: item.total,
             })),
@@ -150,5 +154,86 @@ export const createInvoice = async (req: Request, res: Response, next: NextFunct
     } catch (error: any) {
         logger.error(`Create quotation error: ${error.message || error}`);
         return errorResponse(res, error, 'Failed to send invoice', 500);
+    }
+}
+
+export const getInvoiceById = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const { id } = req.params;
+
+        const populateOptions = [
+            {
+                path: 'customerId',
+                model: 'Customer',
+                select: 'fixedFields',
+                // match: { $expr: { $eq: ['$category', 'jobs'] } },
+            },
+            {
+                path: 'items.inventoryId',
+                model: 'Inventory',
+                select: 'fixedFields',
+            },
+        ];
+
+        const invoice = await Invoice.findById(id)
+            .populate(populateOptions)
+            .exec();
+
+        if (!invoice || invoice.tenantId.toString() !== req.tenant?._id.toString()) {
+            return errorResponse(res, null, 'Invoice not found', 404);
+        }
+
+        return successResponse(res, invoice, 'Invoice fetched successfully', 200);
+    } catch (error: any) {
+        logger.error(`Get Invoice by ID error: ${error.message}`);
+        return errorResponse(res, error, 'Failed to fetch invoice', 500);
+    }
+}
+
+export const getInvoices = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const tenantId = req.tenant?._id;
+        if (!tenantId) return errorResponse(res, null, "Tenant not found", 401);
+        if (!req.user?.id) return errorResponse(res, null, 'User not authenticated', 401);
+
+        const query: {
+            tenantId: string | mongoose.Types.ObjectId;
+            assignee?: string;
+        } = { tenantId };
+
+        if (req.user.role !== 'admin') {
+            query.assignee = req.user.id.toString();
+        }
+
+        const populateOptions = [
+            {
+                path: 'customerId',
+                model: 'Customer',
+                select: 'fixedFields',
+            },
+            {
+                path: 'quotationId',
+                model: 'Quotation',
+                select: 'quotationNumber totalAmount',
+            },
+            {
+                path: 'items.inventoryId',
+                model: 'Inventory',
+                select: 'fixedFields',
+            },
+        ];
+
+        const invoices = await Invoice.find(query)
+            .populate(populateOptions)
+            .exec();
+
+        invoices.forEach((invoice) => {
+            logger.info(`Invoice ${invoice.invoiceNumber}: customerId=${invoice.customerId?._id || 'null'}, quotationId=${invoice.quotationId?._id || 'null'}, status=${invoice.status}`);
+        });
+
+        return successResponse(res, invoices, 'Invoices fetched successfully', 200);
+
+    } catch (error: any) {
+        console.log(error);
     }
 }
