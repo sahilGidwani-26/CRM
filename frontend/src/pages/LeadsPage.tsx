@@ -3668,8 +3668,8 @@ export default function LeadsPage() {
           </div>
         )}
         {newLeadsCount > 0 && (
-          <Alert className="mb-4 ">
-            {/* bg-gradient-to-r from-red-200 via-orange-300 to-red-400 */}
+          <Alert className="mb-4 bg-gradient-to-r from-red-200 via-orange-300 to-red-400 ">
+    
             <AlertTitle className="">New Leads Available!</AlertTitle>
             <AlertDescription className="flex items-center justify-between">
               You have {newLeadsCount} new lead{newLeadsCount > 1 ? 's' : ''} that need to be followed up on.
