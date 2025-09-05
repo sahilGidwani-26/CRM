@@ -511,12 +511,11 @@ export default function Dashboard() {
 
         const leads =
           leadsPayload?.data ?? leadsPayload?.leads ?? leadsPayload?.items ?? [];
-        const sales =
-          salesPayload?.data ?? salesPayload?.sales ?? salesPayload?.orders ?? [];
 
         setLeads(Array.isArray(leads) ? leads : []);
-        setSales(Array.isArray(sales) ? sales : []);
-        setCrmDashboard(crmRes.data);
+        setSales(salesPayload.transformedOrders ?? []);
+        console.log(crmRes.data);
+        setCrmDashboard(crmRes.data.data);
       } catch (err: any) {
         toast.error(err.response?.data?.message || 'Failed to fetch dashboard data. Please try again later.');
         console.error("Failed to fetch dashboard data:", err);
@@ -1146,7 +1145,7 @@ export default function Dashboard() {
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-bold">
-                  {crmDashboard?.totals?.customers}
+                  {crmDashboard?.customerStats?.total}
                 </div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />
@@ -1180,7 +1179,7 @@ export default function Dashboard() {
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-bold">
-                  RS.{crmDashboard?.totals?.revenue}
+                  ₹ {crmDashboard?.totals?.revenue.toFixed(3)}
                 </div>
                 <p className="text-xs text-green-600 flex items-center mt-1">
                   <TrendingUp className="mr-1 h-3.5 w-3.5" />

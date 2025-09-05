@@ -56,6 +56,8 @@ const invoiceSchema = z.object({
     }
 );
 
+type SalesOrderInput = z.infer<typeof salesOrderSchema>;
+
 export const createInvoice = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const parsed = invoiceSchema.safeParse(req.body);
@@ -71,18 +73,14 @@ export const createInvoice = async (req: Request, res: Response, next: NextFunct
         const tenant = await TenantModel.findById(invoiceData.tenantId);
         if (!tenant) return errorResponse(res, null, 'Tenant not found', 404);
 
-        let customerOrLeadId: string;
-
         if (invoiceData.customerId) {
             const customer = await CustomerModel.findById(invoiceData.customerId);
             if (!customer) return errorResponse(res, null, 'Customer not found', 404);
-            customerOrLeadId = customer._id.toString();
+            invoiceData.customerId = customer._id.toString();
         } else if (invoiceData.leadId) {
             const lead = await LeadModel.findById(invoiceData.leadId);
             if (!lead) return errorResponse(res, null, 'Lead not found', 404);
-            customerOrLeadId = lead._id.toString();
-        } else {
-            return errorResponse(res, null, 'Either customerId or leadId must be provided', 400);
+            invoiceData.leadId = lead._id.toString(); // <-- This was missing
         }
 
         // 4. Calculate total amount if not provided
@@ -112,17 +110,15 @@ export const createInvoice = async (req: Request, res: Response, next: NextFunct
 
         // Update Quotation
         const quotationId = invoice.quotationId;
-        await Quotation.findByIdAndUpdate(quotationId, { isInvoiceSent: true });
-        await Quotation.findByIdAndUpdate(quotationId, { invoicePdfUrl: pdfUrl });
+        await Quotation.findByIdAndUpdate(quotationId, { isInvoiceSent: true, invoicePdfUrl: pdfUrl });
 
         // Update Sales
         // Fetch quotation
-        const quotation = await Quotation.findById(quotationId).populate('customerId');
+        const quotation = await Quotation.findById(quotationId).populate('customerId').populate('leadId');
         if (!quotation) throw new Error("Quotation not found");
 
         // Build payload for sales order
-        const salesPayload = {
-            customerId: customerOrLeadId,
+        const salesPayload: SalesOrderInput = {
             orderNumber: `SO-${Date.now()}`,
             quotationId: String(quotation._id),
             items: quotation.items.map((item: any) => ({
@@ -138,6 +134,12 @@ export const createInvoice = async (req: Request, res: Response, next: NextFunct
             totalAmount: quotation.totalAmount,
             status: 'pending',
         };
+
+        if (quotation.customerId) {
+            salesPayload.customerId = quotation.customerId._id.toString();
+        } else if (quotation.leadId) {
+            salesPayload.leadId = quotation.leadId._id.toString();
+        }
 
         // Call your existing controller function
         const data = salesOrderSchema.parse(salesPayload);
@@ -167,6 +169,11 @@ export const getInvoiceById = async (req: Request, res: Response, next: NextFunc
                 model: 'Customer',
                 select: 'fixedFields',
                 // match: { $expr: { $eq: ['$category', 'jobs'] } },
+            },
+            {
+                path: 'leadId',
+                model: 'Lead',
+                select: 'fixedFields',
             },
             {
                 path: 'items.inventoryId',
@@ -209,6 +216,11 @@ export const getInvoices = async (req: Request, res: Response, next: NextFunctio
             {
                 path: 'customerId',
                 model: 'Customer',
+                select: 'fixedFields',
+            },
+            {
+                path: 'leadId',
+                model: 'Lead',
                 select: 'fixedFields',
             },
             {

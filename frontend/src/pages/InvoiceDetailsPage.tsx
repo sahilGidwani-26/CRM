@@ -17,10 +17,14 @@ import { toast } from 'react-toastify';
 interface Invoice {
   _id: string;
   tenantId: string;
-  customerId: { 
-    _id: string; 
-    fixedFields: { name: string; email?: string; phone?: string; address?: string; company?: string } 
-  };
+  customerId: {
+    _id: string;
+    fixedFields: { name: string; email?: string; phone?: string; address?: string; company?: string }
+  } | null;
+  leadId: {
+    _id: string;
+    fixedFields: { name: string; email?: string; phone?: string; address?: string; company?: string }
+  } | null;
   quotationId?: string;
   invoiceNumber: string;
   items: {
@@ -75,7 +79,7 @@ export default function InvoiceDetailsPage() {
   if (!invoice) return <p>No invoice found</p>;
 
   const pdfToShow = invoice.pdfUrl;
-  const customerName = invoice.customerId?.fixedFields?.name || 'Unknown';
+  const customerName = invoice.customerId?.fixedFields?.name || invoice.leadId?.fixedFields?.name || 'Unknown';
   const formattedTotal = Number(invoice.totalAmount).toFixed(2);
 
   return (
@@ -88,7 +92,7 @@ export default function InvoiceDetailsPage() {
         </div>
         <div>
           <label className="text-sm font-medium">Date:</label>
-          <Input value={invoice.createdAt ? new Date(invoice.createdAt).toLocaleDateString() : '-'}  readOnly className="border rounded-md p-2 mt-1" />
+          <Input value={invoice.createdAt ? new Date(invoice.createdAt).toLocaleDateString() : '-'} readOnly className="border rounded-md p-2 mt-1" />
         </div>
         <div>
           <label className="text-sm font-medium">Total Amount:</label>
@@ -106,19 +110,6 @@ export default function InvoiceDetailsPage() {
           <label className="text-sm font-medium">Payment Terms:</label>
           <Input value={invoice.paymentTerms || '-'} readOnly className="border rounded-md p-2 mt-1" />
         </div>
-        {pdfToShow && (
-          <div className="col-span-2">
-            <label className="text-sm font-medium">Invoice PDF</label>
-            <div className="flex gap-2 mt-1">
-              <Button variant="outline" onClick={() => window.open(pdfToShow, '_blank')}>
-                <Download className="h-4 w-4 mr-2" /> View/Download PDF
-              </Button>
-              <Button variant="outline" onClick={() => navigator.clipboard.writeText(pdfToShow)}>
-                <Copy className="h-4 w-4 mr-2" /> Copy PDF URL
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
 
       <h2 className="text-xl font-bold mb-2">Items</h2>
@@ -142,7 +133,19 @@ export default function InvoiceDetailsPage() {
           ))}
         </TableBody>
       </Table>
-
+      {pdfToShow && (
+        <div className="col-span-2 mt-[20px]">
+          <label className="text-sm font-medium">Invoice PDF</label>
+          <div className="flex gap-2 mt-[10px]">
+            <Button variant="outline" onClick={() => window.open(pdfToShow, '_blank')}>
+              <Download className="h-4 w-4 mr-2" /> View/Download PDF
+            </Button>
+            <Button variant="outline" onClick={() => navigator.clipboard.writeText(pdfToShow)}>
+              <Copy className="h-4 w-4 mr-2" /> Copy PDF URL
+            </Button>
+          </div>
+        </div>
+      )}
       {invoice.notes && <p className="text-sm text-gray-500 mt-4">{invoice.notes}</p>}
     </div>
   );

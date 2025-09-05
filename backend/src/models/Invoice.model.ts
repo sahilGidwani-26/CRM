@@ -3,7 +3,8 @@ import { Schema, model } from 'mongoose';
 const InvoiceSchema = new Schema(
   {
     tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
-    customerId: { type: Schema.Types.ObjectId, required: false, ref: 'Customer' },
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer' },
+    leadId: { type: Schema.Types.ObjectId, ref: 'Lead' },
     quotationId: { type: Schema.Types.ObjectId, ref: 'Quotation', required: false },
     invoiceNumber: { type: String, required: true, unique: true },
     items: [
@@ -26,5 +27,13 @@ const InvoiceSchema = new Schema(
   },
   { timestamps: true }
 );
+
+InvoiceSchema.pre('validate', function (next) {
+  if (!this.customerId && !this.leadId) {
+    next(new Error('Either customerId or leadId is required.'));
+  } else {
+    next();
+  }
+});
 
 export default model('Invoice', InvoiceSchema);

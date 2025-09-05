@@ -84,7 +84,8 @@ export const updateTaskSchema = z.object({
 });
 
 export const salesOrderSchema = z.object({
-  customerId: z.string().min(1),
+  customerId: z.string().min(1).optional(),
+  leadId: z.string().min(1).optional(),
   orderNumber: z.string().min(1),
   quotationId: z.string().optional(),
   referredBy: z.string().optional(),
@@ -102,7 +103,13 @@ export const salesOrderSchema = z.object({
   ),
   totalAmount: z.number().min(0),
   status: z.enum(['pending', 'confirmed', 'shipped', 'delivered']).optional(),
-});
+}).refine(
+  (data) => !!data.customerId || !!data.leadId,
+  {
+    message: "Either customerId or leadId must be provided",
+    path: ["customerId", "leadId"],
+  }
+);
 
 export const customFieldSchema = z.object({
   module: z.enum(['leads', 'inventory', 'jobs', 'customers', 'tasks', 'sales_orders']),

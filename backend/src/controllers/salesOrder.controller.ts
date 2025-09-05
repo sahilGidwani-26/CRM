@@ -6,10 +6,12 @@ import { errorResponse, successResponse } from '../utils/response';
 import { salesOrderSchema } from '../validators/schemas';
 import mongoose from 'mongoose';
 import { ICustomer } from '../models/Customer.model';
+import { ILead } from 'src/models/Lead.model';
 
 // Define a type for the populated SalesOrder document
 interface PopulatedSalesOrder extends Omit<ISalesOrder, 'customerId'> {
   customerId: ICustomer & { _id: mongoose.Types.ObjectId };
+  leadId: ILead & { _id: mongoose.Types.ObjectId };
 }
 
 export const createSalesOrder = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -33,15 +35,16 @@ export const getSalesOrders = async (req: Request, res: Response, next: NextFunc
   try {
     const salesOrders = await SalesOrder.find({ tenantId: req.tenant?._id })
       .populate('customerId')
+      .populate('leadId')
       .select('customerId orderNumber saleDate referredBy items totalAmount status');
 
     const transformedOrders = salesOrders.map((order) => {
       const orderObj = order.toObject() as PopulatedSalesOrder;
       return {
         ...orderObj,
-        customerName: orderObj.customerId?.fixedFields?.name || null,
-        email: orderObj.customerId?.fixedFields?.email || null,
-        phone: orderObj.customerId?.fixedFields?.phone || null,
+        customerName: orderObj.customerId?.fixedFields?.name || orderObj.leadId?.fixedFields?.name || null,
+        email: orderObj.customerId?.fixedFields?.email || orderObj.leadId?.fixedFields?.email || null,
+        phone: orderObj.customerId?.fixedFields?.phone || orderObj.leadId?.fixedFields?.phone || null,
       };
     });
 

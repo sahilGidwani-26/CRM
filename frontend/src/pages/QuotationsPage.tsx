@@ -311,6 +311,7 @@ export default function QuotationsPage() {
             variant="outline"
             size="sm"
             onClick={() => navigate(`/quotations/${row.original._id}`)}
+            disabled={row.original.status === 'sent' || row.original.status === 'accepted'}
           >
             <FilePenLine className="h-4 w-4" />
           </Button>

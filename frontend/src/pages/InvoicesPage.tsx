@@ -15,6 +15,10 @@ interface Customer {
     _id: string;
     fixedFields: { name: string; email?: string; phone?: string; company?: string };
 }
+interface Lead {
+    _id: string;
+    fixedFields: { name: string; email?: string; phone?: string; company?: string };
+}
 
 interface InvoiceItem {
     description: string;
@@ -27,6 +31,7 @@ interface Invoice {
     _id: string;
     invoiceNumber: string;
     customerId: Customer | string;
+    leadId: Lead | string;
     totalAmount: number;
     status: 'Paid' | 'Unpaid' | 'Partial';
     gstApplied: boolean;
@@ -66,12 +71,46 @@ export default function InvoicesPage() {
         setPdfUrl(invoice.pdfUrl || null);
     };
 
+    const handleSendInvoice = async () => {
+        if (!previewInvoice) return;
+
+        const email =
+            typeof previewInvoice.customerId === "object"
+                ? previewInvoice.customerId.fixedFields?.email
+                : typeof previewInvoice.leadId === "object"
+                    ? previewInvoice.leadId.fixedFields?.email
+                    : null;
+
+        if (!email) {
+            toast.error("Customer email not found");
+            return;
+        }
+        
+        try {
+            console.log("Sending email");
+            await axios.post(
+                `${API_BASE_URL}/send-invoice-email`,
+                {
+                    email,
+                    invoiceNumber: previewInvoice.invoiceNumber,
+                    invoicePdfUrl: previewInvoice.pdfUrl,
+                },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            toast("Invoice sent successfully");
+            setShowPreview(false);
+        } catch (error: any) {
+            toast.error(error.message || 'Failed to send invoice mail.');
+        }
+    }
+
     const filteredInvoices = useMemo(() => {
         const lower = searchTerm.toLowerCase();
         return invoices.filter((inv) => {
             const matchesSearch =
                 inv.invoiceNumber.toLowerCase().includes(lower) ||
-                (typeof inv.customerId === 'object' && inv.customerId?.fixedFields?.name?.toLowerCase().includes(lower));
+                (typeof inv.customerId === 'object' && inv.customerId?.fixedFields?.name?.toLowerCase().includes(lower)) ||
+                (typeof inv.leadId === 'object' && inv.leadId?.fixedFields?.name?.toLowerCase().includes(lower));
             const matchesStatus = status === 'all' || inv.status === status;
 
             return matchesSearch && matchesStatus;
@@ -87,10 +126,16 @@ export default function InvoicesPage() {
         },
         {
             header: 'Customer',
-            cell: ({ row }: any) =>
-                typeof row.original.customerId === 'object' && row.original.customerId !== null
-                    ? row.original.customerId.fixedFields?.name || 'Unknown'
-                    : 'Unknown',
+            cell: ({ row }: any) => {
+                // const data = row.original;
+                if (typeof row.original.customerId === 'object' && row.original.customerId !== null) {
+                    return row.original.customerId.fixedFields?.name || 'Unknown';
+                }
+                if (typeof row.original.leadId === 'object' && row.original.leadId !== null) {
+                    return row.original.leadId.fixedFields?.name || 'Unknown';
+                }
+                return 'Unknown';
+            }
         },
         {
             accessorKey: 'totalAmount',
@@ -177,6 +222,10 @@ export default function InvoicesPage() {
                     ) : (
                         <p>PDF not available</p>
                     )}
+                    <div className='flex gap-4 justify-end'>
+                        <Button onClick={handleSendInvoice}>Send Invoice</Button>
+                        <Button variant="outline" onClick={() => setShowPreview(false)}>Cancel</Button>
+                    </div>
                 </DialogContent>
             </Dialog>
         </div>
