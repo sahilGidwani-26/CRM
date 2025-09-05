@@ -166,7 +166,8 @@ export default function QuotationDetailPage() {
       setIsInvoiceSent(isInvoiceSent);
       console.log("Invoice URL: ", response.data.data.pdfUrl);
       
-      alert('Invoice sent successfully');
+      // alert('Invoice sent successfully');
+      toast("Invoice sent successfully");
 
     } catch (err: any) {
       if (err.response) {
@@ -217,20 +218,7 @@ export default function QuotationDetailPage() {
         <div><label className="text-sm font-medium">Total Amount:</label><Input value={formattedTotalAmount} readOnly className="border rounded-md p-2 mt-1" /></div>
         <div><label className="text-sm font-medium">GST Applied:</label><Input value={quotation.gstApplied ? 'Yes' : 'No'} readOnly className="border rounded-md p-2 mt-1" /></div>
         <div><label className="text-sm font-medium">Status:</label><Input value={quotation.status} readOnly className="border rounded-md p-2 mt-1" /></div>
-        {pdfToShow && (
-          <div>
-            <label className="text-sm font-medium">Quotation</label>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => window.open(pdfToShow, '_blank')}>
-                <Download className="h-4 w-4 mr-2" /> View/Download PDF
-              </Button>
-              <Button variant="outline" onClick={() => navigator.clipboard.writeText(pdfToShow)}>
-                <Copy className="h-4 w-4 mr-2" /> Copy PDF URL
-              </Button>
-            </div>
-          </div>
-        )}
-        {quotation.status === 'sent' && (
+        {/* {quotation.status === 'sent' && (
           <div className="space-y-2">
             <Button variant="default" onClick={() => handleAction('accept')} className="flex items-center gap-2" disabled={quotation.status !== 'sent'}>
               <Check className="h-4 w-4" /> Accept
@@ -242,7 +230,7 @@ export default function QuotationDetailPage() {
               <Input placeholder="Add notes (optional)" className="border rounded-md p-2" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
           </div>
-        )}
+        )} */}
       </div>
       <h2 className="text-xl font-bold mb-2">Items</h2>
       <Table>
@@ -273,6 +261,19 @@ export default function QuotationDetailPage() {
           {isPoReceived && <Button disabled={isInvoiceSent} onClick={handleSendInvoice}>{isInvoiceSent ? 'Invoice Sent' : 'Send Invoice'}</Button>}
         </div>
       </div>
+      {pdfToShow && (
+          <div className='mt-[20px]'>
+            <label className="text-sm font-medium">Quotation</label>
+            <div className="flex gap-2 mt-[10px]">
+              <Button variant="outline" onClick={() => window.open(pdfToShow, '_blank')}>
+                <Download className="h-4 w-4 mr-2" /> View/Download PDF
+              </Button>
+              <Button variant="outline" onClick={() => navigator.clipboard.writeText(pdfToShow)}>
+                <Copy className="h-4 w-4 mr-2" /> Copy PDF URL
+              </Button>
+            </div>
+          </div>
+        )}
     </div>
   );
 }

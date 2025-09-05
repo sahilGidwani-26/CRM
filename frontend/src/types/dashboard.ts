@@ -57,9 +57,11 @@ export interface CRMDashboardResponse {
   }[];
   recentLeads: {
     id: string;
+    name: string;
     status: "new" | "contacted" | "qualified" | "lost" | string; // allowing extra statuses if backend changes
     email: string;
     amount: string;
+    createdAt: string;
   }[];
   tasks: {
     id: string;
@@ -68,4 +70,24 @@ export interface CRMDashboardResponse {
     dueDate: string; // formatted date
     completed: boolean;
   }[];
+  leadStats: {
+    total: number,
+    new: number,
+    contacted: number,
+    qualified: number,
+    lost: number
+  };
+  customerStats: {
+    total: number,
+    active: number,
+    inactive: number
+  };
+  quotationStats: {
+    total: number,
+    draft: number,
+    sent: number,
+    accepted: number,
+    rejected: number,
+    totalAmount: number
+  }
 }

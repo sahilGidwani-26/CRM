@@ -170,7 +170,7 @@ export default function SalesPage() {
         const ordersArray = Array.isArray(data.transformedOrders)
           ? data.transformedOrders
           : Object.values(data.transformedOrders ?? {});
-        setSales(ordersArray.filter(s => s && s._id && s.orderNumber && s.customerId));
+        setSales(ordersArray.filter(s => s && s._id && s.orderNumber));
         // toast.success(data.message || "Sales fetched successfully");
         // setSales(
         //   data.data?.filter(
@@ -565,6 +565,7 @@ export default function SalesPage() {
                             onClick={() => setEditingSale(sale)}
                             variant="outline"
                             size="sm"
+                            disabled={sale.status === "completed"}
                           >
                             <FilePenLine className="h-4 w-4" />
                           </Button>

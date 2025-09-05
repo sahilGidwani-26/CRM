@@ -113,6 +113,7 @@ export async function generateInvoicePDF(invoice: any, tenant: any): Promise<Buf
   try {
     const populatedInvoice = await Invoice.findById(invoice._id)
       .populate('customerId')
+      .populate('leadId')
       .populate('items.inventoryId')
       .lean();
 

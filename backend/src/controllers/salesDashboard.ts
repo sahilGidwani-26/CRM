@@ -12,26 +12,54 @@ import Lead from '../models/Lead.model';
 import Customer from '../models/Customer.model';
 import Quotation from '../models/Quotation.model';
 
-interface CRMDashboardResponse {
+export interface CRMDashboardResponse {
+  totals: {
+    customers: number;
+    deals: number;
+    revenue: number;
+  };
+  leadsBySource: Record<string, number>; // dynamic keys like "email", "call", "website", etc.
+  salesPipeline: {
+    name: string;
+    value: number;  // percentage
+    deals: number;
+    amount: string; // formatted currency
+    fill: string;   // color code
+  }[];
+  // recentLeads: {
+  //   id: string;
+  //   name: string;
+  //   status: "new" | "contacted" | "qualified" | "lost" | string; // allowing extra statuses if backend changes
+  //   email: string;
+  //   amount: string;
+  //   createdAt: string;
+  // }[];
+  tasks: {
+    id: string;
+    title: string;
+    description: string;
+    dueDate: string; // formatted date
+    completed: boolean;
+  }[];
   leadStats: {
-    total: number;
-    new: number;
-    contacted: number;
-    qualified: number;
-    lost: number;
+    total: number,
+    new: number,
+    contacted: number,
+    qualified: number,
+    lost: number
   };
   customerStats: {
-    total: number;
-    active: number;
-    inactive: number;
+    total: number,
+    active: number,
+    inactive: number
   };
   quotationStats: {
-    total: number;
-    draft: number;
-    sent: number;
-    accepted: number;
-    rejected: number;
-    totalAmount: number;
+    total: number,
+    draft: number,
+    sent: number,
+    accepted: number,
+    rejected: number,
+    totalAmount: number
   };
   recentLeads: Array<{
     _id: string;
@@ -107,11 +135,13 @@ export const getSalesDashboard = async (req: Request, res: Response, next: NextF
             as: 'productDetails'
           }
         },
-        { $project: {
-          _id: 1,
-          itemsSold: 1,
-          image: { $arrayElemAt: ['$productDetails.image', 0] }
-        } }
+        {
+          $project: {
+            _id: 1,
+            itemsSold: 1,
+            image: { $arrayElemAt: ['$productDetails.image', 0] }
+          }
+        }
       ]),
 
       // Recent Orders
@@ -119,19 +149,23 @@ export const getSalesDashboard = async (req: Request, res: Response, next: NextF
         { $match: { tenantId } },
         { $sort: { saleDate: -1 } },
         { $limit: 5 },
-        { $lookup: {
-          from: 'customers',
-          localField: 'customerId',
-          foreignField: '_id',
-          as: 'customer'
-        } },
-        { $project: {
-          orderNumber: 1,
-          saleDate: 1,
-          totalAmount: 1,
-          status: 1,
-          customerName: { $arrayElemAt: ['$customer.fixedFields.name', 0] }
-        } }
+        {
+          $lookup: {
+            from: 'customers',
+            localField: 'customerId',
+            foreignField: '_id',
+            as: 'customer'
+          }
+        },
+        {
+          $project: {
+            orderNumber: 1,
+            saleDate: 1,
+            totalAmount: 1,
+            status: 1,
+            customerName: { $arrayElemAt: ['$customer.fixedFields.name', 0] }
+          }
+        }
       ])
     ]);
 
@@ -170,11 +204,13 @@ export const getSalesDashboard = async (req: Request, res: Response, next: NextF
       // Sales Pipeline
       LeadModel.aggregate([
         { $match: { tenantId } },
-        { $group: {
-          _id: '$fixedFields.status',
-          count: { $sum: 1 },
-          value: { $sum: { $toDouble: { $or: ['$fixedFields.amount', 0] } } } // Assuming amount is a string or number
-        } }
+        {
+          $group: {
+            _id: '$fixedFields.status',
+            count: { $sum: 1 },
+            value: { $sum: { $toDouble: { $or: ['$fixedFields.amount', 0] } } } // Assuming amount is a string or number
+          }
+        }
       ]),
 
       CustomerModel.countDocuments({ tenantId }),
@@ -266,7 +302,6 @@ export const getSalesDashboard = async (req: Request, res: Response, next: NextF
   }
 };
 
-
 export const getCRMDashboard = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const tenantId = req.tenant?._id;
@@ -275,93 +310,131 @@ export const getCRMDashboard = async (req: Request, res: Response, next: NextFun
       return;
     }
 
-    // Aggregate lead statistics
-    const leadStats = await Lead.aggregate([
-      { $match: { tenantId: new mongoose.Types.ObjectId(tenantId) } },
-      {
-        $group: {
-          _id: '$fixedFields.status',
-          count: { $sum: 1 },
-        },
-      },
+    const tenantObjId = new mongoose.Types.ObjectId(tenantId);
+
+    // Parallel fetch all aggregates
+    const [
+      totalCustomers,
+      totalDeals,
+      totalRevenue,
+      leadsBySourceAgg,
+      salesPipelineAgg,
+      leadStatsRaw,
+      customerStatsRaw,
+      quotationStatsRaw,
+      recentLeadsRaw,
+      tasksRaw
+    ] = await Promise.all([
+      CustomerModel.countDocuments({ tenantId: tenantObjId }),
+      LeadModel.countDocuments({ tenantId: tenantObjId }),
+      SalesOrder.aggregate([
+        { $match: { tenantId: tenantObjId } },
+        { $group: { _id: null, total: { $sum: '$totalAmount' } } }
+      ]).then(r => r[0]?.total || 0),
+      LeadModel.aggregate([
+        { $match: { tenantId: tenantObjId } },
+        { $group: { _id: '$fixedFields.leadSource', count: { $sum: 1 } } }
+      ]),
+      LeadModel.aggregate([
+        { $match: { tenantId: tenantObjId } },
+        {
+          $group: {
+            _id: '$fixedFields.status',
+            count: { $sum: 1 },
+            value: { $sum: { $toDouble: { $ifNull: ['$fixedFields.amount', 0] } } }
+          }
+        }
+      ]),
+      LeadModel.aggregate([
+        { $match: { tenantId: tenantObjId } },
+        { $group: { _id: '$fixedFields.status', count: { $sum: 1 } } }
+      ]),
+      CustomerModel.aggregate([
+        { $match: { tenantId: tenantObjId } },
+        { $group: { _id: '$fixedFields.status', count: { $sum: 1 } } }
+      ]),
+      Quotation.aggregate([
+        { $match: { tenantId: tenantObjId } },
+        { $group: { _id: '$status', count: { $sum: 1 }, totalAmount: { $sum: '$totalAmount' } } }
+      ]),
+      LeadModel.find({ tenantId: tenantObjId }).sort({ createdAt: -1 }).limit(5).lean(),
+      TaskModel.find({ tenantId: tenantObjId }).sort({ createdAt: -1 }).limit(5).lean()
     ]);
 
-    const leadStatsMap = {
-      total: await Lead.countDocuments({ tenantId }),
-      new: leadStats.find(s => s._id === 'new')?.count || 0,
-      contacted: leadStats.find(s => s._id === 'contacted')?.count || 0,
-      qualified: leadStats.find(s => s._id === 'qualified')?.count || 0,
-      lost: leadStats.find(s => s._id === 'lost')?.count || 0,
+    const formatCurrency = (amount: number) =>
+      `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+
+    const leadStats = {
+      total: totalDeals,
+      new: leadStatsRaw.find(s => s._id === 'new')?.count || 0,
+      contacted: leadStatsRaw.find(s => s._id === 'contacted')?.count || 0,
+      qualified: leadStatsRaw.find(s => s._id === 'qualified')?.count || 0,
+      lost: leadStatsRaw.find(s => s._id === 'lost')?.count || 0
     };
 
-    // Aggregate customer statistics
-    const customerStats = await Customer.aggregate([
-      { $match: { tenantId: new mongoose.Types.ObjectId(tenantId) } },
-      {
-        $group: {
-          _id: '$fixedFields.status',
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-
-    const customerStatsMap = {
-      total: await Customer.countDocuments({ tenantId }),
-      active: customerStats.find(s => s._id === 'active')?.count || 0,
-      inactive: customerStats.find(s => s._id === 'inactive')?.count || 0,
+    const customerStats = {
+      total: totalCustomers,
+      active: customerStatsRaw.find(s => s._id === 'active')?.count || 0,
+      inactive: customerStatsRaw.find(s => s._id === 'inactive')?.count || 0
     };
 
-    // Aggregate quotation statistics
-    const quotationStats = await Quotation.aggregate([
-      { $match: { tenantId: new mongoose.Types.ObjectId(tenantId) } },
-      {
-        $group: {
-          _id: '$status',
-          count: { $sum: 1 },
-          totalAmount: { $sum: '$totalAmount' },
-        },
-      },
-    ]);
-
-    const quotationStatsMap = {
-      total: await Quotation.countDocuments({ tenantId }),
-      draft: quotationStats.find(s => s._id === 'draft')?.count || 0,
-      sent: quotationStats.find(s => s._id === 'sent')?.count || 0,
-      accepted: quotationStats.find(s => s._id === 'accepted')?.count || 0,
-      rejected: quotationStats.find(s => s._id === 'rejected')?.count || 0,
-      totalAmount: quotationStats.reduce((sum, s) => sum + (s.totalAmount || 0), 0),
+    const quotationStats = {
+      total: quotationStatsRaw.reduce((sum, s) => sum + (s.count || 0), 0),
+      draft: quotationStatsRaw.find(s => s._id === 'draft')?.count || 0,
+      sent: quotationStatsRaw.find(s => s._id === 'sent')?.count || 0,
+      accepted: quotationStatsRaw.find(s => s._id === 'accepted')?.count || 0,
+      rejected: quotationStatsRaw.find(s => s._id === 'rejected')?.count || 0,
+      totalAmount: quotationStatsRaw.reduce((sum, s) => sum + (s.totalAmount || 0), 0)
     };
 
-    // Fetch recent leads
-    const recentLeads = await Lead.find({ tenantId })
-      .select('fixedFields.name fixedFields.email fixedFields.status createdAt')
-      .sort({ createdAt: -1 })
-      .limit(5)
-      .lean();
+    const leadsBySource = leadsBySourceAgg.reduce((acc, src) => {
+      acc[src._id || 'Unknown'] = src.count;
+      return acc;
+    }, {} as Record<string, number>);
+
+    const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82ca9d'];
+    const totalDealsCount = salesPipelineAgg.reduce((sum, s) => sum + s.count, 0);
+    const salesPipeline = ['new', 'contacted', 'qualified', 'lost'].map((stage, i) => {
+      const s = salesPipelineAgg.find(s => s._id === stage) || { count: 0, value: 0 };
+      return {
+        name: stage.charAt(0).toUpperCase() + stage.slice(1),
+        value: totalDealsCount ? parseFloat(((s.count / totalDealsCount) * 100).toFixed(1)) : 0,
+        deals: s.count,
+        amount: formatCurrency(s.value),
+        fill: COLORS[i % COLORS.length]
+      };
+    });
+
+    const tasks = tasksRaw.map(task => ({
+      id: task._id.toString(),
+      title: task.title,
+      description: task.description || '',
+      dueDate: task.dueDate ? task.dueDate.toLocaleDateString('en-US') : '',
+      completed: task.status === 'completed'
+    }));
+
+    const recentLeads = recentLeadsRaw.map(lead => ({
+      _id: lead._id,
+      name: lead.fixedFields?.name,
+      email: lead.fixedFields?.email,
+      status: lead.fixedFields?.status,
+      createdAt: lead.createdAt
+    }));
 
     const response: CRMDashboardResponse = {
-      leadStats: leadStatsMap,
-      customerStats: customerStatsMap,
-      quotationStats: quotationStatsMap,
-      recentLeads: recentLeads.map(lead => ({
-        _id: lead._id,
-        name: lead.fixedFields.name,
-        email: lead.fixedFields.email,
-        status: lead.fixedFields.status,
-        createdAt: lead.createdAt,
-      })),
+      totals: { customers: totalCustomers, deals: totalDeals, revenue: totalRevenue },
+      leadsBySource,
+      salesPipeline,
+      tasks,
+      leadStats,
+      customerStats,
+      quotationStats,
+      recentLeads
     };
 
-    res.status(200).json({
-      success: true,
-      data: response,
-      message: 'CRM dashboard data retrieved successfully',
-    });
+    res.status(200).json({ success: true, data: response, message: 'CRM dashboard data retrieved successfully' });
   } catch (error: any) {
     logger.error(`Get CRM dashboard error: ${error.message}`);
-    res.status(500).json({
-      success: false,
-      error: error.message || 'Failed to retrieve CRM dashboard data',
-    });
+    res.status(500).json({ success: false, error: error.message || 'Failed to retrieve CRM dashboard data' });
   }
 };

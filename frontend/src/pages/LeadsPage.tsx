@@ -3548,18 +3548,9 @@ export default function LeadsPage() {
       <div className="p-4">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold">Leads</h1>
-          <div className='flex flex-col gap-2'>
-            <Button onClick={() => setShowForm(true)} className="flex items-center gap-2">
-              <Plus className="h-4 w-4" /> Add Lead
-            </Button>
-            <Button onClick={handleExport} variant="outline" className="flex items-center gap-2">
-              Export to Excel
-            </Button>
-
-          </div>
         </div>
 
-        <div className="grid gap-2 mb-4 md:grid-cols-6 block">
+        <div className="flex gap-4 mb-6">
           <Input
             placeholder="Search leads..."
             value={searchTerm}
@@ -3619,6 +3610,15 @@ export default function LeadsPage() {
               <SelectItem value="custom">Custom Range</SelectItem>
             </SelectContent>
           </Select>
+          <div className='flex gap-2'>
+            <Button onClick={handleExport} variant="outline" className="flex items-center gap-2">
+              Export to Excel
+            </Button>
+            <Button onClick={() => setShowForm(true)} className="flex items-center gap-2">
+              <Plus className="h-4 w-4" /> Add Lead
+            </Button>
+
+          </div>
         </div>
 
         {nextFollowUpFilter === 'custom' && (

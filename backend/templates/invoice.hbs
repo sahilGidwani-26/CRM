@@ -82,9 +82,38 @@
   </div>
 
   <h3>Bill To</h3>
-  <p>Name: {{invoice.customerId.fixedFields.name}}</p>
-  <p>Email: {{invoice.customerId.fixedFields.email}}</p>
-  <p>Address: {{invoice.customerId.fixedFields.address}}</p>
+  <p>
+    Name:
+    {{#if invoice.customerId}}
+    {{invoice.customerId.fixedFields.name}}
+    {{else if invoice.leadId}}
+    {{invoice.leadId.fixedFields.name}}
+    {{else}}
+    Unknown
+    {{/if}}
+  </p>
+
+  <p>
+    Email:
+    {{#if invoice.customerId}}
+    {{invoice.customerId.fixedFields.email}}
+    {{else if invoice.leadId}}
+    {{invoice.leadId.fixedFields.email}}
+    {{else}}
+    -
+    {{/if}}
+  </p>
+
+  <p>
+    Address:
+    {{#if invoice.customerId}}
+    {{invoice.customerId.fixedFields.address}}
+    {{else if invoice.leadId}}
+    {{invoice.leadId.fixedFields.address}}
+    {{else}}
+    -
+    {{/if}}
+  </p>
 
   <h3>Invoice Items</h3>
   <table>

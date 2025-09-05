@@ -27,7 +27,7 @@ import fs from 'fs';
 import path from 'path';
 import './smtpServer';
 import "./utils/emailListener";
-import { sendPOReceivedEmail } from './utils/mailSender';
+import { sendInvoiceEmail, sendPOReceivedEmail } from './utils/mailSender';
 
 // dotenv.config();
 dotenv.config({ path: path.resolve(__dirname, '../.env') });

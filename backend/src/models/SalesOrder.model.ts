@@ -1,9 +1,11 @@
 import { Schema, model, Document, Types } from 'mongoose';
 import { ICustomer } from '../models/Customer.model'; // Import the Customer interface
+import { ILead } from '../models/Lead.model'; 
 
 export interface ISalesOrder extends Document {
   tenantId: Types.ObjectId;
-  customerId: Types.ObjectId | ICustomer; // Allow both ObjectId and populated Customer
+  customerId: Types.ObjectId | ICustomer; 
+  leadId: Types.ObjectId | ILead; 
   orderNumber: string;
   quotationId: Types.ObjectId | null;
   referredBy: string;
@@ -27,7 +29,8 @@ export interface ISalesOrder extends Document {
 const SalesOrderSchema = new Schema<ISalesOrder>(
   {
     tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
-    customerId: { type: Schema.Types.ObjectId, required: true, ref: 'Customer' },
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer' },
+    leadId: { type: Schema.Types.ObjectId, ref: 'Lead' },
     orderNumber: { type: String, required: true, unique: true },
     quotationId: { type: Schema.Types.ObjectId, ref: 'Quotation' },
     referredBy: { type: String },
@@ -49,5 +52,14 @@ const SalesOrderSchema = new Schema<ISalesOrder>(
   },
   { timestamps: true }
 );
+
+// Custom validation: at least one of customerId or leadId must exist
+SalesOrderSchema.pre('validate', function (next) {
+  if (!this.customerId && !this.leadId) {
+    next(new Error('Either customerId or leadId is required.'));
+  } else {
+    next();
+  }
+});
 
 export default model<ISalesOrder>('SalesOrder', SalesOrderSchema);
