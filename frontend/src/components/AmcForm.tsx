@@ -14,7 +14,8 @@ const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/amcs`;
 
 export default function AmcForm({ token, editingAMC, onClose, onSave }: AmcFormProps) {
   const [contractNumber, setContractNumber] = useState("");
-  const [customername, setCustomername] = useState("");
+  const [customerId, setCustomerId] = useState("");
+  const [customers, setCustomers] = useState<any[]>([]);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [status, setStatus] = useState<AMC["status"]>("active");
@@ -24,11 +25,29 @@ export default function AmcForm({ token, editingAMC, onClose, onSave }: AmcFormP
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Load customers list
+  useEffect(() => {
+    const fetchCustomers = async () => {
+      try {
+        const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/customers`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        console.log("Customers API Response:", res.data);
+        setCustomers(res.data.customers || []); // ✅ correct key
+      } catch (err) {
+        toast.error("Failed to load customers");
+      }
+    };
+
+    if (token) fetchCustomers();
+  }, [token]);
+
+  // When editing
   useEffect(() => {
     if (editingAMC) {
       setContractNumber(editingAMC.contractNumber);
-      setCustomername(editingAMC.customername);
-      setStartDate(editingAMC.startDate.split("T")[0]); // Format for date input
+      setCustomerId(editingAMC.customerId || "");
+      setStartDate(editingAMC.startDate.split("T")[0]);
       setEndDate(editingAMC.endDate.split("T")[0]);
       setStatus(editingAMC.status);
       setServiceFrequency(editingAMC.serviceFrequency);
@@ -36,7 +55,7 @@ export default function AmcForm({ token, editingAMC, onClose, onSave }: AmcFormP
       setDetails(editingAMC.details || "");
     } else {
       setContractNumber("");
-      setCustomername("");
+      setCustomerId("");
       setStartDate("");
       setEndDate("");
       setStatus("active");
@@ -57,7 +76,7 @@ export default function AmcForm({ token, editingAMC, onClose, onSave }: AmcFormP
       return;
     }
 
-    if (!contractNumber.trim() || !customername.trim() || !startDate || !endDate || !price.trim()) {
+    if (!customerId || !startDate || !endDate || !price.trim()) {
       toast.info("All required fields must be filled.");
       setFormError("All required fields must be filled.");
       return;
@@ -76,10 +95,9 @@ export default function AmcForm({ token, editingAMC, onClose, onSave }: AmcFormP
       return;
     }
 
-    const amcData: AMC = {
+    const amcData: any = {
       _id: editingAMC?._id || "",
-      contractNumber,
-      customername,
+      customerId,
       startDate: new Date(startDate).toISOString(),
       endDate: new Date(endDate).toISOString(),
       status,
@@ -88,7 +106,14 @@ export default function AmcForm({ token, editingAMC, onClose, onSave }: AmcFormP
       details: details.trim() || undefined,
       createdAt: editingAMC ? editingAMC.createdAt : new Date().toISOString(),
       updatedAt: new Date().toISOString(),
+      customername: ""
     };
+
+    if (!editingAMC) {
+      amcData.contractNumber = contractNumber;
+      amcData.createdAt = new Date().toISOString();
+    }
+
 
     try {
       setSaving(true);
@@ -137,22 +162,31 @@ export default function AmcForm({ token, editingAMC, onClose, onSave }: AmcFormP
             {formError && <p className="text-red-500 mb-2">{formError}</p>}
             <div className="grid gap-6 mb-4 md:grid-cols-2">
               <div>
-                <label className={labelStyle}>Contract Number *</label>
+                <label className={labelStyle}>Contract Number</label>
                 <input
                   type="text"
-                  value={contractNumber}
-                  onChange={e => setContractNumber(e.target.value)}
+                  value={contractNumber || "AMC"}
+                  disabled
+                  readOnly
                   className={inputStyle}
                 />
               </div>
+
               <div>
-                <label className={labelStyle}>Customer Name *</label>
-                <input
-                  type="text"
-                  value={customername}
-                  onChange={e => setCustomername(e.target.value)}
+                <label className={labelStyle}>Customer *</label>
+                <select
+                  value={customerId}
+                  onChange={e => setCustomerId(e.target.value)}
                   className={inputStyle}
-                />
+                  required
+                >
+                  <option value="">Select a customer</option>
+                  {customers.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.fixedFields?.name || "Unnamed Customer"}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className={labelStyle}>Start Date *</label>

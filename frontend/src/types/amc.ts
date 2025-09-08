@@ -1,7 +1,7 @@
 export interface AMC {
   _id: string;
   tenantId?: string;
-  customerId?: string | null;
+  customerId?: string | { _id: string; name: string }; 
   contractNumber: string;
   customername: string;
   startDate: string;

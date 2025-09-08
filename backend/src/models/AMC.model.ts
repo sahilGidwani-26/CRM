@@ -5,13 +5,13 @@ const AMCSchema = new Schema(
     tenantId: { type: Schema.Types.ObjectId, required: true, ref: 'Tenant' },
     customerId: { type: Schema.Types.ObjectId, required: true, ref: 'Customer' },
     contractNumber: { type: String, required: true, unique: true },
-    customername: { type: String, required: true },
+    customername: { type: String },
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
     price: { type: Number, required: true },
     details: String,
-    status: { type: String, enum: ['active', 'expired', 'cancelled'], default: 'active' },
-    serviceFrequency: { type: String, enum: ["monthly", "annualy", "quarterly", "half-yearly", "yearly"], default: "monthly" },
+    status: { type: String, enum: ['active', 'expired','pending', 'cancelled'], default: 'active' },
+    serviceFrequency: { type: String, enum: ["monthly", "annually", "quarterly", "half-yearly", "yearly"], default: "monthly" },
   },
   { timestamps: true }
 );

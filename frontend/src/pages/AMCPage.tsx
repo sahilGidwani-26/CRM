@@ -1,8 +1,8 @@
-import {useState, useEffect, useMemo, useContext} from "react";
-import {AuthContext} from "../contexts/AuthContext";
+import { useState, useEffect, useMemo, useContext } from "react";
+import { AuthContext } from "../contexts/AuthContext";
 import axios from "axios";
 import AmcForm from "../components/AmcForm";
-import type {AMC} from "@/types/amc";
+import type { AMC } from "@/types/amc";
 import {
   Table,
   TableBody,
@@ -11,13 +11,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {Pencil, Trash2} from "lucide-react";
-import {toast} from "react-toastify";
+import { Pencil, Trash2 } from "lucide-react";
+import { toast } from "react-toastify";
 
 const API_BASE_URL = `${import.meta.env.VITE_API_URL}/api/amcs`;
 
 export default function AmcPage() {
-  const {token} = useContext(AuthContext); // token: string | null
+  const { token } = useContext(AuthContext);
   const [amcs, setAmcs] = useState<AMC[]>([]);
   const [editingAMC, setEditingAMC] = useState<AMC | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -25,9 +25,7 @@ export default function AmcPage() {
   const [globalError, setGlobalError] = useState<string | null>(null);
 
   // Filters
-  const [filterStatus, setFilterStatus] = useState<AMC["status"] | "All">(
-    "All"
-  );
+  const [filterStatus, setFilterStatus] = useState<AMC["status"] | "All">("All");
   const [filterFrequency, setFilterFrequency] = useState<
     AMC["serviceFrequency"] | "All"
   >("All");
@@ -42,9 +40,9 @@ export default function AmcPage() {
       }
       try {
         const res = await axios.get(API_BASE_URL, {
-          headers: {Authorization: `Bearer ${token}`},
+          headers: { Authorization: `Bearer ${token}` },
         });
-        console.log("=======================", res, "AMCs: ", res.data.data);
+        console.log("AMC API Response:", res.data); 
         setAmcs(res.data.data || []);
       } catch (err: any) {
         toast.error(err.response?.data?.message || "Failed to load AMCs");
@@ -69,18 +67,16 @@ export default function AmcPage() {
     }
     try {
       await axios.delete(`${API_BASE_URL}/${id}`, {
-        headers: {Authorization: `Bearer ${token}`},
+        headers: { Authorization: `Bearer ${token}` },
       });
       setAmcs((prev) => prev.filter((a) => a._id !== id));
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Failed to delete AMC");
-      alert(err.response?.data?.message || "Failed to delete AMC");
     }
   };
 
   const filteredAndSearchedAMCs = useMemo(() => {
     let result = amcs;
-    console.log("+++++++++++++++++++++++++++", result);
     if (filterStatus !== "All")
       result = result.filter((a) => a.status === filterStatus);
     if (filterFrequency !== "All")
@@ -131,10 +127,7 @@ export default function AmcPage() {
       {/* Filters */}
       <div className="mb-8 flex flex-wrap gap-4 items-end">
         <div className="flex-1 min-w-[200px]">
-          <label
-            htmlFor="search"
-            className={labelStyle}
-          >
+          <label htmlFor="search" className={labelStyle}>
             Search AMCs
           </label>
           <input
@@ -146,10 +139,7 @@ export default function AmcPage() {
           />
         </div>
         <div className="min-w-[160px]">
-          <label
-            htmlFor="filterStatus"
-            className={labelStyle}
-          >
+          <label htmlFor="filterStatus" className={labelStyle}>
             Status
           </label>
           <select
@@ -168,10 +158,7 @@ export default function AmcPage() {
           </select>
         </div>
         <div className="min-w-[160px]">
-          <label
-            htmlFor="filterFrequency"
-            className={labelStyle}
-          >
+          <label htmlFor="filterFrequency" className={labelStyle}>
             Service Frequency
           </label>
           <select
@@ -256,72 +243,60 @@ export default function AmcPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredAndSearchedAMCs.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={8}
-                    className="text-center text-gray-500 py-10"
-                  >
-                    No AMCs found! Adjust your filters or add a new AMC.
+              {filteredAndSearchedAMCs.map((amc) => (
+                <TableRow key={amc._id} className="hover:bg-gray-50">
+                  <TableCell>{amc?.contractNumber || "N/A"}</TableCell>
+                  <TableCell>{amc.customername}</TableCell>
+                  <TableCell>
+                    <span
+                      className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                        amc.status === "active"
+                          ? "bg-green-100 text-green-800"
+                          : amc.status === "pending"
+                          ? "bg-blue-100 text-blue-800"
+                          : amc.status === "expired"
+                          ? "bg-orange-100 text-orange-800"
+                          : "bg-red-100 text-red-800"
+                      }`}
+                    >
+                      {amc.status.charAt(0).toUpperCase() + amc.status.slice(1)}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    {amc.serviceFrequency.charAt(0).toUpperCase() +
+                      amc.serviceFrequency.slice(1)}
+                  </TableCell>
+                  <TableCell>
+                    {new Date(amc.startDate).toLocaleDateString("en-US")}
+                  </TableCell>
+                  <TableCell>
+                    {new Date(amc.endDate).toLocaleDateString("en-US")}
+                  </TableCell>
+                  <TableCell>
+                    {new Intl.NumberFormat("en-US", {
+                      style: "currency",
+                      currency: "USD",
+                    }).format(amc.price)}
+                  </TableCell>
+                  <TableCell className="flex justify-end gap-2">
+                    <button
+                      onClick={() => {
+                        setEditingAMC(amc);
+                        setShowForm(true); // ✅ fix: edit par form khulega
+                      }}
+                      className="h-8 px-3 text-xs bg-gray-100 hover:bg-gray-200 rounded-md"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteAMC(amc._id)}
+                      className="h-8 px-3 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </TableCell>
                 </TableRow>
-              ) : (
-                filteredAndSearchedAMCs.map((amc) => (
-                  <TableRow
-                    key={amc._id}
-                    className="hover:bg-gray-50"
-                  >
-                    <TableCell>{amc.contractNumber}</TableCell>
-                    <TableCell>{amc.customername}</TableCell>
-                    <TableCell>
-                      <span
-                        className={`px-2 py-1 text-xs font-semibold rounded-full ${
-                          amc.status === "active"
-                            ? "bg-green-100 text-green-800"
-                            : amc.status === "pending"
-                            ? "bg-blue-100 text-blue-800"
-                            : amc.status === "expired"
-                            ? "bg-orange-100 text-orange-800"
-                            : "bg-red-100 text-red-800"
-                        }`}
-                      >
-                        {amc.status.charAt(0).toUpperCase() +
-                          amc.status.slice(1)}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      {amc.serviceFrequency.charAt(0).toUpperCase() +
-                        amc.serviceFrequency.slice(1)}
-                    </TableCell>
-                    <TableCell>
-                      {new Date(amc.startDate).toLocaleDateString("en-US")}
-                    </TableCell>
-                    <TableCell>
-                      {new Date(amc.endDate).toLocaleDateString("en-US")}
-                    </TableCell>
-                    <TableCell>
-                      {new Intl.NumberFormat("en-US", {
-                        style: "currency",
-                        currency: "USD",
-                      }).format(amc.price)}
-                    </TableCell>
-                    <TableCell className="flex justify-end gap-2">
-                      <button
-                        onClick={() => setEditingAMC(amc)}
-                        className="h-8 px-3 text-xs bg-gray-100 hover:bg-gray-200 rounded-md"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteAMC(amc._id)}
-                        className="h-8 px-3 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
+              ))}
             </TableBody>
           </Table>
         )}
